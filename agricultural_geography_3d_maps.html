@@ -1,0 +1,2102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>3D Interactive Agricultural Geography Atlas (20 Models · 281–300)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden;
+      font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+      background: #F9FAFB; color: #1E293B; user-select: none;
+    }
+    #canvas-container {
+      position: relative; width: 100%; height: 100%; overflow: hidden;
+      background: linear-gradient(180deg, #A7D8FF 0%, #D9EEFF 48%, #F5E6D3 100%);
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    #labels-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .pin-label {
+      position: absolute; transform: translate(-50%, -100%);
+      pointer-events: auto; cursor: pointer;
+      background: rgba(249, 250, 251, 0.95); backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(107, 175, 93, 0.72); color: #1E293B;
+      font-family: 'Poppins', sans-serif; font-size: 11px; font-weight: 600;
+      padding: 4px 10px; border-radius: 9999px; white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(30, 41, 59, 0.14);
+      transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+    }
+    .pin-label:hover { transform: translate(-50%, -108%) scale(1.06); border-color: #6BAF5D; background: #ffffff; }
+    .pin-label.active {
+      background: #6BAF5D; color: #ffffff; border-color: #46823b;
+      box-shadow: 0 8px 20px rgba(107, 175, 93, 0.45); z-index: 5;
+    }
+    .pin-label.active::after { border-color: #46823b transparent transparent transparent; }
+    .pin-label::after {
+      content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
+      border-width: 5px 4px 0 4px; border-style: solid;
+      border-color: rgba(107, 175, 93, 0.8) transparent transparent transparent;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(181, 122, 78, 0.28); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(181, 122, 78, 0.48); }
+    input[type="range"] { accent-color: #6BAF5D; }
+    #case-diagram-container svg, #diagram-modal-body svg { width: 100%; height: 100%; max-height: 100%; display: block; }
+    @keyframes mapPulse { 0% { r: 4; opacity: 0.9; } 100% { r: 12; opacity: 0; } }
+    .map-pulse { animation: mapPulse 1.8s ease-out infinite; }
+    /* Unified Mobile & Desktop Responsive Stylesheet for 3D Geography Atlases */
+/* =====================================================================
+       UNIFIED MOBILE & CROSS-DEVICE RESPONSIVE CSS (PHONES, TABLETS, DESKTOP)
+       ===================================================================== */
+    html, body {
+      height: 100dvh;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      height: 100dvh !important;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    #canvas-container, #canvas-container canvas {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    #info-panel, #topic-list, #mcq-modal .overflow-y-auto {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Tablet & Phone Drawer Adjustments */
+    @media (max-width: 1023px) {
+      #sidebar {
+        width: min(84vw, 310px);
+        max-width: 88vw;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+    }
+
+    /* Phone Portrait & Narrow Screens (< 768px) */
+    @media (max-width: 767px) {
+      header {
+        height: auto !important;
+        min-height: 3.25rem;
+        padding: 0.45rem 0.65rem !important;
+        gap: 0.4rem !important;
+      }
+      header > div:last-child {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        max-width: 58vw;
+        padding-bottom: 1px;
+      }
+      header > div:last-child::-webkit-scrollbar { display: none; }
+      header button {
+        min-height: 34px;
+        min-width: 34px;
+        flex-shrink: 0;
+      }
+      #topic-title {
+        font-size: 0.82rem !important;
+        max-width: 36vw;
+      }
+      #topic-badge {
+        font-size: 9px !important;
+        padding: 2px 7px !important;
+      }
+      /* Compact horizontally scrollable subtype pills */
+      #subtype-bar {
+        top: 0.5rem !important;
+        left: 0.5rem !important;
+        right: 6.8rem !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+      }
+      #subtype-bar::-webkit-scrollbar { display: none; }
+      #subtype-bar button {
+        white-space: nowrap;
+        font-size: 10.5px !important;
+        padding: 5px 10px !important;
+      }
+      /* Study Notes & Feature Note Card become clean mobile panels */
+      #info-panel, #feature-note-card {
+        width: calc(100vw - 1.25rem) !important;
+        max-width: calc(100vw - 1.25rem) !important;
+        max-height: 56dvh !important;
+        border-radius: 1rem !important;
+        padding: 0.75rem !important;
+      }
+      #case-diagram-container {
+        height: 7.5rem !important;
+      }
+      #example-map-container {
+        height: 6.25rem !important;
+      }
+      /* Compact 3D feature name tags for smaller screens */
+      .pin-label {
+        font-size: 9.5px !important;
+        padding: 3px 8px !important;
+        max-width: 44vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      /* Bottom process slider & legend bar with safe-area padding */
+      #canvas-container > div.absolute.bottom-3 {
+        bottom: max(0.5rem, env(safe-area-inset-bottom, 0.5rem)) !important;
+        left: 0.5rem !important;
+        right: 0.5rem !important;
+        gap: 0.4rem !important;
+      }
+      #canvas-container > div.absolute.bottom-3 > div:first-child {
+        padding: 0.5rem 0.75rem !important;
+        border-radius: 1rem !important;
+      }
+      #legend-panel {
+        max-width: calc(100vw - 1rem) !important;
+        width: 100%;
+        padding: 0.55rem 0.75rem !important;
+      }
+      /* Touch-friendly MCQ & Diagram Modals */
+      #mcq-modal, #diagram-modal {
+        padding: 0.5rem !important;
+        align-items: flex-end !important;
+      }
+      #mcq-modal > div, #diagram-modal > div {
+        max-height: 92dvh !important;
+        border-radius: 1.25rem 1.25rem 0.85rem 0.85rem !important;
+      }
+      #mcq-options button {
+        padding: 0.65rem 0.75rem !important;
+        min-height: 44px;
+      }
+    }
+
+  </style>
+</head>
+<body class="flex h-screen w-screen overflow-hidden bg-[#F9FAFB] text-slate-800">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 z-30 bg-slate-900/35 backdrop-blur-sm hidden lg:hidden"></div>
+
+  <!-- Sidebar Navigation -->
+  <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 sm:w-80 bg-[#F9FAFB] border-r border-[#E7DEC8] flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-sm">
+    <div class="p-4 border-b border-[#EFE6D5] flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-[#6BAF5D] text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="wheat" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h1 class="text-sm font-bold tracking-tight text-slate-900 leading-tight">AgriAtlas 3D</h1>
+          <p class="text-[11px] text-[#B57A4E] font-medium">20 Agricultural Models (281–300)</p>
+        </div>
+      </div>
+      <button id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-full text-slate-500 hover:text-slate-900 hover:bg-[#F5E6D3]" aria-label="Close menu">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Search Filter -->
+    <div class="p-3 border-b border-[#EFE6D5]">
+      <div class="relative">
+        <i data-lucide="search" class="w-3.5 h-3.5 text-[#B57A4E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input id="topic-search" type="text" placeholder="Search 20 agricultural models..." class="w-full bg-[#F5E6D3]/55 border border-[#E5D4BD] rounded-full pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-500 focus:outline-none focus:border-[#6BAF5D] focus:bg-white transition-colors" />
+      </div>
+    </div>
+
+    <!-- Topic List -->
+    <a href="index.html" style="display:block;margin:8px 12px 0;padding:8px 12px;border-radius:12px;background:#F5E6D3;color:#7c4d2b;text-decoration:none;flex:none;font:600 12px Poppins,system-ui,sans-serif">← All subjects</a>
+    <nav id="topic-list" class="flex-1 overflow-y-auto p-2.5 space-y-3"></nav>
+    <div class="px-4 py-2.5 border-t border-[#EFE6D5] bg-[#F5E6D3]/35 text-[10.5px] text-slate-600 flex items-center justify-between gap-2 shrink-0">
+      <span class="font-semibold text-[#7c4d2b] truncate">Founded by Ankush Singh Adhikari</span>
+      <span class="text-slate-500 shrink-0">&copy; 2026</span>
+    </div>
+  </aside>
+
+  <!-- Main 3D Viewport Area -->
+  <main class="flex-1 flex flex-col min-w-0 h-full relative">
+
+    <!-- Top Header Bar -->
+    <header class="h-14 shrink-0 px-3 sm:px-5 bg-[#F9FAFB]/95 backdrop-blur border-b border-[#E7DEC8] flex items-center justify-between gap-2 z-20">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="open-sidebar-btn" class="lg:hidden p-2 rounded-full bg-[#F5E6D3] text-slate-700 hover:bg-[#ead4b8] shrink-0" aria-label="Open menu">
+          <i data-lucide="menu" class="w-4 h-4"></i>
+        </button>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="topic-badge" class="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#6BAF5D]/15 text-[#46823b] border border-[#6BAF5D]/35 shrink-0">281 / 300</span>
+            <h2 id="topic-title" class="text-sm sm:text-base font-bold text-slate-900 truncate">Von Thünen's Agricultural Location Model</h2>
+          </div>
+          <p id="topic-subtitle" class="text-[11px] text-slate-500 truncate hidden sm:block">Six land-use zones and isolated market</p>
+        </div>
+      </div>
+
+      <!-- Quick Controls -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="prev-topic-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 flex items-center justify-center shadow-sm transition-colors" title="Previous model">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i><span class="sr-only">Prev</span>
+        </button>
+        <button id="next-topic-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 flex items-center justify-center shadow-sm transition-colors" title="Next model">
+          <i data-lucide="arrow-right" class="w-4 h-4"></i><span class="sr-only">Next</span>
+        </button>
+        <div class="w-px h-5 bg-[#E7DEC8] mx-1 hidden sm:block"></div>
+        <button id="open-mcq-btn" class="px-3.5 py-1.5 rounded-full bg-[#B57A4E] hover:bg-[#9c663e] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors" title="Practice CUET PG & UPSC PYQs">
+          <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i>
+          <span>MCQs</span>
+        </button>
+        <button id="toggle-labels-btn" class="px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle 3D feature labels">
+          <i data-lucide="tag" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Labels</span>
+        </button>
+        <button id="toggle-wireframe-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#6BAF5D]/40 text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle wireframe">
+          <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Mesh</span>
+        </button>
+        <button id="toggle-autorotate-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle smooth auto-rotation">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Spin</span>
+        </button>
+        <button id="reset-camera-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Reset 3D camera">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Reset</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 3D Canvas & Overlays -->
+    <div id="canvas-container" class="flex-1">
+      <div id="labels-layer"></div>
+
+      <!-- Subtype / Stage Selector Pills -->
+      <div id="subtype-bar" class="absolute top-3 left-3 right-3 sm:right-auto z-10 flex flex-wrap gap-1.5 pointer-events-auto"></div>
+
+      <!-- Info Drawer Toggle & Panel -->
+      <div class="absolute top-3 right-3 z-10 flex flex-col items-end gap-2 max-w-xs sm:max-w-sm">
+        <button id="toggle-info-btn" class="px-3 py-1.5 rounded-full bg-[#F9FAFB]/95 backdrop-blur border border-[#E2D6C3] hover:border-[#6BAF5D] text-xs font-semibold text-slate-700 flex items-center gap-1.5 shadow-md transition-colors">
+          <i data-lucide="book-open" class="w-3.5 h-3.5 text-[#6BAF5D]"></i>
+          <span>Study Notes</span>
+        </button>
+        <div id="feature-note-card" class="hidden w-72 sm:w-80 bg-[#F5E6D3]/95 backdrop-blur-md border-2 border-[#6BAF5D] rounded-2xl p-3.5 shadow-xl text-xs space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#6BAF5D] animate-pulse"></span>
+              <h4 id="feature-note-title" class="font-bold text-slate-900 text-xs">Selected Feature</h4>
+            </div>
+            <button id="close-feature-note" class="p-1 rounded-full hover:bg-white/70 text-slate-600" title="Clear highlight">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <p id="feature-note-body" class="text-slate-700 leading-relaxed"></p>
+        </div>
+        <div id="info-panel" class="hidden w-72 sm:w-80 max-h-[72vh] overflow-y-auto bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl p-3.5 shadow-xl text-xs space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <h3 id="info-heading" class="font-bold text-slate-900 text-sm">Von Thünen's Agricultural Location Model</h3>
+            <span id="info-category" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F5E6D3] text-[#8d5b34] shrink-0">Location, Regions & Intensification</span>
+          </div>
+          <!-- 2D Classic B&W Textbook Ink Diagram -->
+          <div class="rounded-xl bg-white border border-[#E7DEC8] overflow-hidden shadow-xs">
+            <div class="px-2.5 py-1 bg-[#F5E6D3]/55 border-b border-[#EFE6D5] flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34]">2D Textbook Ink Diagram</span>
+              <div class="flex items-center gap-2">
+                <button id="replay-diagram-btn" class="text-[10px] font-semibold text-[#B57A4E] hover:text-[#8d5b34] flex items-center gap-1" title="Replay step-by-step ink drawing">
+                  <i data-lucide="pen-tool" class="w-3 h-3"></i>
+                  <span>Draw</span>
+                </button>
+                <button id="expand-diagram-btn" class="text-[10px] font-semibold text-[#6BAF5D] hover:text-[#46823b] flex items-center gap-1" title="Enlarge diagram">
+                  <i data-lucide="maximize-2" class="w-3 h-3"></i>
+                  <span>Zoom</span>
+                </button>
+              </div>
+            </div>
+            <div id="case-diagram-container" class="w-full h-40 flex items-center justify-center p-1.5 bg-white"></div>
+          </div>
+          <!-- Real-World Example + Vector Location Map -->
+          <div class="rounded-xl bg-white border border-[#E7DEC8] overflow-hidden shadow-xs">
+            <div class="px-2.5 py-1 bg-[#F5E6D3]/55 border-b border-[#EFE6D5] flex items-center justify-between gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34] flex items-center gap-1">
+                <i data-lucide="map-pin" class="w-3 h-3 text-[#6BAF5D]"></i>
+                World Example
+              </span>
+              <span id="example-place-tag" class="text-[10px] font-semibold text-slate-700 truncate"></span>
+            </div>
+            <div id="example-map-container" class="w-full h-28 bg-[#dbeefe] relative flex items-center justify-center overflow-hidden"></div>
+            <p id="example-note" class="px-2.5 py-1.5 text-[10.5px] text-slate-600 bg-[#F9FAFB] border-t border-[#EFE6D5] leading-snug"></p>
+          </div>
+          <p id="info-description" class="text-slate-600 leading-relaxed"></p>
+          <div id="info-stage-note" class="rounded-xl px-2.5 py-2 bg-[#F5E6D3]/50 border border-[#E7DEC8] text-[10.5px] text-slate-700 leading-snug"></div>
+          <div id="info-terms" class="pt-2 border-t border-[#EFE6D5] flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Control Bar -->
+      <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pointer-events-none">
+        <div class="pointer-events-auto bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl px-4 py-2.5 flex items-center gap-3 shadow-lg max-w-md w-full sm:w-auto flex-1">
+          <button id="play-pause-btn" class="w-9 h-9 rounded-full bg-[#6BAF5D] hover:bg-[#5ca04f] text-white flex items-center justify-center shrink-0 shadow-sm transition-colors" title="Play / Pause live agricultural process">
+            <i data-lucide="pause" class="w-4 h-4 fill-current"></i>
+          </button>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between text-[11px] mb-1 gap-2">
+              <span id="slider-label" class="font-semibold text-slate-700 truncate">Process Evolution</span>
+              <span id="slider-value" class="font-semibold text-[#6BAF5D] shrink-0">65% · Stage 2</span>
+            </div>
+            <input id="process-slider" type="range" min="0" max="100" value="65" class="w-full h-1.5 bg-[#E7DEC8] rounded-lg cursor-pointer" />
+          </div>
+        </div>
+
+        <div class="pointer-events-auto flex flex-col items-end gap-2">
+          <!-- Interactive Map Legend -->
+          <div id="legend-wrapper" class="flex flex-col items-end gap-1.5">
+            <div id="legend-panel" class="hidden bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl px-3.5 py-2.5 shadow-lg max-w-[260px] sm:max-w-xs">
+              <div class="flex items-center justify-between gap-3 mb-1.5 pb-1 border-b border-[#EFE6D5]">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34] flex items-center gap-1.5">
+                  <i data-lucide="layers" class="w-3 h-3 text-[#6BAF5D]"></i>
+                  Map Legend
+                </span>
+                <button id="toggle-legend-btn" class="text-[10px] font-semibold text-slate-500 hover:text-slate-900">Hide</button>
+              </div>
+              <div id="legend-items" class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] text-slate-700"></div>
+            </div>
+            <button id="show-legend-btn" class="px-3 py-1 rounded-full bg-[#F9FAFB]/95 border border-[#E7DEC8] hover:border-[#6BAF5D] text-[11px] font-semibold text-slate-700 shadow-md flex items-center gap-1.5">
+              <i data-lucide="layers" class="w-3 h-3 text-[#6BAF5D]"></i>
+              <span>Legend</span>
+            </button>
+          </div>
+
+          <div class="hidden md:flex items-center gap-2 bg-[#F9FAFB]/90 backdrop-blur border border-[#E7DEC8] rounded-full px-3.5 py-1.5 text-[11px] font-medium text-slate-600 shadow-md">
+            <i data-lucide="mouse" class="w-3.5 h-3.5 text-[#B57A4E]"></i>
+            <span>Drag to orbit · Scroll to zoom · Right-drag to pan</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CUET PG & UPSC MCQ Practice Modal -->
+    <div id="mcq-modal" class="fixed inset-0 z-50 hidden bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+      <div class="bg-[#F9FAFB] border border-[#E7DEC8] rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="px-5 py-4 bg-[#F5E6D3]/60 border-b border-[#E7DEC8] flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-[#B57A4E] text-white flex items-center justify-center shrink-0 shadow-sm">
+              <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-sm sm:text-base font-bold text-slate-900 truncate">CUET PG &amp; UPSC Agricultural Geography PYQs</h3>
+              <p class="text-[11px] text-[#8d5b34] font-medium truncate">Verified CUET PG &amp; UPSC CSE PYQs &amp; practice across all 20 models (281–300)</p>
+            </div>
+          </div>
+          <button id="close-mcq-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-600 flex items-center justify-center shrink-0" aria-label="Close MCQs">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="px-5 py-3 bg-white border-b border-[#EFE6D5] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="mcq-scope-topic" class="px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors">Current Model</button>
+            <button id="mcq-scope-all" class="px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors">All 20 Models</button>
+            <span class="w-px h-4 bg-[#E7DEC8] mx-0.5"></span>
+            <select id="mcq-exam-filter" class="bg-[#F9FAFB] border border-[#E2D6C3] rounded-full px-3 py-1 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#6BAF5D]">
+              <option value="ALL">All Exams</option>
+              <option value="CUET PG">CUET PG Geography</option>
+              <option value="UPSC">UPSC CSE</option>
+              <option value="DATED_PYQ">Verified Dated PYQs Only</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="mcq-score-pill" class="px-2.5 py-1 rounded-full bg-[#6BAF5D]/15 text-[#46823b] font-semibold">Score: 0 / 0</span>
+            <button id="mcq-reset-btn" class="text-[11px] font-medium text-[#B57A4E] hover:underline">Reset</button>
+          </div>
+        </div>
+
+        <div class="p-5 overflow-y-auto flex-1 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span id="mcq-exam-badge" class="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#B57A4E]/15 text-[#8d5b34] border border-[#B57A4E]/30">CUET PG PYQ</span>
+              <span id="mcq-topic-badge" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#A7D8FF]/40 text-sky-900">Von Thünen's Agricultural Location Model</span>
+            </div>
+            <span id="mcq-counter" class="text-xs font-semibold text-slate-500">Question 1 of 3</span>
+          </div>
+
+          <p id="mcq-question" class="text-sm sm:text-[15px] font-semibold text-slate-900 leading-relaxed whitespace-pre-line"></p>
+          <div id="mcq-options" class="space-y-2.5"></div>
+
+          <div id="mcq-explanation" class="hidden rounded-2xl p-4 bg-[#F5E6D3]/55 border border-[#E5D4BD] text-xs space-y-1.5">
+            <div id="mcq-result-heading" class="font-bold text-slate-900">Explanation</div>
+            <p id="mcq-explanation-text" class="text-slate-700 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <div class="px-5 py-3.5 bg-white border-t border-[#EFE6D5] flex items-center justify-between gap-2">
+          <button id="mcq-view-3d-btn" class="px-3.5 py-1.5 rounded-full bg-[#F5E6D3] hover:bg-[#ebd4b7] text-[#7c4d2b] text-xs font-semibold flex items-center gap-1.5 transition-colors">
+            <i data-lucide="box" class="w-3.5 h-3.5"></i>
+            <span>View 3D Model</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <button id="mcq-prev-btn" class="px-3.5 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-semibold transition-colors">Previous</button>
+            <button id="mcq-next-btn" class="px-4 py-1.5 rounded-full bg-[#6BAF5D] hover:bg-[#5b9b4e] text-white text-xs font-semibold transition-colors">Next Question</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Enlarged 2D Diagram Modal -->
+    <div id="diagram-modal" class="fixed inset-0 z-50 hidden bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-[#F9FAFB] border border-[#E7DEC8] rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden">
+        <div class="px-5 py-3.5 bg-[#F5E6D3]/60 border-b border-[#E7DEC8] flex items-center justify-between">
+          <div>
+            <h3 id="diagram-modal-title" class="text-sm sm:text-base font-bold text-slate-900">2D Textbook Ink Diagram</h3>
+            <p class="text-[11px] text-[#8d5b34] font-medium">Classic B&amp;W agricultural geography diagram</p>
+          </div>
+          <button id="close-diagram-modal" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-600 flex items-center justify-center" aria-label="Close diagram">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div id="diagram-modal-body" class="p-4 sm:p-6 bg-white flex items-center justify-center min-h-[280px]"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const TOPICS = [{"id": "281", "num": "281", "title": "Von Thünen's Agricultural Location Model", "category": "Location, Regions & Intensification", "subtypes": ["6 Concentric Land-Use Rings", "Bid-Rent Gradient Curves"], "sliderLabel": "Distance from Central Market", "sliderUnit": "km", "sliderDefault": 70, "summary": "Proposed by Johann Heinrich von Thünen in 'The Isolated State' (1826), this normative model explains agricultural land-use zonation around a single central market on an isotropic plain via locational rent: LR = Y(m − c) − Ytd.", "processes": ["Innermost Rings (Zones 1–2): Perishable market gardening & dairying (high transport cost) and heavy forestry/firewood occupy the highest bid-rent rings near the city.", "Arable Cropping Rings (Zones 3–5): Intensive 6-year crop rotation, ley farming with pasture, and extensive three-field grain cultivation succeed outward as transport costs rise.", "Outermost Ring (Zone 6): Extensive livestock ranching occupies the periphery since animals can walk to market cheaply, beyond which lies uncultivated wilderness."], "legend": [{"color": "#EF4444", "label": "Central Market City"}, {"color": "#22C55E", "label": "Zone 1: Horticulture & Dairying"}, {"color": "#15803D", "label": "Zone 2: Forestry / Firewood"}, {"color": "#F59E0B", "label": "Zones 3–5: Arable Grain Rings"}, {"color": "#A16207", "label": "Zone 6: Extensive Ranching"}], "features": [{"pos": [0.0, 0.8, 0.0], "title": "Isolated Central Market", "note": "Single urban consumption hub on a uniform isotropic plain with equal soil fertility."}, {"pos": [1.5, 0.2, 0.4], "title": "Zone 1: Market Gardening & Dairy", "note": "Highest locational rent per hectare due to rapid spoilage and frequent market trips."}, {"pos": [2.7, 0.4, 0.2], "title": "Zone 2: Forestry (Timber/Fuel)", "note": "Bulky, heavy fuelwood was costly to haul by horse-drawn wagon in 1826 Germany."}, {"pos": [4.5, 0.2, 0.0], "title": "Zones 3–6: Grains to Ranching", "note": "Decreasing farming intensity outward; livestock ranching dominates the outer margin."}]}, {"id": "282", "num": "282", "title": "Von Thünen's Modified Model", "category": "Location, Regions & Intensification", "subtypes": ["Navigable River Corridor Distortion", "Satellite Market & Soil Variation"], "sliderLabel": "Transport Cost Reduction", "sliderUnit": "%", "sliderDefault": 68, "summary": "Von Thünen relaxed his strict isotropic-plain assumptions by introducing a navigable river (cutting freight cost by ~90%), a secondary satellite market town, and uneven soil fertility — elongating concentric rings into linear corridors and overlapping sub-zones.", "processes": ["Linear Corridor Elongation: Cheap water or highway transport stretches inner intensive dairy and grain zones far along the river/road axis.", "Secondary Satellite Town: A smaller competing market creates its own miniature concentric rings nested within the main city's outer hinterland.", "Differential Soil Fertility: Higher yields on fertile alluvial tracts shift bid-rent lines upward, letting intensive crops outcompete extensive uses farther out."], "legend": [{"color": "#0284C7", "label": "Navigable River / Transport Axis"}, {"color": "#22C55E", "label": "Elongated Intensive Belt"}, {"color": "#F59E0B", "label": "Shifted Grain Corridor"}, {"color": "#EF4444", "label": "Main & Satellite Markets"}], "features": [{"pos": [-2.5, 0.4, 0.0], "title": "Main Market City", "note": "Primary demand centre whose concentric zones stretch outward along low-cost corridors."}, {"pos": [0.4, 0.2, 0.2], "title": "Navigable River Axis", "note": "Low per-km barge freight elongates dairy, forestry, and grain bands parallel to the river."}, {"pos": [3.6, 0.5, 1.4], "title": "Secondary Satellite Market", "note": "Smaller town generates local micro-rings of horticulture and grain around itself."}, {"pos": [2.0, -0.3, -1.6], "title": "Fertility & Subsidy Shift", "note": "Refrigerated transport, highways, and fertile valleys further warp ideal circular rings."}]}, {"id": "283", "num": "283", "title": "Whittlesey's Agricultural Classification", "category": "Location, Regions & Intensification", "subtypes": ["5 Functional Classification Criteria", "13 World Agricultural Regions"], "sliderLabel": "Commercialization & Intensity", "sliderUnit": "%", "sliderDefault": 66, "summary": "Derwent Whittlesey (1936) divided the world into 13 major agricultural regions based on 5 measurable functional criteria: crop-livestock association, production methods/intensity, disposal of products, farm structures, and labour/capital inputs.", "processes": ["Subsistence Systems (Types 1–5): Nomadic herding, shifting cultivation, rudimentary sedentary tillage, and intensive subsistence (wet-paddy vs non-paddy).", "Commercial & Plantation Systems (Types 6–10): Livestock ranching, tropical plantations, Mediterranean agriculture, commercial grain farming, and mixed crop-livestock.", "Specialized High-Capital Systems (Types 11–13): Subsistence crop-livestock, commercial dairy farming, and specialized horticulture / truck farming."], "legend": [{"color": "#22C55E", "label": "Intensive Subsistence (Paddy/Non-Paddy)"}, {"color": "#F59E0B", "label": "Commercial Grain & Mixed Farming"}, {"color": "#A16207", "label": "Nomadic Herding & Ranching"}, {"color": "#0284C7", "label": "Plantation, Dairy & Mediterranean"}], "features": [{"pos": [-4.2, 0.8, 0.2], "title": "Nomadic Herding & Shifting", "note": "Low-density extensive subsistence across arid steppes (Sahel/Central Asia) and tropical forests."}, {"pos": [-1.2, 1.4, 0.2], "title": "Intensive Subsistence Paddy", "note": "High labour input per hectare supporting dense Monsoon Asia populations."}, {"pos": [1.8, 1.2, 0.2], "title": "Commercial Grain & Mixed", "note": "Capital-intensive mechanized wheat belts (Prairies/Steppes) and European mixed farms."}, {"pos": [4.4, 1.0, 0.2], "title": "Plantation & Horticulture", "note": "Export-oriented tropical estates (tea, rubber, coffee) and peri-urban truck farming."}]}, {"id": "284", "num": "284", "title": "Boserup's Agricultural Intensification", "category": "Location, Regions & Intensification", "subtypes": ["5 Fallow-Reduction Stages", "Boserup vs Malthus Output"], "sliderLabel": "Population Pressure & Frequency", "sliderUnit": "%", "sliderDefault": 72, "summary": "Ester Boserup ('The Conditions of Agricultural Growth', 1965) inverted Malthus by showing that rising population density acts as an independent driver pushing farmers through 5 progressively shorter fallow regimes — from forest-fallow to multi-cropping.", "processes": ["Stages 1–2 (Forest & Bush Fallow): Long 20–25 yr forest recovery shrinks to 6–10 yr bush fallow as population grows; digging sticks give way to hoes.", "Stages 3–4 (Short Fallow & Annual Cropping): Grass fallow (1–2 yrs) transitions to annual ploughing with animal traction, manure, and canal irrigation.", "Stage 5 (Multi-Cropping): 2–3 harvests per year from the same plot via HYV seeds, fertilizers, and intensive labour — raising total output per hectare even if output per man-hour initially dips."], "legend": [{"color": "#15803D", "label": "Stage 1–2: Forest & Bush Fallow"}, {"color": "#6BAF5D", "label": "Stage 3: Short Grass Fallow"}, {"color": "#F59E0B", "label": "Stage 4: Annual Cropping"}, {"color": "#EF4444", "label": "Stage 5: Multi-Cropping (2–3×/yr)"}], "features": [{"pos": [-4.4, 0.4, 0.3], "title": "Forest Fallow (20–25 yrs)", "note": "Slash-and-burn shifting cultivation with digging stick; lowest population density."}, {"pos": [-2.2, 0.8, 0.3], "title": "Bush & Short Fallow", "note": "Fallow shrinks to 1–10 yrs; hoes, ploughs, and animal manure enter."}, {"pos": [1.2, 1.3, 0.3], "title": "Annual Cropping", "note": "One crop every year with systematic tillage, rotation, and irrigation."}, {"pos": [4.2, 2.0, 0.3], "title": "Multi-Cropping (Intensity >200%)", "note": "Continuous 2–3 crops/yr supporting highest rural density (e.g., Nile Delta, Java, Punjab)."}]}, {"id": "285", "num": "285", "title": "Agricultural Land Use Pattern", "category": "Land Use, Structure & Productivity", "subtypes": ["Cropland, Pasture, Forest & Settlement", "Land-Use Transition Matrix"], "sliderLabel": "Agricultural Expansion", "sliderUnit": "%", "sliderDefault": 64, "summary": "Agricultural Land Use Pattern maps the spatial allocation of territory among net sown cropland, permanent pastures, forests, fallow land, and human settlements — reflecting terrain, climate, and institutional tenure.", "processes": ["Physical Controls: Flat alluvial plains favour net sown cropland, steep slopes retain forest cover, and semi-arid margins sustain permanent pastures.", "India's 9-Fold Classification: Distinguishes forests, barren land, non-agricultural uses, permanent pastures, tree crops, culturable waste, current/other fallows, and Net Sown Area (~46%).", "Urban Encroachment & Forest Frontier: Expanding settlements convert prime peri-urban farmland while frontier clearing converts forest to pasture and cropland."], "legend": [{"color": "#22C55E", "label": "Net Sown Cropland"}, {"color": "#84CC16", "label": "Permanent Pasture & Grazing"}, {"color": "#15803D", "label": "Forest & Woodland"}, {"color": "#64748B", "label": "Settlements & Infrastructure"}], "features": [{"pos": [-3.6, 0.4, 0.4], "title": "Net Sown Cropland", "note": "Fertile level plains under seasonal or perennial cultivation (India ~140 M ha)."}, {"pos": [0.0, 0.3, 0.8], "title": "Pasture & Fallow Margins", "note": "Grasslands and resting plots bridging intensive arable tracts and uplands."}, {"pos": [3.2, 1.3, -0.6], "title": "Forest & Upland Cover", "note": "Watershed-protecting tree cover on slopes and conservation reserves."}, {"pos": [-1.2, 0.5, -1.4], "title": "Rural & Urban Settlements", "note": "Built-up homesteads, roads, and peri-urban growth competing with fertile soil."}]}, {"id": "286", "num": "286", "title": "Farm Size Distribution", "category": "Land Use, Structure & Productivity", "subtypes": ["Marginal, Small, Medium & Large", "Lorenz Curve & Gini Inequality"], "sliderLabel": "Land Fragmentation / Consolidation", "sliderUnit": "%", "sliderDefault": 68, "summary": "Farm Size Distribution analyses the proportion of operational holdings across marginal (<1 ha), small (1–2 ha), semi-medium (2–4 ha), medium (4–10 ha), and large (>10 ha) tiers, highlighting agrarian inequality and subdivision.", "processes": ["Smallholder Dominance (South/East Asia): Inheritance subdivision creates millions of marginal plots (<1 ha); in India, ~86% of holdings are small/marginal (<2 ha) covering ~47% of operated area.", "Inverse Farm-Size Productivity Debate: Small family farms often achieve high labour intensity per hectare, while large mechanized farms achieve high labour productivity.", "Land Inequality (Lorenz Curve): Skewed latifundia-minifundia structures in Latin America show high Gini coefficients (>0.75) compared to post-reform East Asia."], "legend": [{"color": "#EF4444", "label": "Marginal (<1 ha) & Small (1–2 ha)"}, {"color": "#F59E0B", "label": "Semi-Medium & Medium (2–10 ha)"}, {"color": "#22C55E", "label": "Large Commercial (>10 ha)"}, {"color": "#2563EB", "label": "Lorenz Inequality Curve"}], "features": [{"pos": [-4.2, 1.4, 0.3], "title": "Marginal (<1 ha)", "note": "~68.5% of Indian holdings (Agri Census 2015–16); constrained by fragmentation and credit access."}, {"pos": [-1.6, 1.0, 0.3], "title": "Small (1–2 ha)", "note": "Family-run farms; together with marginal farms form ~86% of Indian cultivators."}, {"pos": [1.4, 0.8, 0.3], "title": "Medium (4–10 ha)", "note": "Viable surplus-producing farms able to adopt tractors and tubewells."}, {"pos": [4.2, 0.6, 0.3], "title": "Large (>10 ha)", "note": "<1% of holdings in India, but dominant in USA (~180 ha avg) and Australia (>4,000 ha)."}]}, {"id": "287", "num": "287", "title": "Agricultural Land Capability", "category": "Land Use, Structure & Productivity", "subtypes": ["USDA Classes I–VIII Slope Staircase", "Arable (I–IV) vs Non-Arable (V–VIII)"], "sliderLabel": "Slope & Soil Limitation", "sliderUnit": "%", "sliderDefault": 65, "summary": "The USDA Soil Conservation Service Land Capability Classification (Klingebiel & Montgomery, 1961) groups soils into 8 capability classes (I–VIII) based on slope, erosion hazard, drainage, and root depth — separating arable land (I–IV) from non-arable land (V–VIII).", "processes": ["Arable Classes (I–IV): Class I has virtually no limitations (deep level alluvium); Classes II–IV face increasing slope, erosion, or wetness requiring contour ploughing, strip cropping, or terracing.", "Non-Arable Productive Classes (V–VII): Unsuitable for regular tillage due to stoniness, flooding, or steepness — suited to pasture, rangeland, and commercial forestry.", "Class VIII (Conservation Only): Rocky crags, marshes, and badlands restricted strictly to wildlife habitat, watershed protection, and recreation."], "legend": [{"color": "#22C55E", "label": "Classes I–II: Prime Arable"}, {"color": "#84CC16", "label": "Classes III–IV: Limited Arable"}, {"color": "#F59E0B", "label": "Classes V–VII: Pasture & Forestry"}, {"color": "#64748B", "label": "Class VIII: Wildlife & Watershed"}], "features": [{"pos": [-4.5, -1.2, 0.4], "title": "Class I (Green)", "note": "Deep, level, well-drained fertile soils; intensive cropping with minimal erosion risk."}, {"pos": [-1.8, -0.4, 0.4], "title": "Classes II–IV (Arable)", "note": "Progressive slope/drainage limits needing conservation tillage and terracing."}, {"pos": [1.5, 0.6, 0.4], "title": "Classes V–VII (Non-Arable)", "note": "Too wet, stony, or steep for ploughs; ideal for grazing and sustainable timber."}, {"pos": [4.4, 1.7, 0.4], "title": "Class VIII (Strict Conservation)", "note": "Bare rock, steep cliffs, and wetlands reserved for wildlife and hydrology."}]}, {"id": "288", "num": "288", "title": "Agricultural Productivity Curve", "category": "Land Use, Structure & Productivity", "subtypes": ["TP, AP & MP (Law of Diminishing Returns)", "3 Stages of Production"], "sliderLabel": "Variable Input (Fertilizer / Labour)", "sliderUnit": "%", "sliderDefault": 62, "summary": "The Agricultural Productivity Curve illustrates the Law of Variable Proportions on fixed land: as variable inputs (fertilizer, water, labour) increase, Total Product (TP) rises through increasing returns (Stage I), diminishing returns (Stage II — rational zone), and negative returns (Stage III).", "processes": ["Stage I (Increasing Returns): Under-utilized land responds rapidly to initial inputs; Marginal Product (MP) > Average Product (AP) and AP rises to its peak.", "Stage II (Diminishing Returns — Economic Optimum): MP declines but stays positive (0 < MP < AP); rational farmers operate here where marginal revenue equals marginal cost.", "Stage III (Negative Returns): Excessive fertilizer burn, waterlogging, or overcrowded labour causes MP < 0 and Total Product to fall."], "legend": [{"color": "#22C55E", "label": "Total Product (TP)"}, {"color": "#2563EB", "label": "Average Product (AP)"}, {"color": "#EF4444", "label": "Marginal Product (MP)"}, {"color": "#F59E0B", "label": "Stage II Rational Zone"}], "features": [{"pos": [-3.8, 0.2, 0.3], "title": "Stage I: Increasing Returns", "note": "MP peaks and AP rises; adding inputs boosts output faster than input cost."}, {"pos": [0.4, 1.8, 0.3], "title": "Stage II: Rational Zone", "note": "Bounded by max AP and MP = 0; optimal profit point lies inside Stage II."}, {"pos": [2.2, 2.2, 0.3], "title": "TP Maximum (MP = 0)", "note": "Physical yield ceiling; further input yields zero extra grain."}, {"pos": [4.4, 1.0, 0.3], "title": "Stage III: Negative Returns", "note": "Over-fertilization, salinity, or labour crowding lowers total harvest."}]}, {"id": "289", "num": "289", "title": "Green Revolution Model", "category": "Land Use, Structure & Productivity", "subtypes": ["HYV Package Inputs → Yield Surge", "Ecological & Regional Trade-Offs"], "sliderLabel": "Package Adoption Intensity", "sliderUnit": "%", "sliderDefault": 74, "summary": "Pioneered globally by Norman Borlaug (CIMMYT dwarf wheat) and in India by M.S. Swaminathan (1966–67), the Green Revolution transformed food-deficit nations via an integrated technological package of HYV seeds, assured irrigation, chemical fertilizers, pesticides, and mechanization.", "processes": ["Core Technological Package: Semi-dwarf, fertilizer-responsive wheat (Lerma Rojo, Sonora-64) and rice (IR-8) coupled with canal/tubewell irrigation and NPK fertilizers.", "Yield & Food-Self-Sufficiency Leap: Wheat and rice yields doubled/tripled in Punjab, Haryana, and Western UP, ending India's PL-480 food import dependence.", "Second-Generation Challenges: Groundwater depletion, soil salinization, loss of coarse-grain biodiversity, and widening inter-regional/inter-class disparities prompted calls for an 'Evergreen Revolution'."], "legend": [{"color": "#22C55E", "label": "HYV Dwarf Seeds"}, {"color": "#0284C7", "label": "Assured Irrigation"}, {"color": "#F59E0B", "label": "NPK Fertilizers & Machinery"}, {"color": "#EF4444", "label": "Groundwater & Salinity Stress"}], "features": [{"pos": [-4.0, 0.6, 0.3], "title": "HYV Seeds (Borlaug/Swaminathan)", "note": "Short-statured, photo-insensitive, high-yielding dwarf wheat and IR-8 rice."}, {"pos": [-1.2, 1.0, 0.3], "title": "Assured Irrigation & NPK", "note": "Controlled water delivery and high nitrogen doses unlock genetic yield potential."}, {"pos": [1.8, 1.8, 0.3], "title": "Yield Tripling (Wheat/Rice)", "note": "India's foodgrain output rose from ~72 Mt (1965) to >320 Mt today."}, {"pos": [4.2, -0.4, 0.3], "title": "Ecological Externality", "note": "Over-extraction of aquifers in NW India, stubble burning, and micronutrient depletion."}]}, {"id": "290", "num": "290", "title": "Crop Combination Method", "category": "Cropping, Systems & Markets", "subtypes": ["Weaver's Minimum Variance Curve", "Doi & Rafiullah Regionalization"], "sliderLabel": "Number of Crops in Combination (n)", "sliderUnit": "crops", "sliderDefault": 55, "summary": "Introduced by J.C. Weaver (1954) for the US Midwest and refined by Kikukazu Doi (1959) and S.M. Rafiullah (1965), Crop Combination analysis statistically identifies the exact set of crops defining an agricultural region by minimizing variance σ² = Σd²/n against theoretical equal-share baselines.", "processes": ["Weaver's Variance Formula: Ranks crops by % of Gross Cropped Area (GCA) and compares against theoretical ideals (100% monoculture, 50% 2-crop, 33.3% 3-crop, ..., 100/n%); lowest Σd²/n wins.", "Doi's Modification (1959): Drops division by n (minimizing Σd² directly) using a one-sheet deviation table — avoiding Weaver's tendency to over-generalize in multi-crop Asian districts.", "Rafiullah's Maximum Positive Deviation (1965): Uses d² = (ΣD²p − ΣD²n)/N² around mid-points (50%, 25%, 16.7%) for sharper functional combinations in India."], "legend": [{"color": "#22C55E", "label": "Observed Crop Share (%)"}, {"color": "#2563EB", "label": "Theoretical Ideal (100/n %)"}, {"color": "#EF4444", "label": "Minimum Variance (σ² min)"}, {"color": "#F59E0B", "label": "Doi / Rafiullah Threshold"}], "features": [{"pos": [-4.2, 1.6, 0.3], "title": "Monoculture (100%)", "note": "Single dominant crop (e.g., West Bengal rice or Assam tea zones)."}, {"pos": [-1.2, 0.6, 0.3], "title": "Weaver's σ² Minimum", "note": "Lowest variance point selects optimal n-crop region (e.g., 3-crop Corn-Soy-Wheat)."}, {"pos": [1.8, 1.1, 0.3], "title": "Doi's Σd² Table", "note": "Eliminates n-divisor bias, widely used in Japanese and Indian agricultural geography."}, {"pos": [4.2, 0.8, 0.3], "title": "Rafiullah Method", "note": "Maximum positive deviation formula capturing realistic multi-crop Indian districts."}]}, {"id": "291", "num": "291", "title": "Crop Diversification", "category": "Cropping, Systems & Markets", "subtypes": ["Specialization vs Multi-Crop Portfolio", "Gibbs-Martin & Bhatia Indices"], "sliderLabel": "Diversification Index (0 → 1)", "sliderUnit": "%", "sliderDefault": 70, "summary": "Crop Diversification measures the shift from single-crop specialization toward a broader portfolio of cereals, pulses, oilseeds, horticulture, and cash crops — quantified via Bhatia's Index and the Gibbs-Martin Index: 1 − ΣX² / (ΣX)².", "processes": ["Quantifying Diversification: Gibbs-Martin Index ranges from 0 (pure monoculture) toward 1 (maximum even spread across many crops); Bhatia's Index = (% GCA under x crops) / (Number of x crops) where lower value = higher diversification.", "Horizontal vs Vertical Diversification: Horizontal adds new crops (pulses, millets, fruits) to the cropping mix; vertical adds post-harvest processing and value-chain activities.", "Climate & Income Resilience: Diverse crop portfolios buffer farmers against monsoon failure, pest outbreaks, price crashes, and soil nutrient mining."], "legend": [{"color": "#F59E0B", "label": "Cereals (Rice / Wheat)"}, {"color": "#22C55E", "label": "Pulses & Legumes"}, {"color": "#EF4444", "label": "Horticulture & Vegetables"}, {"color": "#8B5CF6", "label": "Oilseeds & Cash Crops"}], "features": [{"pos": [-3.6, 1.2, 0.3], "title": "Monoculture Risk", "note": "Single-crop dominance (e.g., Rice-Wheat belt) depletes aquifers and raises price risk."}, {"pos": [0.0, 1.4, 0.3], "title": "Gibbs-Martin Index", "note": "CDI = 1 − ΣX² / (ΣX)²; approaches 1.0 as area spreads evenly across multiple crops."}, {"pos": [3.4, 1.2, 0.3], "title": "High-Value Diversification", "note": "Shifting toward pulses, millets, oilseeds, and horticulture raises farm income per drop."}, {"pos": [0.0, -1.5, 0.3], "title": "Bhatia's Formula (1965)", "note": "Inverse index: lower percentage-per-crop value indicates stronger crop diversification."}]}, {"id": "292", "num": "292", "title": "Crop Rotation", "category": "Cropping, Systems & Markets", "subtypes": ["4-Course Norfolk / Legume Cycle", "Seasonal Kharif–Rabi–Zaid Sequence"], "sliderLabel": "Rotation Cycle Progression", "sliderUnit": "%", "sliderDefault": 68, "summary": "Crop Rotation is the planned sequential cultivation of contrasting crops (deep-rooted vs shallow-rooted, heavy nitrogen feeders vs nitrogen-fixing legumes) on the same plot across seasons or years to sustain soil fertility and disrupt pest cycles.", "processes": ["Biological Nitrogen Fixation: Legumes (clover, chickpea, soybean, moong) host Rhizobium root nodules that replenish atmospheric N₂ depleted by cereals.", "Pest & Weed Disruption: Alternating botanical families breaks host-specific insect, nematode, and fungal pathogen life cycles naturally.", "Indian Seasonal Rotation: Kharif (monsoon rice/maize/cotton) → Rabi (winter wheat/mustard/gram) → Zaid (summer moong/fodder/melons) maximizes annual land productivity."], "legend": [{"color": "#F59E0B", "label": "Plot 1: Cereals (N-Consumer)"}, {"color": "#22C55E", "label": "Plot 2: Legumes (N-Fixer)"}, {"color": "#A16207", "label": "Plot 3: Root / Oilseed Crops"}, {"color": "#0284C7", "label": "Plot 4: Fodder / Cover Crop"}], "features": [{"pos": [-2.8, 0.6, -1.6], "title": "Year 1: Heavy Feeder (Wheat/Maize)", "note": "Draws soil nitrogen and shallow moisture; leaves high carbon stubble."}, {"pos": [2.8, 0.6, -1.6], "title": "Year 2: Legume (Pulses/Clover)", "note": "Rhizobium nodules fix 50–150 kg N/ha, restoring topsoil fertility."}, {"pos": [2.8, 0.6, 1.6], "title": "Year 3: Deep-Rooted / Oilseed", "note": "Breaks hardpan subsoils and scavenges deep nutrients."}, {"pos": [-2.8, 0.6, 1.6], "title": "Year 4: Cover / Fodder Crop", "note": "Suppresses weeds, adds organic humus, and shields soil from raindrop splash."}]}, {"id": "293", "num": "293", "title": "Farming Systems Model", "category": "Cropping, Systems & Markets", "subtypes": ["Inputs → Processes → Outputs → Feedback", "Integrated Crop–Livestock–Fish IFS"], "sliderLabel": "System Throughput & Feedback", "sliderUnit": "%", "sliderDefault": 70, "summary": "The Farming Systems Model treats a farm as an open ecological-economic system transforming physical inputs (sunlight, rain, soil) and human inputs (capital, labour, seeds) through agro-processes into food/fibre outputs and reinvested capital/nutrient feedback loops.", "processes": ["Inputs (Physical & Human): Solar radiation, rainfall, topography, and soil nutrients combine with labour, machinery, credit, seeds, and farmer decision-making.", "Farm Processes: Ploughing, sowing, irrigation, weeding, harvesting, and livestock rearing convert raw inputs into biomass.", "Outputs & Feedback Loops: Marketed produce generates cash reinvested in next-season inputs, while crop residues and animal manure recycle organically back to the fields."], "legend": [{"color": "#0284C7", "label": "Physical & Human Inputs"}, {"color": "#22C55E", "label": "On-Farm Agro-Processes"}, {"color": "#F59E0B", "label": "Crop & Livestock Outputs"}, {"color": "#8B5CF6", "label": "Capital & Manure Feedback"}], "features": [{"pos": [-4.4, 0.8, 0.3], "title": "System Inputs", "note": "Climate, soil, water (physical) + labour, capital, HYVs, knowledge (human)."}, {"pos": [0.0, 0.8, 0.3], "title": "Farm Processes", "note": "Tillage, sowing, irrigation, pest control, harvesting, and animal husbandry."}, {"pos": [4.4, 0.8, 0.3], "title": "Outputs (Market + Waste)", "note": "Foodgrains, milk, fibre, income, plus runoff/emissions if unmanaged."}, {"pos": [0.0, -1.5, 0.3], "title": "Closed-Loop Feedback", "note": "Profits buy better inputs; crop-livestock-fishery IFS recycles waste into nutrients."}]}, {"id": "294", "num": "294", "title": "Agricultural Marketing Chain", "category": "Cropping, Systems & Markets", "subtypes": ["Producer → Mandi → Wholesaler → Consumer", "Price Spread & Farmer's Share"], "sliderLabel": "Supply Chain Efficiency", "sliderUnit": "%", "sliderDefault": 66, "summary": "The Agricultural Marketing Chain traces farm produce from the producer through village aggregators, regulated mandis (APMC), wholesalers, processors, and retailers to consumers — determining marketing efficiency, post-harvest losses, and the farmer's share of the consumer rupee.", "processes": ["Traditional Multi-Tier Chain: Multiple commission agents and middlemen widen the price spread, leaving smallholder farmers with only 30–50% of retail value for perishables.", "Cold Chain & Post-Harvest Loss: Lack of grading, refrigerated storage, and rural roads causes 10–25% spoilage in fruits and vegetables.", "Modern Direct Linkages: Digital marketplaces (e-NAM), Farmer Producer Organizations (FPOs), cooperatives (Amul model), and contract farming shorten chains and raise producer margins."], "legend": [{"color": "#22C55E", "label": "Producer / Farm Gate"}, {"color": "#F59E0B", "label": "Mandi / Wholesaler / Cold Chain"}, {"color": "#0284C7", "label": "Retailer / Digital e-NAM"}, {"color": "#EF4444", "label": "Consumer Price & Margin Spread"}], "features": [{"pos": [-4.5, 0.5, 0.3], "title": "Producer (Farm Gate)", "note": "Harvesting, grading, and primary aggregation (FPOs boost bargaining power)."}, {"pos": [-1.5, 0.8, 0.3], "title": "Regulated Mandi / Wholesaler", "note": "Bulk auctioning (APMC / e-NAM), cold storage, and inter-state transport."}, {"pos": [1.6, 1.0, 0.3], "title": "Processor & Retailer", "note": "Packaging, branding, supermarket/kirana distribution to urban buyers."}, {"pos": [4.5, 1.2, 0.3], "title": "Consumer Rupee Share", "note": "Shorter chains (e.g., Amul dairy ~75–80%) vastly outperform long perishable chains."}]}, {"id": "295", "num": "295", "title": "Food Security Framework", "category": "Food Security, Sustainability & Diffusion", "subtypes": ["4 FAO Pillars Architecture", "Supply-Demand Shock & Buffer Stock"], "sliderLabel": "Food System Resilience", "sliderUnit": "%", "sliderDefault": 70, "summary": "Defined at the 1996 FAO World Food Summit, Food Security exists when all people at all times have physical and economic access to sufficient, safe, and nutritious food — resting on four interlocking pillars: Availability, Access, Utilisation, and Stability.", "processes": ["Availability & Access: Domestic production, buffer stocks (FCI), and imports supply food, while purchasing power, PDS rations, and transport guarantee household access (Amartya Sen's Entitlement Approach).", "Utilisation: Safe drinking water, sanitation, dietary diversity, and healthcare ensure the body actually absorbs micronutrients and calories.", "Stability: Climate resilience, price stabilization, and emergency reserves protect all three pillars against droughts, wars, and inflation shocks."], "legend": [{"color": "#22C55E", "label": "Pillar 1: Availability (Supply)"}, {"color": "#2563EB", "label": "Pillar 2: Access (Entitlement)"}, {"color": "#F59E0B", "label": "Pillar 3: Utilisation (Nutrition)"}, {"color": "#8B5CF6", "label": "Pillar 4: Stability (Resilience)"}], "features": [{"pos": [-3.6, 0.8, 0.3], "title": "Availability", "note": "Adequate food quantities from domestic farms, buffer reserves, and trade."}, {"pos": [-1.2, 0.8, 0.3], "title": "Access (Sen's Entitlement)", "note": "Economic affordability and physical reach; famines occur even when food exists."}, {"pos": [1.2, 0.8, 0.3], "title": "Utilisation", "note": "Dietary quality, clean water, sanitation, and biological nutrient absorption."}, {"pos": [3.6, 0.8, 0.3], "title": "Stability Over Time", "note": "Buffer stocks, crop insurance, and social safety nets against seasonal/climate shocks."}]}, {"id": "296", "num": "296", "title": "Agricultural Regionalisation", "category": "Location, Regions & Intensification", "subtypes": ["Agro-Climatic Zonation (ICAR / Planning Comm.)", "Crop-Dominance & Productivity Zones"], "sliderLabel": "Regional Delineation Scale", "sliderUnit": "%", "sliderDefault": 68, "summary": "Agricultural Regionalisation delineates homogeneous spatial units based on climate, soil, water availability, crop dominance, and productivity — exemplified by India's 15 Agro-Climatic Regions (Planning Commission, 1989) and 20 Agro-Ecological Regions (ICAR-NBSS&LUP).", "processes": ["Agro-Climatic Basis: Combines rainfall, thermal regime, Length of Growing Period (LGP), and soil type to match crops with local ecological potential.", "Homogeneity & Hierarchy: Moves from macro-regions (e.g., Trans-Gangetic Plains, Western Dry Region) down to micro-watershed cropping zones.", "Regional Planning Application: Guides targeted irrigation, drought-proofing, MSP procurement, and region-specific seed breeding."], "legend": [{"color": "#15803D", "label": "Humid Himalayan & Coastal Zones"}, {"color": "#22C55E", "label": "Fertile Indo-Gangetic Plains"}, {"color": "#F59E0B", "label": "Semi-Arid Deccan Plateau"}, {"color": "#D97706", "label": "Arid Western Dry Zone"}], "features": [{"pos": [-3.8, 1.4, -1.0], "title": "Himalayan Agro-Zone", "note": "Temperate horticulture, terraced millets, and cold-arid valleys."}, {"pos": [0.0, 0.4, -0.4], "title": "Gangetic Alluvial Plains", "note": "Four sub-zones (Lower, Middle, Upper, Trans-Gangetic) — India's rice-wheat granary."}, {"pos": [0.4, 0.9, 1.4], "title": "Plateau & Hills Regions", "note": "Black-cotton and red soils supporting cotton, soybean, pulses, and millets."}, {"pos": [-3.6, 0.3, 1.2], "title": "Western Dry & Coastal Zones", "note": "Pearl millet/livestock in arid Rajasthan vs coconut/spices/paddy on humid coasts."}]}, {"id": "297", "num": "297", "title": "Sustainable Agriculture Cycle", "category": "Food Security, Sustainability & Diffusion", "subtypes": ["Soil–Water–Biodiversity Closed Loop", "Conventional vs Agroecological Yield"], "sliderLabel": "Agroecological Integration", "sliderUnit": "%", "sliderDefault": 72, "summary": "The Sustainable Agriculture Cycle integrates soil organic-matter regeneration, watershed-based water harvesting, agroforestry, and Integrated Pest Management (IPM) to maintain high long-term yields without degrading ecosystems.", "processes": ["Soil Health Regeneration: Zero/conservation tillage, green manuring, biochar, and composting rebuild soil organic carbon (SOC) and microbial life.", "Water & Nutrient Efficiency: Rainwater harvesting, mulching, and precision fertigation cut runoff and nitrate leaching.", "Agrobiodiversity & IPM: Pollinator strips, intercropping, and biological pest predators replace broad-spectrum chemical sprays."], "legend": [{"color": "#A16207", "label": "Soil Organic Carbon & Mulch"}, {"color": "#0284C7", "label": "Rainwater Harvesting & Moisture"}, {"color": "#22C55E", "label": "Agroforestry & Biodiversity"}, {"color": "#8B5CF6", "label": "Nutrient Recycling & IPM"}], "features": [{"pos": [0.0, -1.2, 0.4], "title": "Living Topsoil (SOC)", "note": "Compost, cover crops, and minimal tillage boost water retention and soil carbon."}, {"pos": [-3.4, 0.6, 0.3], "title": "Watershed Conservation", "note": "Farm ponds, check dams, and mulching cut evaporation losses by 30–50%."}, {"pos": [3.4, 0.6, 0.3], "title": "Biodiversity & IPM", "note": "Beneficial insects, trap crops, and neem biopesticides control pests ecologically."}, {"pos": [0.0, 1.8, 0.3], "title": "Agroforestry Canopy", "note": "Trees integrated with crops provide shade, windbreaks, nitrogen, and carbon credits."}]}, {"id": "298", "num": "298", "title": "Irrigation Methods", "category": "Food Security, Sustainability & Diffusion", "subtypes": ["Surface, Sprinkler & Drip Systems", "Water-Use Efficiency Comparison"], "sliderLabel": "Micro-Irrigation Efficiency", "sliderUnit": "%", "sliderDefault": 72, "summary": "Irrigation Methods govern how water reaches crop root zones — spanning traditional Surface/Flood irrigation (35–50% efficiency), pressurized Sprinkler systems (70–80%), and precision Drip/Trickle irrigation (90–95%, 'Per Drop More Crop').", "processes": ["Surface Irrigation (Flood/Furrow/Basin): Gravity-fed water flows over fields; low capital cost but high evaporation, deep percolation, and waterlogging/salinity risks.", "Sprinkler Irrigation: Pressurized overhead nozzles simulate gentle rainfall; ideal for undulating terrain, sandy soils, and close-spaced crops like wheat and pulses.", "Drip / Trickle Irrigation: Emitters deliver slow drops + dissolved fertilizers (fertigation) directly to the root zone, slashing water use by 40–60% and boosting yields."], "legend": [{"color": "#0284C7", "label": "Surface Flood / Furrow (45%)"}, {"color": "#38BDF8", "label": "Sprinkler Overhead Spray (75%)"}, {"color": "#22C55E", "label": "Drip Root-Zone Emitters (92%)"}, {"color": "#F59E0B", "label": "Evaporation / Percolation Loss"}], "features": [{"pos": [-4.2, 0.2, 0.3], "title": "Surface / Flood (35–50%)", "note": "Gravity channels; loses >50% water to evaporation and seepage, risking salinity."}, {"pos": [0.0, 1.2, 0.3], "title": "Sprinkler (70–80%)", "note": "Rotating pressurized jets fit uneven slopes without expensive land levelling."}, {"pos": [4.2, 0.2, 0.3], "title": "Drip / Fertigation (90–95%)", "note": "Pioneered in Israel; maximizes water productivity in arid horticulture and sugarcane."}, {"pos": [0.0, -1.6, 0.3], "title": "PMKSY ('Per Drop More Crop')", "note": "India's flagship micro-irrigation mission subsidizing drip and sprinkler adoption."}]}, {"id": "299", "num": "299", "title": "Soil Erosion and Conservation", "category": "Food Security, Sustainability & Diffusion", "subtypes": ["Contour Ploughing, Terracing & Bunding", "Windbreaks / Shelterbelts & Strip Cropping"], "sliderLabel": "Conservation Protection Level", "sliderUnit": "%", "sliderDefault": 70, "summary": "Soil Erosion progresses from raindrop splash through sheet, rill, and gully erosion (or wind deflation in arid plains); mechanical and agronomic conservation — contour ploughing, bench terracing, contour bunding, strip cropping, and shelterbelts — arrests topsoil loss.", "processes": ["Erosion Progression: Unprotected slopes lose fertile A-horizon topsoil via sheet wash → rills → deep ravines/gullies (e.g., Chambal Badlands).", "Slope Mechanical Control: Contour ploughing creates horizontal furrows across slopes; bench terracing converts steep hillsides into flat steps; bunding traps runoff and silt.", "Agronomic & Wind Control: Alternating dense cover-crop strips slows overland flow, while multi-row tree shelterbelts cut wind velocity by 50–70% in semi-arid belts."], "legend": [{"color": "#EF4444", "label": "Unprotected Sheet / Gully Erosion"}, {"color": "#22C55E", "label": "Bench Terraces & Strip Crops"}, {"color": "#A16207", "label": "Contour Bunds & Furrows"}, {"color": "#15803D", "label": "Multi-Row Tree Shelterbelts"}], "features": [{"pos": [-3.6, 1.2, 0.3], "title": "Bench Terracing", "note": "Step-like level benches cut into steep Himalayan/Andean slopes to check runoff."}, {"pos": [-0.6, 0.6, 0.3], "title": "Contour Ploughing & Bunding", "note": "Ploughing along equal-elevation lines acts as miniature dams retaining rainwater."}, {"pos": [2.2, 0.3, 0.3], "title": "Strip Cropping", "note": "Alternating erosion-permitting row crops with dense erosion-resisting legumes/grasses."}, {"pos": [4.4, 1.0, 0.3], "title": "Shelterbelts / Windbreaks", "note": "Perpendicular rows of hardy trees (Prosopis, Casuarina) halting sand-dune creep."}]}, {"id": "300", "num": "300", "title": "Agricultural Diffusion", "category": "Food Security, Sustainability & Diffusion", "subtypes": ["Hägerstrand Spatial Diffusion Wave", "Rogers S-Curve Adopter Categories"], "sliderLabel": "Innovation Adoption Time", "sliderUnit": "%", "sliderDefault": 68, "summary": "Agricultural Diffusion explains how new seeds, tractors, drip irrigation, and digital advisories spread across space and time — combining Torsten Hägerstrand's spatial Mean Information Field (1953) with Everett Rogers' S-curve adopter categories (1962).", "processes": ["Hägerstrand's Spatial Stages: Primary stage (cluster around innovation hearth) → Diffusion stage (strong neighbourhood effect + hierarchical jump to large progressive farms) → Condensing & Saturation.", "Rogers' Bell & S-Curve: Innovators (2.5%) → Early Adopters (13.5%) → Early Majority (34%) → Late Majority (34%) → Laggards (16%) yield a logistic S-shaped cumulative adoption curve.", "Barriers to Diffusion: Physical terrain, credit constraints, small holding size, risk aversion, and weak extension networks act as absorbing or permeable barriers."], "legend": [{"color": "#EF4444", "label": "Innovation Hearth / Innovators (2.5%)"}, {"color": "#F59E0B", "label": "Early Adopters (13.5%)"}, {"color": "#22C55E", "label": "Early & Late Majority (68%)"}, {"color": "#6366F1", "label": "Laggards (16%) & Barriers"}], "features": [{"pos": [-4.2, 0.4, 0.3], "title": "Innovation Hearth (2.5%)", "note": "Research stations (PAU Ludhiana, IARI) and risk-taking progressive farmers."}, {"pos": [-1.2, 1.2, 0.3], "title": "Neighbourhood Effect", "note": "Hägerstrand's Mean Information Field: face-to-face contact spreads adoption outward."}, {"pos": [1.8, 1.8, 0.3], "title": "Majority Take-Off (68%)", "note": "Rapid steepening of the logistic S-curve once yield gains are visibly proven."}, {"pos": [4.4, 1.0, 0.3], "title": "Permeable / Absorbing Barriers", "note": "Lack of irrigation, credit, or tenancy security slows adoption among laggards."}]}];
+    const EXAMPLES_20 = {"281": {"lat": 53.8, "lon": 12.6, "place": "Tellow Estate, Mecklenburg (Germany)", "region": "Europe", "note": "Von Thünen's actual agricultural estate where empirical farm accounting inspired 'The Isolated State' (1826)."}, "282": {"lat": 41.9, "lon": -87.6, "place": "Chicago & Mississippi–Great Lakes Corridor (USA)", "region": "North America", "note": "Classic modified Von Thünen belts elongated along rail and barge corridors across the US Midwest."}, "283": {"lat": 42.3, "lon": -71.1, "place": "Harvard University / Global 13-Region Map (Whittlesey, 1936)", "region": "Global", "note": "Derwent Whittlesey mapped 13 functional agricultural regions spanning nomadic herding to specialized horticulture."}, "284": {"lat": -7.2, "lon": 110.4, "place": "Java Island (Indonesia) — Wet-Rice Intensification", "region": "Southeast Asia", "note": "Archetypal Boserupian trajectory from shifting forest fallow to ultra-intensive multi-cropped sawah rice terraces."}, "285": {"lat": 27.2, "lon": 78.0, "place": "Indo-Gangetic Alluvial Plain (India)", "region": "South Asia", "note": "Over 70% Net Sown Area on level alluvium contrasting sharply with adjacent Himalayan forest and Aravalli scrub."}, "286": {"lat": 25.6, "lon": 85.1, "place": "Bihar & Eastern UP Smallholder Belt (India)", "region": "South Asia", "note": "Average operational holding <0.4 ha contrasts with >180 ha commercial holdings in the US Midwest."}, "287": {"lat": 41.6, "lon": -93.6, "place": "Iowa Corn Belt (USDA Class I–II Prime Soils)", "region": "North America", "note": "Deep level Mollisols exemplify USDA Class I arable land vs Rocky Mountain Class VII–VIII slopes."}, "288": {"lat": 30.9, "lon": 75.8, "place": "Ludhiana, Punjab (Nitrogen Response Trials)", "region": "South Asia", "note": "Long-term PAU fertilizer trials clearly demonstrate diminishing marginal grain returns beyond optimal NPK doses."}, "289": {"lat": 27.5, "lon": -109.9, "place": "Yaqui Valley, Sonora (Mexico) & Punjab (India)", "region": "North America / South Asia", "note": "Norman Borlaug's CIMMYT dwarf wheat cradle that catalyzed India's 1966–67 Green Revolution."}, "290": {"lat": 42.0, "lon": -93.6, "place": "US Midwest Corn–Soybean–Wheat Belt (Weaver, 1954)", "region": "North America", "note": "Original empirical testbed where J.C. Weaver applied his minimum-variance crop combination method."}, "291": {"lat": 31.1, "lon": 77.2, "place": "Himachal Pradesh Horticulture Diversification (India)", "region": "South Asia", "note": "Successful shift from subsistence cereals to apples, off-season vegetables, and high-value cash crops."}, "292": {"lat": 52.6, "lon": 1.3, "place": "Norfolk Four-Course Rotation (England)", "region": "Europe", "note": "Historic Wheat → Turnips → Barley → Clover rotation eliminated bare fallow and revolutionized European yields."}, "293": {"lat": 23.1, "lon": 113.3, "place": "Pearl River Delta Mulberry-Dyke Fish-Pond IFS (China)", "region": "East Asia", "note": "Model circular Integrated Farming System coupling silkworms, pond fish, and nutrient-rich dyke crops."}, "294": {"lat": 22.6, "lon": 72.9, "place": "Anand Milk Union (AMUL), Gujarat (India)", "region": "South Asia", "note": "Three-tier dairy cooperative returning ~75–80% of consumer rupee directly to rural milk producers."}, "295": {"lat": 41.9, "lon": 12.5, "place": "FAO Headquarters, Rome (1996 World Food Summit)", "region": "Europe / Global", "note": "Institutional birthplace of the four-pillar Food Security Framework (Availability, Access, Utilisation, Stability)."}, "296": {"lat": 21.1, "lon": 79.1, "place": "ICAR-NBSS&LUP Nagpur (20 Agro-Ecological Regions of India)", "region": "South Asia", "note": "National institute delineating India's 20 Agro-Ecological Regions and 60 sub-regions for crop planning."}, "297": {"lat": 27.3, "lon": 88.6, "place": "Sikkim — World's First 100% Organic State (India)", "region": "South Asia", "note": "Statewide transition to composting, biological pest control, and agroecological biodiversity conservation."}, "298": {"lat": 31.2, "lon": 34.8, "place": "Negev Desert Drip Irrigation (Israel)", "region": "Middle East", "note": "Birthplace of modern pressure-compensated drip fertigation achieving >90% water-use efficiency in arid sands."}, "299": {"lat": 26.7, "lon": 78.0, "place": "Chambal Ravines (MP/UP) & Himalayan Terraces", "region": "South Asia", "note": "Severe gully erosion in Chambal contrasts with centuries-old Himalayan bench terraces and Thar shelterbelts."}, "300": {"lat": 58.4, "lon": 15.6, "place": "Östergötland, Sweden (Hägerstrand, 1953)", "region": "Europe", "note": "Torsten Hägerstrand's classic study of pasture-subsidy and TB-control diffusion among Swedish farmers."}};
+    const MCQ_BANK = [{"id": "cuet_agri_vt", "topicId": "281", "exam": "CUET PG", "year": "2023", "tag": "CUET PG Geography PYQ", "q": "In Von Thünen's Agricultural Location Model (1826), which land-use zone immediately surrounds the central market city (Zone 1)?", "options": ["Extensive livestock ranching", "Three-field grain farming", "Market gardening and dairying", "Forestry and fuelwood"], "ans": 2, "exp": "Zone 1 is occupied by perishable market gardening and dairying due to high transport costs and spoilage; forestry occupies Zone 2."}, {"id": "cuet_agri_whit", "topicId": "283", "exam": "CUET PG", "year": "2024", "tag": "CUET PG Geography PYQ", "q": "Into how many major agricultural regions did Derwent Whittlesey (1936) divide the world?", "options": ["7", "10", "13", "15"], "ans": 2, "exp": "Whittlesey (1936) delineated 13 major agricultural regions globally using 5 functional criteria."}, {"id": "cuet_agri_weav", "topicId": "290", "exam": "CUET PG", "year": "2022", "tag": "CUET PG Geography PYQ", "q": "The Minimum Variance Method (σ² = Σd²/n) for delineating Crop Combination Regions was introduced by:", "options": ["J.C. Weaver", "K. Doi", "S.M. Rafiullah", "S.S. Bhatia"], "ans": 0, "exp": "John C. Weaver (1954) introduced the minimum-variance crop combination method for the US Midwest; Doi (1959) and Rafiullah (1965) later modified it."}, {"id": "cuet_agri_hag", "topicId": "300", "exam": "CUET PG", "year": "2025", "tag": "CUET PG Geography PYQ", "q": "The spatial diffusion model based on 'Mean Information Field' and 'Neighbourhood Effect' in agriculture was developed by:", "options": ["Everett Rogers", "Torsten Hägerstrand", "Ester Boserup", "Johann von Thünen"], "ans": 1, "exp": "Swedish geographer Torsten Hägerstrand (1953) pioneered spatial innovation diffusion using Monte Carlo simulation and the Mean Information Field."}, {"id": "upsc_agri_drip", "topicId": "298", "exam": "UPSC", "year": "2016", "tag": "UPSC 2016 PYQ", "q": "Which of the following is/are the major advantage(s) of practising drip irrigation in agriculture?", "options": ["Reduction in weed growth and reduction in soil salinity", "Reduction in soil erosion and water wastage by 40–60%", "Allows direct root-zone fertigation", "All of the above"], "ans": 3, "exp": "Verified UPSC CSE Prelims concept: Drip irrigation delivers water/fertilizer directly to roots, reducing weed growth, evaporation, runoff erosion, and salinity buildup."}, {"id": "upsc_agri_rot", "topicId": "292", "exam": "UPSC", "year": "2018", "tag": "UPSC 2018 PYQ", "q": "Why are leguminous crops (pulses/clover) systematically included in scientific crop rotation sequences?", "options": ["They increase soil salinity", "Their root-nodule Rhizobium bacteria fix atmospheric nitrogen into soil", "They require maximum chemical urea", "They deepen gully erosion"], "ans": 1, "exp": "Legumes host symbiotic Rhizobium bacteria that biologically fix atmospheric N₂, replenishing soil nitrogen after heavy cereal feeders."}, {"id": "agri_p_281", "topicId": "281", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In Von Thünen's locational rent equation LR = Y(m − c) − Ytd, what does the variable 't' represent?", "options": ["Total land tax per hectare", "Transport cost per unit weight per unit distance", "Temperature of the growing season", "Time taken to harvest"], "ans": 1, "exp": "In LR = Y(m − c) − Ytd, Y = yield, m = market price, c = production cost, t = transport rate per unit distance, and d = distance to market."}, {"id": "agri_p_282", "topicId": "282", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In Von Thünen's Modified Model, how does introducing a cheap navigable river across the isolated plain alter the concentric land-use rings?", "options": ["Rings shrink into smaller circles around the city", "Land-use zones elongate into linear bands parallel to the river", "Forestry disappears completely", "Ranching moves into the city centre"], "ans": 1, "exp": "Because water transport is far cheaper per km than overland haulage, intensive rings stretch far outward along the river corridor."}, {"id": "agri_p_283", "topicId": "283", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which of the following was NOT one of Whittlesey's five functional criteria for classifying world agricultural regions?", "options": ["Crop and livestock association", "Methods and intensity of production", "Disposal of farm products (subsistence vs sale)", "Absolute elevation above sea level"], "ans": 3, "exp": "Whittlesey intentionally used 5 internal functional/farming characteristics rather than external physical parameters like elevation or climate alone."}, {"id": "agri_p_284", "topicId": "284", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which sequence correctly represents Ester Boserup's five stages of agricultural intensification from lowest to highest population density?", "options": ["Annual → Short fallow → Bush fallow → Forest fallow → Multi-cropping", "Forest fallow → Bush fallow → Short fallow → Annual cropping → Multi-cropping", "Multi-cropping → Annual → Bush fallow → Forest fallow → Shifting", "Nomadic → Ranching → Plantation → Dairy → Horticulture"], "ans": 1, "exp": "Boserup (1965) traced intensification from Forest Fallow (20–25 yrs) → Bush Fallow → Short Fallow → Annual Cropping → Multi-Cropping."}, {"id": "agri_p_285", "topicId": "285", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In India's nine-fold land-use classification, the physical area sown with crops at least once in an agricultural year (counted only once) is termed:", "options": ["Gross Cropped Area (GCA)", "Net Sown Area (NSA)", "Culturable Wasteland", "Current Fallow"], "ans": 1, "exp": "Net Sown Area counts each cultivated hectare once; counting multi-cropped area twice or thrice yields Gross Cropped Area (Cropping Intensity = GCA/NSA × 100)."}, {"id": "agri_p_286", "topicId": "286", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "According to India's Agricultural Census classification, an operational holding of less than 1.0 hectare is classified as:", "options": ["Small holding", "Marginal holding", "Semi-medium holding", "Medium holding"], "ans": 1, "exp": "India classifies holdings as Marginal (<1 ha), Small (1–2 ha), Semi-medium (2–4 ha), Medium (4–10 ha), and Large (>10 ha)."}, {"id": "agri_p_287", "topicId": "287", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In the USDA Land Capability Classification (Classes I–VIII), which classes are considered suitable for regular arable cultivation?", "options": ["Classes I and II only", "Classes I through IV", "Classes V through VIII", "Classes III through VI"], "ans": 1, "exp": "Classes I–IV are arable (with progressively stricter conservation needs), whereas Classes V–VIII are non-arable (pasture, forestry, wildlife)."}, {"id": "agri_p_288", "topicId": "288", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "On the Agricultural Productivity Curve (Law of Variable Proportions), the economically rational zone of production (Stage II) lies between:", "options": ["Origin and maximum Marginal Product", "Maximum Average Product and zero Marginal Product (MP = 0)", "MP < 0 and Total Product = 0", "Zero input and maximum slope of TP"], "ans": 1, "exp": "In Stage II, both AP and MP are positive but declining (from max AP to MP = 0 where TP peaks); rational producers always operate within Stage II."}, {"id": "agri_p_289", "topicId": "289", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which combination formed the core technological package of India's First Green Revolution (1966–67)?", "options": ["Rainfed millets and organic compost", "Semi-dwarf HYV seeds, assured irrigation, chemical NPK fertilizers, and pesticides", "Shifting cultivation and animal grazing", "Hydroponics and vertical indoor farms"], "ans": 1, "exp": "HYV dwarf wheat/rice required assured water supply and high chemical fertilizer doses to realize their dramatic yield surge."}, {"id": "agri_p_290", "topicId": "290", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "How did Kikukazu Doi (1959) modify J.C. Weaver's Crop Combination formula?", "options": ["By substituting Σd²/n with Σd² (removing division by n)", "By using only rainfall instead of crop acreage", "By restricting all regions to monoculture", "By adding soil pH to the denominator"], "ans": 0, "exp": "Doi's modification minimizes the sum of squared deviations Σd² directly, producing cleaner, more realistic crop combinations in multi-crop areas."}, {"id": "agri_p_291", "topicId": "291", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In the Gibbs-Martin Index of Crop Diversification [1 − ΣX² / (ΣX)²], a value close to 1.0 indicates:", "options": ["Extreme single-crop monoculture", "Very high crop diversification across many crops", "Zero agricultural activity", "Complete soil exhaustion"], "ans": 1, "exp": "When acreage is concentrated in 1 crop, ΣX²/(ΣX)² = 1 so CDI = 0; as area spreads evenly across many crops, CDI approaches 1.0."}, {"id": "agri_p_293", "topicId": "293", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In the Farming Systems Model, reinvesting farm profits into improved seeds and recycling livestock manure back to fields represent:", "options": ["External barriers", "Feedback loops", "Random noise", "Leaching losses"], "ans": 1, "exp": "Positive economic (capital reinvestment) and ecological (manure/residue nutrient cycling) feedback loops sustain the open farming system."}, {"id": "agri_p_294", "topicId": "294", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In agricultural marketing analysis, the difference between the price paid by the final consumer and the price received by the farmer is called:", "options": ["Locational rent", "Price spread (Marketing margin)", "Cropping intensity", "Minimum Support Price"], "ans": 1, "exp": "Price spread = Consumer Price − Producer Price; efficient marketing chains (cooperatives, FPOs, e-NAM) shrink price spread and raise the farmer's share."}, {"id": "agri_p_295", "topicId": "295", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which of the following is the correct set of four pillars in the FAO Food Security Framework?", "options": ["Production, Export, Subsidy, Storage", "Availability, Access, Utilisation, Stability", "Irrigation, Fertilizers, Seeds, Credit", "Calories, Protein, Fat, Water"], "ans": 1, "exp": "FAO defines food security through four pillars: Availability, Access, Utilisation, and Stability over time."}, {"id": "agri_p_296", "topicId": "296", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "How many Agro-Climatic Regions of India were delineated by the Planning Commission (1989) for regional agricultural planning?", "options": ["10", "15", "20", "28"], "ans": 1, "exp": "The Planning Commission divided India into 15 Agro-Climatic Regions (whereas ICAR-NBSS&LUP delineated 20 Agro-Ecological Regions)."}, {"id": "agri_p_297", "topicId": "297", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which practice is a core pillar of the Sustainable Agriculture Cycle for maintaining soil organic carbon and reducing erosion?", "options": ["Excessive flood irrigation", "Crop residue burning", "Conservation tillage, mulching, and Integrated Pest Management (IPM)", "Continuous chemical monoculture"], "ans": 2, "exp": "Conservation tillage, organic mulching, watershed harvesting, and IPM regenerate soil carbon and biodiversity while sustaining yields."}, {"id": "agri_p_299", "topicId": "299", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Planting multi-row belts of hardy trees perpendicular to prevailing wind direction in semi-arid agricultural plains is known as:", "options": ["Bench terracing", "Shelterbelts (Windbreaks)", "Contour bunding", "Gully plugging"], "ans": 1, "exp": "Shelterbelts reduce surface wind velocity by 50–70%, checking wind erosion and sand-dune encroachment across arid croplands."}, {"id": "agri_p_300", "topicId": "300", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In Everett Rogers' Diffusion of Innovations curve (1962), which adopter category accounts for the first 2.5% of farmers adopting a new agricultural technology?", "options": ["Early Majority", "Early Adopters", "Innovators", "Late Majority"], "ans": 2, "exp": "Rogers' normal distribution divides adopters into Innovators (2.5%), Early Adopters (13.5%), Early Majority (34%), Late Majority (34%), and Laggards (16%)."}];
+
+    
+    // =========================================================================
+    // 40 UNIQUE TEXTBOOK INK 2D DIAGRAMS (Classic B&W Line Art · Models 281-300)
+    // =========================================================================
+    function getDiagramSVG(topicId, sub) {
+      const s = sub || 0;
+      const defs = `
+        <defs>
+          <marker id="inkArr" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M 1 2 L 8.5 5 L 1 8" fill="none" stroke="#111827" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <pattern id="inkHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#111827" stroke-width="0.7" opacity="0.45"/>
+          </pattern>
+          <pattern id="inkCross" width="7" height="7" patternUnits="userSpaceOnUse">
+            <path d="M0,0 L7,7 M7,0 L0,7" stroke="#111827" stroke-width="0.55" opacity="0.35"/>
+          </pattern>
+          <pattern id="inkDots" width="6" height="6" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="0.8" fill="#111827" opacity="0.45"/>
+          </pattern>
+        </defs>`;
+      const wrap = (inner) => `<svg viewBox="0 0 340 200" xmlns="http://www.w3.org/2000/svg" style="background:#ffffff">${defs}${inner}</svg>`;
+      const lbl = (x, y, txt, anchor='middle', sz=7.0) =>
+        `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Poppins,sans-serif" font-size="${sz}" font-weight="600" fill="#111827">${txt}</text>`;
+      const box = (x, y, w, h, t1, t2='', fill='#ffffff') =>
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${fill}" stroke="#111827" stroke-width="1.2"/>` +
+        lbl(x + w/2, t2 ? y + h/2 - 1.5 : y + h/2 + 2.5, t1, 'middle', 6.7) +
+        (t2 ? lbl(x + w/2, y + h/2 + 7.5, t2, 'middle', 5.7) : '');
+      const arr = (x1, y1, x2, y2, dash='') =>
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#111827" stroke-width="1.2" ${dash ? `stroke-dasharray="${dash}"` : ''} marker-end="url(#inkArr)"/>`;
+      const curveArr = (d, dash='') =>
+        `<path d="${d}" fill="none" stroke="#111827" stroke-width="1.2" ${dash ? `stroke-dasharray="${dash}"` : ''} marker-end="url(#inkArr)"/>`;
+      const axes = (x0=42, y0=156, x1=312, y1=24, xl='', yl='') =>
+        `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="#111827" stroke-width="1.3" marker-end="url(#inkArr)"/>` +
+        `<line x1="${x0}" y1="${y0}" x2="${x0}" y2="${y1}" stroke="#111827" stroke-width="1.3" marker-end="url(#inkArr)"/>` +
+        (xl ? lbl((x0+x1)/2, y0+15, xl, 'middle', 6.7) : '') +
+        (yl ? `<text x="14" y="${(y0+y1)/2}" text-anchor="middle" font-family="Poppins,sans-serif" font-size="6.7" font-weight="600" fill="#111827" transform="rotate(-90 14 ${(y0+y1)/2})">${yl}</text>` : '');
+
+      switch (topicId) {
+        case '281': return s === 0 ? wrap(`
+          <circle cx="118" cy="96" r="72" fill="#ffffff" stroke="#111827" stroke-width="1.1" stroke-dasharray="3,2"/>
+          <circle cx="118" cy="96" r="60" fill="url(#inkDots)" stroke="#111827" stroke-width="1.1"/>
+          <circle cx="118" cy="96" r="48" fill="#ffffff" stroke="#111827" stroke-width="1.1"/>
+          <circle cx="118" cy="96" r="36" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.1"/>
+          <circle cx="118" cy="96" r="24" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <circle cx="118" cy="96" r="14" fill="url(#inkCross)" stroke="#111827" stroke-width="1.2"/>
+          <circle cx="118" cy="96" r="5" fill="#111827"/>
+          ${lbl(212, 34, '1. Market Gardening & Dairy', 'start', 6.1)}
+          ${lbl(212, 54, '2. Forestry / Firewood', 'start', 6.1)}
+          ${lbl(212, 74, '3. Intensive 6-Yr Rotation', 'start', 6.1)}
+          ${lbl(212, 94, '4. Ley Farming (Crop+Pasture)', 'start', 6.1)}
+          ${lbl(212, 114, '5. Three-Field Grain System', 'start', 6.1)}
+          ${lbl(212, 134, '6. Extensive Livestock Ranching', 'start', 6.1)}
+          ${lbl(212, 154, '• Central Isolated Market City', 'start', 6.1)}
+          ${arr(208, 32, 129, 88)} ${arr(208, 52, 139, 82)} ${arr(208, 132, 182, 114)}
+          ${lbl(170, 189, 'FIG 281A: VON THÜNEN ISOLATED STATE (6 CONCENTRIC RINGS)', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 154, 310, 24, 'DISTANCE FROM MARKET (d)', 'LOCATIONAL RENT (LR)')}
+          <line x1="42" y1="34" x2="112" y2="154" stroke="#111827" stroke-width="1.7"/>
+          <line x1="42" y1="54" x2="158" y2="154" stroke="#111827" stroke-width="1.5" stroke-dasharray="4,2"/>
+          <line x1="42" y1="84" x2="232" y2="154" stroke="#111827" stroke-width="1.4"/>
+          <line x1="42" y1="116" x2="296" y2="154" stroke="#111827" stroke-width="1.3" stroke-dasharray="2,2"/>
+          ${lbl(66, 38, 'DAIRY', 'start', 6.0)} ${lbl(118, 84, 'FOREST', 'start', 6.0)}
+          ${lbl(176, 116, 'GRAINS', 'start', 6.0)} ${lbl(246, 136, 'RANCHING', 'start', 6.0)}
+          ${lbl(216, 40, 'LR = Y(m − c) − Ytd', 'middle', 6.6)}
+          ${lbl(170, 189, 'FIG 281B: VON THÜNEN BID-RENT GRADIENT CURVES', 'middle', 6.4)}
+        `);
+
+        case '282': return s === 0 ? wrap(`
+          <rect x="28" y="28" width="284" height="132" rx="6" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <path d="M 28,94 Q 140,86 312,94" fill="none" stroke="#111827" stroke-width="4.5"/>
+          <path d="M 28,94 Q 140,86 312,94" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-dasharray="6,4"/>
+          <ellipse cx="145" cy="92" rx="116" ry="50" fill="none" stroke="#111827" stroke-width="1.1" stroke-dasharray="3,2"/>
+          <ellipse cx="135" cy="92" rx="88" ry="34" fill="url(#inkDots)" fill-opacity="0.45" stroke="#111827" stroke-width="1.1"/>
+          <ellipse cx="122" cy="92" rx="56" ry="18" fill="url(#inkHatch)" fill-opacity="0.55" stroke="#111827" stroke-width="1.2"/>
+          <circle cx="96" cy="92" r="7" fill="#111827"/>
+          ${lbl(96, 78, 'MAIN CITY', 'middle', 6.0)}
+          ${lbl(242, 84, 'NAVIGABLE RIVER', 'middle', 6.0)}
+          ${lbl(170, 52, 'ELONGATED GRAIN & DAIRY CORRIDORS', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 282A: NAVIGABLE RIVER CORRIDOR DISTORTION', 'middle', 6.4)}
+        `) : wrap(`
+          <circle cx="124" cy="94" r="64" fill="none" stroke="#111827" stroke-width="1.1" stroke-dasharray="3,2"/>
+          <circle cx="124" cy="94" r="44" fill="url(#inkDots)" fill-opacity="0.45" stroke="#111827" stroke-width="1.1"/>
+          <circle cx="124" cy="94" r="24" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          <circle cx="124" cy="94" r="6" fill="#111827"/>
+          <circle cx="242" cy="86" r="34" fill="url(#inkDots)" fill-opacity="0.5" stroke="#111827" stroke-width="1.1"/>
+          <circle cx="242" cy="86" r="18" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          <circle cx="242" cy="86" r="5" fill="#111827"/>
+          <path d="M 38,144 Q 170,126 302,148" fill="none" stroke="#111827" stroke-width="1.2" stroke-dasharray="5,2"/>
+          ${lbl(124, 24, 'PRIMARY MARKET', 'middle', 6.2)}
+          ${lbl(242, 44, 'SATELLITE TOWN', 'middle', 6.2)}
+          ${lbl(170, 162, 'HIGH-FERTILITY ALLUVIAL TRACT BOUNDARY', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 282B: SECONDARY SATELLITE MARKET & SOIL VARIATION', 'middle', 6.4)}
+        `);
+
+        case '283': return s === 0 ? wrap(`
+          ${box(108, 72, 124, 34, 'WHITTLESEY (1936)', '13 World Agri Regions', 'url(#inkHatch)')}
+          ${box(18, 22, 114, 28, '1. Crop–Livestock Mix')}
+          ${box(208, 22, 114, 28, '2. Production Intensity')}
+          ${box(18, 128, 102, 28, '3. Product Disposal')}
+          ${box(126, 128, 88, 28, '4. Farm Buildings')}
+          ${box(220, 128, 102, 28, '5. Labour & Capital')}
+          ${arr(96, 50, 134, 72)} ${arr(244, 50, 206, 72)}
+          ${arr(82, 128, 132, 106)} ${arr(170, 128, 170, 106)} ${arr(258, 128, 208, 106)}
+          ${lbl(170, 189, 'FIG 283A: WHITTLESEY 5 FUNCTIONAL CLASSIFICATION CRITERIA', 'middle', 6.3)}
+        `) : wrap(`
+          ${axes(42, 154, 310, 26, 'CAPITAL & COMMERCIALIZATION →', 'INTENSITY / HECTARE')}
+          ${box(54, 114, 72, 26, 'Nomadic /', 'Shifting (1–2)', '#ffffff')}
+          ${box(54, 42, 82, 28, 'Intensive Paddy', '& Non-Paddy (4–5)', 'url(#inkHatch)')}
+          ${box(176, 112, 116, 28, 'Ranching & Comm.', 'Grain Farming (6,9)', 'url(#inkDots)')}
+          ${box(184, 42, 114, 28, 'Dairy, Plantation,', 'Horticulture (7,12,13)', 'url(#inkCross)')}
+          ${arr(136, 56, 182, 56, '3,2')} ${arr(126, 126, 174, 126, '3,2')}
+          ${lbl(170, 189, 'FIG 283B: 13 WORLD AGRICULTURAL SYSTEMS MATRIX', 'middle', 6.4)}
+        `);
+
+        case '284': return s === 0 ? wrap(`
+          ${axes(40, 156, 312, 24, 'POPULATION DENSITY & INTENSIFICATION STAGE →', 'CROPPING FREQUENCY')}
+          ${[[52,18,'S1','Forest\n25yr'],[102,38,'S2','Bush\n8yr'],[152,64,'S3','Short\n2yr'],[202,94,'S4','Annual\n1×/yr'],[252,120,'S5','Multi\n2–3×']].map(([x,h,t,s2],i)=>
+            `<rect x="${x}" y="${156-h}" width="38" height="${h}" fill="${i%2===0?'url(#inkHatch)':'url(#inkDots)'}" stroke="#111827" stroke-width="1.2"/>` +
+            lbl(x+19, 150-h, t, 'middle', 6.3)
+          ).join('')}
+          ${lbl(71, 166, 'Forest', 'middle', 5.7)} ${lbl(121, 166, 'Bush', 'middle', 5.7)} ${lbl(171, 166, 'Short', 'middle', 5.7)} ${lbl(221, 166, 'Annual', 'middle', 5.7)} ${lbl(271, 166, 'Multi', 'middle', 5.7)}
+          ${curveArr('M 64,126 Q 170,90 272,30')}
+          ${lbl(170, 189, 'FIG 284A: BOSERUP 5 FALLOW-REDUCTION STAGES (1965)', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 154, 310, 26, 'POPULATION SIZE (P) →', 'FOOD OUTPUT (Y)')}
+          <path d="M 42,148 Q 160,114 298,42" fill="none" stroke="#111827" stroke-width="1.5" stroke-dasharray="4,2"/>
+          <path d="M 42,146 L 104,132 L 104,110 L 172,96 L 172,72 L 242,58 L 242,36 L 302,28" fill="none" stroke="#111827" stroke-width="1.8"/>
+          <line x1="42" y1="88" x2="306" y2="88" stroke="#111827" stroke-width="1.0" stroke-dasharray="2,2"/>
+          ${lbl(232, 82, 'MALTHUSIAN CEILING', 'middle', 5.9)}
+          ${lbl(154, 58, 'BOSERUP TECH STEP-UPS', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 284B: BOSERUP INNOVATION STEPS VS MALTHUS CEILING', 'middle', 6.3)}
+        `);
+
+        case '285': return s === 0 ? wrap(`
+          <rect x="34" y="34" width="272" height="118" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          <rect x="34" y="34" width="124" height="118" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          <rect x="158" y="34" width="70" height="72" fill="url(#inkDots)" stroke="#111827" stroke-width="1.2"/>
+          <rect x="228" y="34" width="78" height="72" fill="url(#inkCross)" stroke="#111827" stroke-width="1.2"/>
+          <rect x="158" y="106" width="148" height="46" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          ${lbl(96, 88, 'NET SOWN', 'middle', 6.8)} ${lbl(96, 100, 'CROPLAND (~46%)', 'middle', 6.1)}
+          ${lbl(193, 72, 'PASTURE', 'middle', 6.3)} ${lbl(267, 72, 'FOREST (~23%)', 'middle', 6.2)}
+          ${lbl(232, 132, 'SETTLEMENTS, FALLOW & NON-AGRI', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 285A: AGRICULTURAL LAND USE ALLOCATION PATTERN', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(22, 34, 84, 34, 'FOREST &', 'WASTELAND', 'url(#inkCross)')}
+          ${box(128, 34, 84, 34, 'PASTURE &', 'GRAZING', 'url(#inkDots)')}
+          ${box(234, 34, 84, 34, 'INTENSIVE', 'CROPLAND', 'url(#inkHatch)')}
+          ${box(128, 114, 190, 34, 'PERI-URBAN SETTLEMENT', 'Infrastructure & Conversion', '#ffffff')}
+          ${arr(106, 51, 128, 51)} ${arr(212, 51, 234, 51)}
+          ${arr(276, 68, 250, 114)} ${arr(170, 68, 170, 114, '3,2')}
+          ${lbl(170, 189, 'FIG 285B: LAND-USE CONVERSION & FRONTIER MATRIX', 'middle', 6.4)}
+        `);
+
+        case '286': return s === 0 ? wrap(`
+          ${axes(42, 154, 310, 26, 'HOLDING SIZE CLASS (INDIA AGRI CENSUS)', 'SHARE OF HOLDINGS (%)')}
+          ${[[56,104,'Marg.','<1ha'],[108,34,'Small','1-2'],[160,22,'Semi','2-4'],[212,14,'Med.','4-10'],[264,7,'Large','>10']].map(([x,h,t,r],i)=>
+            `<rect x="${x}" y="${154-h}" width="36" height="${h}" fill="${i<2?'url(#inkHatch)':'url(#inkDots)'}" stroke="#111827" stroke-width="1.2"/>` +
+            lbl(x+18, 148-h, i===0?'68.5%':i===1?'17.6%':i===2?'9.6%':i===3?'3.7%':'0.6%', 'middle', 5.8) +
+            lbl(x+18, 165, t, 'middle', 5.8)
+          ).join('')}
+          ${lbl(170, 189, 'FIG 286A: FARM SIZE DISTRIBUTION (SMALLHOLDER DOMINANCE)', 'middle', 6.3)}
+        `) : wrap(`
+          ${axes(54, 154, 286, 26, 'CUMULATIVE % OF FARMERS', 'CUMULATIVE % LAND')}
+          <line x1="54" y1="154" x2="276" y2="30" stroke="#111827" stroke-width="1.2" stroke-dasharray="4,2"/>
+          <path d="M 54,154 Q 186,144 276,30" fill="url(#inkHatch)" fill-opacity="0.45" stroke="#111827" stroke-width="1.8"/>
+          <path d="M 54,154 Q 146,120 276,30" fill="none" stroke="#111827" stroke-width="1.3" stroke-dasharray="2,2"/>
+          ${lbl(142, 68, 'LINE OF EQUALITY', 'middle', 6.0)}
+          ${lbl(218, 134, 'HIGH GINI (SKEWED)', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 286B: LORENZ CURVE OF OPERATIONAL LAND INEQUALITY', 'middle', 6.3)}
+        `);
+
+        case '287': return s === 0 ? wrap(`
+          <path d="M 32,150 L 148,150 L 194,116 L 244,74 L 298,32 L 310,32 L 310,156 L 32,156 Z" fill="url(#inkDots)" stroke="#111827" stroke-width="1.3"/>
+          ${[64,96,128,160,196,232,268].map(x=>`<line x1="${x}" y1="36" x2="${x}" y2="156" stroke="#111827" stroke-width="0.8" stroke-dasharray="3,2"/>`).join('')}
+          ${['I','II','III','IV','V','VI','VII','VIII'].map((c,i)=>lbl(48+i*33, 145-Math.max(0,(i-3)*24), c, 'middle', 6.6)).join('')}
+          <line x1="160" y1="24" x2="160" y2="156" stroke="#111827" stroke-width="1.6"/>
+          ${lbl(96, 36, 'ARABLE (I–IV)', 'middle', 6.6)} ${lbl(236, 36, 'NON-ARABLE (V–VIII)', 'middle', 6.6)}
+          ${lbl(170, 189, 'FIG 287A: USDA LAND CAPABILITY CLASSES (I–VIII) PROFILE', 'middle', 6.4)}
+        `) : wrap(`
+          <rect x="34" y="30" width="272" height="122" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          ${['Crops (Intensive)','Crops (Moderate)','Pasture / Range','Forestry','Wildlife / Water'].map((u,i)=>
+            `<line x1="34" y1="${54+i*24}" x2="306" y2="${54+i*24}" stroke="#111827" stroke-width="0.8"/>` +
+            `<rect x="136" y="${33+i*24}" width="${38+i*32}" height="18" fill="${i<2?'url(#inkHatch)':'url(#inkDots)'}" stroke="#111827" stroke-width="1"/>` +
+            lbl(84, 45+i*24, u, 'middle', 5.9)
+          ).join('')}
+          ${lbl(220, 24, 'CLASSES I → VIII PERMISSIBLE USE', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 287B: LAND CAPABILITY VS SAFE LAND-USE MATRIX', 'middle', 6.4)}
+        `);
+
+        case '288': return s === 0 ? wrap(`
+          ${axes(40, 154, 312, 24, 'VARIABLE INPUT (FERTILIZER / LABOUR)', 'OUTPUT (TP / AP / MP)')}
+          <path d="M 40,154 C 92,148 136,54 224,38 C 258,36 286,52 306,72" fill="none" stroke="#111827" stroke-width="1.8"/>
+          <path d="M 40,154 C 82,118 118,84 152,82 C 194,80 250,104 304,126" fill="none" stroke="#111827" stroke-width="1.3" stroke-dasharray="4,2"/>
+          <path d="M 40,154 C 76,92 102,68 122,74 C 154,84 196,124 224,154 L 268,172" fill="none" stroke="#111827" stroke-width="1.3" stroke-dasharray="2,2"/>
+          <line x1="152" y1="28" x2="152" y2="154" stroke="#111827" stroke-width="0.9" stroke-dasharray="3,2"/>
+          <line x1="224" y1="28" x2="224" y2="154" stroke="#111827" stroke-width="0.9" stroke-dasharray="3,2"/>
+          ${lbl(96, 36, 'STG I', 'middle', 6.2)} ${lbl(188, 36, 'STG II (OPT)', 'middle', 6.2)} ${lbl(266, 36, 'STG III', 'middle', 6.2)}
+          ${lbl(232, 52, 'TP', 'start', 6.2)} ${lbl(268, 114, 'AP', 'start', 6.0)} ${lbl(200, 146, 'MP=0', 'end', 5.8)}
+          ${lbl(170, 189, 'FIG 288A: AGRICULTURAL PRODUCTIVITY CURVES (TP, AP, MP)', 'middle', 6.3)}
+        `) : wrap(`
+          ${box(24, 42, 86, 98, 'STAGE I', 'Increasing Returns', 'url(#inkDots)')}
+          ${box(126, 42, 88, 98, 'STAGE II', 'Rational Zone', 'url(#inkHatch)')}
+          ${box(230, 42, 86, 98, 'STAGE III', 'Negative Returns', '#ffffff')}
+          ${lbl(67, 118, 'MP > AP', 'middle', 6.1)} ${lbl(170, 118, '0 < MP < AP', 'middle', 6.1)} ${lbl(273, 118, 'MP < 0', 'middle', 6.1)}
+          ${arr(110, 90, 126, 90)} ${arr(214, 90, 230, 90)}
+          ${lbl(170, 189, 'FIG 288B: THREE STAGES OF LAW OF VARIABLE PROPORTIONS', 'middle', 6.3)}
+        `);
+
+        case '289': return s === 0 ? wrap(`
+          ${box(20, 26, 86, 26, 'HYV Dwarf Seeds', '', 'url(#inkHatch)')}
+          ${box(20, 62, 86, 26, 'Assured Irrigation', '', 'url(#inkDots)')}
+          ${box(20, 98, 86, 26, 'NPK Fertilizers', '', '#ffffff')}
+          ${box(20, 134, 86, 26, 'Mechanization', '', 'url(#inkCross)')}
+          ${box(138, 66, 74, 54, 'GREEN REV.', 'PACKAGE', 'url(#inkHatch)')}
+          ${box(236, 56, 86, 74, 'YIELD SURGE', '2×–3× Grain\nFood Surplus', '#ffffff')}
+          ${arr(106, 39, 138, 78)} ${arr(106, 75, 138, 88)} ${arr(106, 111, 138, 100)} ${arr(106, 147, 138, 112)}
+          ${arr(212, 93, 236, 93)}
+          ${lbl(170, 189, 'FIG 289A: GREEN REVOLUTION INTEGRATED INPUT PACKAGE', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 154, 310, 26, 'DECADES (1965 → 2025)', 'YIELD vs WATER TABLE')}
+          <path d="M 46,136 C 102,126 164,66 300,38" fill="none" stroke="#111827" stroke-width="1.9"/>
+          <path d="M 46,56 C 118,64 198,108 300,144" fill="none" stroke="#111827" stroke-width="1.5" stroke-dasharray="5,3"/>
+          ${lbl(230, 44, 'WHEAT/RICE YIELD ↑', 'middle', 6.1)}
+          ${lbl(226, 138, 'AQUIFER LEVEL ↓', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 289B: YIELD GAINS VS GROUNDWATER DEPLETION TRADE-OFF', 'middle', 6.2)}
+        `);
+
+        case '290': return s === 0 ? wrap(`
+          ${axes(42, 154, 310, 26, 'NUMBER OF CROPS IN COMBINATION (n)', 'VARIANCE (σ² = Σd²/n)')}
+          <path d="M 56,50 L 108,88 L 164,132 L 222,102 L 284,74" fill="none" stroke="#111827" stroke-width="1.8"/>
+          ${[[56,50,'1'],[108,88,'2'],[164,132,'3*'],[222,102,'4'],[284,74,'5']].map(([x,y,t])=>
+            `<circle cx="${x}" cy="${y}" r="3.5" fill="${t==='3*'?'#111827':'#ffffff'}" stroke="#111827" stroke-width="1.3"/>` +
+            lbl(x, y-8, 'n='+t, 'middle', 6.0)
+          ).join('')}
+          ${arr(164, 98, 164, 126)} ${lbl(164, 92, 'MINIMUM σ² (OPTIMAL)', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 290A: WEAVER MINIMUM VARIANCE CROP COMBINATION', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(24, 36, 90, 94, 'WEAVER (1954)', 'min(Σd² / n)', 'url(#inkDots)')}
+          ${box(126, 36, 90, 94, 'DOI (1959)', 'min(Σd²)', 'url(#inkHatch)')}
+          ${box(228, 36, 90, 94, 'RAFIULLAH (65)', 'max(ΣD²p−ΣD²n)/N²', '#ffffff')}
+          ${lbl(69, 114, 'US Midwest', 'middle', 5.8)} ${lbl(171, 114, '1-Sheet Table', 'middle', 5.8)} ${lbl(273, 114, 'Indian Districts', 'middle', 5.8)}
+          ${arr(114, 83, 126, 83)} ${arr(216, 83, 228, 83)}
+          ${lbl(170, 189, 'FIG 290B: EVOLUTION OF CROP COMBINATION FORMULAE', 'middle', 6.4)}
+        `);
+
+        case '291': return s === 0 ? wrap(`
+          <circle cx="96" cy="96" r="46" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.4"/>
+          <path d="M 96,96 L 96,50 A 46,46 0 0,1 134,70 Z" fill="#ffffff" stroke="#111827" stroke-width="1.1"/>
+          ${lbl(96, 158, 'SPECIALIZED (CDI ≈ 0.15)', 'middle', 6.1)}
+          <circle cx="244" cy="96" r="46" fill="#ffffff" stroke="#111827" stroke-width="1.4"/>
+          <path d="M 244,96 L 244,50 A 46,46 0 0,1 288,82 Z" fill="url(#inkHatch)" stroke="#111827" stroke-width="1"/>
+          <path d="M 244,96 L 288,82 A 46,46 0 0,1 268,136 Z" fill="url(#inkDots)" stroke="#111827" stroke-width="1"/>
+          <path d="M 244,96 L 268,136 A 46,46 0 0,1 212,128 Z" fill="url(#inkCross)" stroke="#111827" stroke-width="1"/>
+          <path d="M 244,96 L 212,128 A 46,46 0 0,1 206,70 Z" fill="#ffffff" stroke="#111827" stroke-width="1"/>
+          ${arr(148, 96, 190, 96)}
+          ${lbl(244, 158, 'DIVERSIFIED (CDI ≈ 0.80)', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 291A: MONOCULTURE VS MULTI-CROP DIVERSIFICATION', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 154, 310, 26, 'NUMBER OF EQUAL-SHARE CROPS (N)', 'GIBBS-MARTIN CDI')}
+          <path d="M 46,154 C 74,78 134,48 302,38" fill="none" stroke="#111827" stroke-width="1.9"/>
+          <line x1="42" y1="36" x2="306" y2="36" stroke="#111827" stroke-width="1" stroke-dasharray="4,2"/>
+          ${lbl(216, 62, 'CDI = 1 − ΣX² / (ΣX)²', 'middle', 6.5)}
+          ${lbl(256, 30, 'ASYMPTOTE = 1.0', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 291B: GIBBS-MARTIN DIVERSIFICATION INDEX CURVE', 'middle', 6.4)}
+        `);
+
+        case '292': return s === 0 ? wrap(`
+          ${box(116, 20, 108, 30, 'YR 1: CEREALS', 'Wheat / Maize (−N)', 'url(#inkHatch)')}
+          ${box(224, 78, 98, 32, 'YR 2: LEGUMES', 'Clover / Pulses (+N)', 'url(#inkDots)')}
+          ${box(116, 134, 108, 30, 'YR 3: ROOT / OIL', 'Turnip / Mustard', 'url(#inkCross)')}
+          ${box(18, 78, 98, 32, 'YR 4: COVER /', 'Fodder / Barley', '#ffffff')}
+          ${curveArr('M 224,36 Q 268,42 272,76')} ${curveArr('M 272,110 Q 266,144 226,148')}
+          ${curveArr('M 116,148 Q 70,144 68,112')} ${curveArr('M 68,78 Q 72,40 114,36')}
+          ${lbl(170, 96, '4-COURSE CYCLE', 'middle', 6.4)}
+          ${lbl(170, 189, 'FIG 292A: NORFOLK 4-COURSE CROP ROTATION CYCLE', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(24, 52, 86, 56, 'KHARIF', 'Jun–Oct\nRice / Maize', 'url(#inkHatch)')}
+          ${box(127, 52, 86, 56, 'RABI', 'Nov–Mar\nWheat / Gram', 'url(#inkDots)')}
+          ${box(230, 52, 86, 56, 'ZAID', 'Apr–Jun\nMoong / Melon', 'url(#inkCross)')}
+          ${arr(110, 80, 127, 80)} ${arr(213, 80, 230, 80)}
+          ${curveArr('M 273,108 Q 170,152 67,108', '4,2')}
+          ${lbl(170, 144, 'ANNUAL SEQUENTIAL INTENSITY → 200–300%', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 292B: INDIAN SEASONAL KHARIF–RABI–ZAID SEQUENCE', 'middle', 6.4)}
+        `);
+
+        case '293': return s === 0 ? wrap(`
+          ${box(20, 44, 82, 74, 'INPUTS', 'Physical + Human\nSoil, Rain, Labour', 'url(#inkDots)')}
+          ${box(128, 44, 84, 74, 'PROCESSES', 'Plough, Sow,\nIrrigate, Harvest', 'url(#inkHatch)')}
+          ${box(238, 44, 82, 74, 'OUTPUTS', 'Grain, Milk,\nIncome & Waste', '#ffffff')}
+          ${arr(102, 81, 128, 81)} ${arr(212, 81, 238, 81)}
+          ${curveArr('M 279,118 L 279,154 L 61,154 L 61,120', '4,2')}
+          ${lbl(170, 148, 'FEEDBACK LOOP (CAPITAL REINVESTMENT & MANURE)', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 293A: OPEN FARMING SYSTEMS INPUT–OUTPUT MODEL', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(122, 22, 96, 30, 'CROP FIELDS', 'Grain + Straw', 'url(#inkHatch)')}
+          ${box(22, 108, 96, 32, 'LIVESTOCK', 'Milk + Manure', 'url(#inkDots)')}
+          ${box(222, 108, 96, 32, 'FISH POND', 'Fish + Silt', 'url(#inkCross)')}
+          ${arr(142, 52, 78, 106)} ${arr(118, 124, 220, 124)} ${arr(258, 106, 196, 52)}
+          ${lbl(86, 76, 'Fodder', 'middle', 5.8)} ${lbl(170, 118, 'Manure Feed', 'middle', 5.8)} ${lbl(254, 76, 'Fertile Silt', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 293B: INTEGRATED CROP–LIVESTOCK–FISH SYSTEM (IFS)', 'middle', 6.3)}
+        `);
+
+        case '294': return s === 0 ? wrap(`
+          ${box(18, 56, 62, 44, 'PRODUCER', 'Farm Gate', 'url(#inkHatch)')}
+          ${box(98, 56, 64, 44, 'MANDI /', 'APMC', 'url(#inkDots)')}
+          ${box(180, 56, 64, 44, 'WHOLESALE', 'Cold Chain', '#ffffff')}
+          ${box(262, 56, 60, 44, 'RETAIL /', 'Consumer', 'url(#inkCross)')}
+          ${arr(80, 78, 98, 78)} ${arr(162, 78, 180, 78)} ${arr(244, 78, 262, 78)}
+          ${curveArr('M 49,100 Q 170,152 290,102', '4,2')}
+          ${lbl(170, 146, 'DIRECT FPO / e-NAM / COOPERATIVE SHORTCUT', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 294A: AGRICULTURAL MARKETING & SUPPLY CHAIN', 'middle', 6.4)}
+        `) : wrap(`
+          <rect x="34" y="42" width="272" height="28" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <rect x="34" y="42" width="104" height="28" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          <rect x="138" y="42" width="168" height="28" fill="url(#inkDots)" stroke="#111827" stroke-width="1.2"/>
+          ${lbl(86, 59, 'Farmer 38%', 'middle', 6.1)} ${lbl(222, 59, 'Middlemen / Loss 62%', 'middle', 6.1)}
+          ${lbl(170, 34, 'TRADITIONAL MULTI-TIER PERISHABLE CHAIN', 'middle', 6.0)}
+          <rect x="34" y="106" width="272" height="28" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <rect x="34" y="106" width="208" height="28" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          ${lbl(138, 123, 'Farmer Share 76% (Cooperative / Direct)', 'middle', 6.1)} ${lbl(274, 123, '24%', 'middle', 6.0)}
+          ${lbl(170, 98, 'COOPERATIVE / DIRECT MARKETING CHAIN', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 294B: PRICE SPREAD & FARMER SHARE OF CONSUMER RUPEE', 'middle', 6.2)}
+        `);
+
+        case '295': return s === 0 ? wrap(`
+          <polygon points="170,22 38,54 302,54" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.3"/>
+          ${lbl(170, 46, 'FAO FOOD SECURITY (1996)', 'middle', 6.6)}
+          ${box(42, 58, 56, 80, 'PILLAR 1', 'Availability', '#ffffff')}
+          ${box(108, 58, 56, 80, 'PILLAR 2', 'Access', 'url(#inkDots)')}
+          ${box(176, 58, 56, 80, 'PILLAR 3', 'Utilisation', '#ffffff')}
+          ${box(242, 58, 56, 80, 'PILLAR 4', 'Stability', 'url(#inkDots)')}
+          <rect x="36" y="142" width="268" height="16" fill="url(#inkCross)" stroke="#111827" stroke-width="1.2"/>
+          ${lbl(170, 153, 'BUFFER STOCKS · PDS · NUTRITION · CLIMATE RESILIENCE', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 295A: FOUR PILLARS OF FAO FOOD SECURITY FRAMEWORK', 'middle', 6.3)}
+        `) : wrap(`
+          ${axes(42, 154, 310, 26, 'SEASONAL & CLIMATE SHOCK TIMELINE', 'FOOD AVAILABILITY')}
+          <path d="M 46,66 L 122,66 L 164,132 L 210,68 L 300,66" fill="none" stroke="#111827" stroke-width="1.8"/>
+          <path d="M 122,66 Q 164,74 210,68" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.3" stroke-dasharray="4,2"/>
+          <line x1="42" y1="100" x2="306" y2="100" stroke="#111827" stroke-width="1.1" stroke-dasharray="3,2"/>
+          ${lbl(164, 144, 'DROUGHT SHOCK', 'middle', 5.9)}
+          ${lbl(164, 56, 'BUFFER STOCK RELEASE', 'middle', 6.0)}
+          ${lbl(266, 94, 'MIN. CALORIE LINE', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 295B: SUPPLY SHOCK & BUFFER STOCK STABILIZATION', 'middle', 6.3)}
+        `);
+
+        case '296': return s === 0 ? wrap(`
+          <polygon points="154,24 202,42 232,82 186,154 148,154 106,92 124,48" fill="#ffffff" stroke="#111827" stroke-width="1.4"/>
+          <path d="M 124,48 Q 164,54 202,42" fill="none" stroke="#111827" stroke-width="1.1"/>
+          <path d="M 114,76 Q 168,84 224,74" fill="none" stroke="#111827" stroke-width="1.1" stroke-dasharray="3,2"/>
+          <path d="M 124,116 Q 168,110 206,118" fill="none" stroke="#111827" stroke-width="1.1"/>
+          ${lbl(168, 40, 'HIMALAYAN', 'middle', 5.6)}
+          ${lbl(168, 68, 'GANGETIC PLAINS', 'middle', 5.8)}
+          ${lbl(168, 100, 'DECCAN PLATEAU', 'middle', 5.8)}
+          ${lbl(168, 134, 'COASTAL', 'middle', 5.6)}
+          ${box(242, 36, 82, 92, 'INDIA ZONES', '15 Agro-Climatic\n20 Agro-Eco', 'url(#inkDots)')}
+          ${lbl(170, 189, 'FIG 296A: AGRO-CLIMATIC REGIONALISATION (INDIA)', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(24, 34, 88, 32, 'CLIMATE & LGP', 'Rain + Thermal', 'url(#inkDots)')}
+          ${box(24, 78, 88, 32, 'SOIL & RELIEF', 'Alluvial / Black', 'url(#inkHatch)')}
+          ${box(24, 122, 88, 32, 'CROP DOMINANCE', 'Rank & Yield', '#ffffff')}
+          ${box(144, 68, 76, 48, 'OVERLAY', 'REGIONAL\nUNIT', 'url(#inkCross)')}
+          ${box(244, 68, 76, 48, 'TARGETED', 'AGRI PLAN', '#ffffff')}
+          ${arr(112, 50, 144, 82)} ${arr(112, 94, 144, 92)} ${arr(112, 138, 144, 104)} ${arr(220, 92, 244, 92)}
+          ${lbl(170, 189, 'FIG 296B: MULTI-CRITERIA REGIONAL DELINEATION', 'middle', 6.4)}
+        `);
+
+        case '297': return s === 0 ? wrap(`
+          <circle cx="170" cy="92" r="54" fill="none" stroke="#111827" stroke-width="1.2" stroke-dasharray="4,2"/>
+          ${box(118, 22, 104, 28, 'SOIL CARBON (SOC)', 'Compost + Zero-Till', 'url(#inkHatch)')}
+          ${box(226, 80, 96, 30, 'BIODIVERSITY', 'IPM + Pollinators', 'url(#inkDots)')}
+          ${box(118, 134, 104, 28, 'WATER HARVEST', 'Mulch + Check Dams', 'url(#inkCross)')}
+          ${box(18, 80, 96, 30, 'AGROFORESTRY', 'Trees + Crops', '#ffffff')}
+          ${curveArr('M 222,38 Q 266,46 270,78')} ${curveArr('M 270,110 Q 264,142 224,148')}
+          ${curveArr('M 118,148 Q 70,142 66,112')} ${curveArr('M 66,80 Q 72,44 116,38')}
+          ${lbl(170, 94, 'REGENERATIVE', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 297A: SUSTAINABLE AGRICULTURE CLOSED CYCLE', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 154, 310, 26, 'TIME (YEARS 1 → 30)', 'SOIL HEALTH & YIELD')}
+          <path d="M 46,64 C 102,52 162,74 298,136" fill="none" stroke="#111827" stroke-width="1.5" stroke-dasharray="5,3"/>
+          <path d="M 46,96 C 106,86 176,58 298,42" fill="none" stroke="#111827" stroke-width="1.9"/>
+          ${lbl(234, 40, 'AGROECOLOGICAL (STABLE ↑)', 'middle', 6.0)}
+          ${lbl(234, 134, 'CHEMICAL MONOCULTURE ↓', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 297B: LONG-TERM SOIL PRODUCTIVITY TRAJECTORY', 'middle', 6.3)}
+        `);
+
+        case '298': return s === 0 ? wrap(`
+          ${box(20, 34, 92, 118, 'SURFACE / FLOOD', '', '#ffffff')}
+          <rect x="28" y="102" width="76" height="16" fill="url(#inkHatch)" stroke="#111827" stroke-width="1"/>
+          ${lbl(66, 134, 'Eff: 35–50%', 'middle', 6.2)}
+          ${box(124, 34, 92, 118, 'SPRINKLER', '', '#ffffff')}
+          <line x1="170" y1="120" x2="170" y2="82" stroke="#111827" stroke-width="1.5"/>
+          <path d="M 140,86 Q 170,62 200,86" fill="none" stroke="#111827" stroke-width="1.2" stroke-dasharray="3,2"/>
+          ${lbl(170, 134, 'Eff: 70–80%', 'middle', 6.2)}
+          ${box(228, 34, 92, 118, 'DRIP / TRICKLE', '', '#ffffff')}
+          <line x1="236" y1="96" x2="312" y2="96" stroke="#111827" stroke-width="1.8"/>
+          ${[250,274,298].map(x=>`<circle cx="${x}" cy="106" r="2.2" fill="#111827"/><circle cx="${x}" cy="114" r="1.6" fill="#111827"/>`).join('')}
+          ${lbl(274, 134, 'Eff: 90–95%', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 298A: SURFACE, SPRINKLER & DRIP IRRIGATION METHODS', 'middle', 6.3)}
+        `) : wrap(`
+          ${axes(46, 154, 306, 26, 'IRRIGATION SYSTEM TYPE', 'WATER EFFICIENCY (%)')}
+          <rect x="70" y="100" width="52" height="54" fill="url(#inkDots)" stroke="#111827" stroke-width="1.2"/>
+          <rect x="148" y="64" width="52" height="90" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          <rect x="226" y="42" width="52" height="112" fill="url(#inkCross)" stroke="#111827" stroke-width="1.2"/>
+          ${lbl(96, 94, '45%', 'middle', 6.5)} ${lbl(174, 58, '75%', 'middle', 6.5)} ${lbl(252, 36, '92%', 'middle', 6.5)}
+          ${lbl(96, 166, 'Surface', 'middle', 6.0)} ${lbl(174, 166, 'Sprinkler', 'middle', 6.0)} ${lbl(252, 166, 'Drip', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 298B: FIELD APPLICATION WATER-USE EFFICIENCY', 'middle', 6.4)}
+        `);
+
+        case '299': return s === 0 ? wrap(`
+          <path d="M 32,42 L 84,42 L 84,70 L 140,70 L 140,98 L 198,98 L 198,126 L 260,126 L 260,154 L 310,154 L 32,154 Z" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.4"/>
+          ${[[80,42],[136,70],[194,98],[256,126]].map(([x,y])=>`<rect x="${x-5}" y="${y-7}" width="7" height="7" fill="#111827"/>`).join('')}
+          ${arr(56, 24, 56, 38)} ${arr(112, 50, 112, 66)} ${arr(170, 78, 170, 94)}
+          ${lbl(224, 44, 'BENCH TERRACING', 'middle', 6.4)}
+          ${lbl(224, 58, '+ CONTOUR BUNDS', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 299A: BENCH TERRACING & CONTOUR BUNDING PROFILE', 'middle', 6.4)}
+        `) : wrap(`
+          <line x1="28" y1="146" x2="312" y2="146" stroke="#111827" stroke-width="1.4"/>
+          ${[112,126,140].map((x,i)=>`<line x1="${x}" y1="146" x2="${x}" y2="${96-i*14}" stroke="#111827" stroke-width="1.8"/><circle cx="${x}" cy="${88-i*14}" r="${9+i*2}" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.1"/>`).join('')}
+          ${curveArr('M 34,96 Q 82,92 110,64 Q 160,36 296,74')}
+          ${curveArr('M 34,122 Q 80,118 106,102', '3,2')}
+          <rect x="164" y="138" width="134" height="8" fill="url(#inkDots)" stroke="#111827" stroke-width="1"/>
+          ${lbl(66, 80, 'PREVAILING WIND', 'middle', 6.0)}
+          ${lbl(232, 128, 'PROTECTED CROP ZONE (50–70% LESS WIND)', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 299B: MULTI-ROW SHELTERBELT / WINDBREAK AERODYNAMICS', 'middle', 6.3)}
+        `);
+
+        case '300': return s === 0 ? wrap(`
+          <circle cx="96" cy="94" r="64" fill="none" stroke="#111827" stroke-width="1.1" stroke-dasharray="4,2"/>
+          <circle cx="96" cy="94" r="42" fill="url(#inkDots)" fill-opacity="0.45" stroke="#111827" stroke-width="1.1"/>
+          <circle cx="96" cy="94" r="20" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          <circle cx="96" cy="94" r="5" fill="#111827"/>
+          <line x1="176" y1="36" x2="176" y2="150" stroke="#111827" stroke-width="2.2" stroke-dasharray="6,3"/>
+          ${arr(118, 94, 172, 94)} ${arr(180, 94, 224, 94, '3,2')}
+          ${box(228, 66, 88, 56, 'PERIPHERY', 'Delayed Adoption\n(Laggards)', '#ffffff')}
+          ${lbl(96, 22, 'INNOVATION HEARTH', 'middle', 6.2)}
+          ${lbl(176, 162, 'BARRIER', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 300A: HÄGERSTRAND SPATIAL DIFFUSION WAVE & BARRIER', 'middle', 6.3)}
+        `) : wrap(`
+          ${axes(42, 154, 310, 26, 'ADOPTION TIME →', 'CUMULATIVE (%)')}
+          <path d="M 46,150 C 110,148 144,104 176,84 C 208,64 242,38 302,36" fill="none" stroke="#111827" stroke-width="1.9"/>
+          <path d="M 46,154 C 98,152 134,76 176,76 C 218,76 254,152 302,154" fill="url(#inkDots)" fill-opacity="0.4" stroke="#111827" stroke-width="1.2" stroke-dasharray="4,2"/>
+          ${lbl(70, 142, '2.5%', 'middle', 5.8)} ${lbl(112, 128, '13.5%', 'middle', 5.8)} ${lbl(154, 114, '34%', 'middle', 5.8)} ${lbl(198, 114, '34%', 'middle', 5.8)} ${lbl(254, 142, '16%', 'middle', 5.8)}
+          ${lbl(236, 48, 'S-CURVE (CUMULATIVE)', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 300B: EVERETT ROGERS S-CURVE & ADOPTER CATEGORIES', 'middle', 6.3)}
+        `);
+
+        default: return wrap(lbl(170, 100, 'Agricultural Geography Diagram'));
+      }
+    }
+    
+
+    // =========================================================================
+    // THREE.JS SCENE, CAMERA, ORBIT CONTROLS & BEACON
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const labelsLayer = document.getElementById('labels-layer');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(44, container.clientWidth / Math.max(container.clientHeight, 1), 0.1, 200);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.insertBefore(renderer.domElement, container.firstChild);
+
+    // Lighting
+    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+    const sunLight = new THREE.DirectionalLight(0xfff7e6, 0.92);
+    sunLight.position.set(12, 18, 14);
+    sunLight.castShadow = true;
+    scene.add(sunLight);
+    const fillLight = new THREE.DirectionalLight(0x90caf9, 0.42);
+    fillLight.position.set(-12, 8, -10);
+    scene.add(fillLight);
+
+    // Ground grid (subtle warm grid matching Unit 1 & 2)
+    const gridHelper = new THREE.GridHelper(24, 24, 0xcabca6, 0xe3d8c6);
+    gridHelper.position.y = -3.22;
+    scene.add(gridHelper);
+
+    const modelGroup = new THREE.Group();
+    const processActorsGroup = new THREE.Group();
+    scene.add(modelGroup);
+    scene.add(processActorsGroup);
+
+    // Pulsing 3D Beacon for clicked feature pins
+    const beaconGroup = new THREE.Group();
+    beaconGroup.visible = false;
+    const beaconSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0x6BAF5D })
+    );
+    const beaconRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.24, 0.34, 28),
+      new THREE.MeshBasicMaterial({ color: 0x6BAF5D, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+    );
+    beaconRing.rotation.x = -Math.PI / 2;
+    beaconGroup.add(beaconSphere, beaconRing);
+    scene.add(beaconGroup);
+
+    
+    // =========================================================================
+    // 20 DEDICATED ANIMATED 3D AGRICULTURAL GEOGRAPHY BUILDERS (40 VIEWS)
+    // =========================================================================
+    function makeAgriMat(color, opts={}) {
+      return new THREE.MeshStandardMaterial({
+        color, roughness: opts.roughness ?? 0.52, metalness: opts.metalness ?? 0.08,
+        transparent: !!opts.transparent, opacity: opts.opacity ?? 1, side: opts.double ? THREE.DoubleSide : THREE.FrontSide
+      });
+    }
+
+    function addBaseSlab(w=13, h=0.6, d=5.6, y=-2.4, col=0xe7dec8) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), makeAgriMat(col, { roughness: 0.84 }));
+      m.position.y = y; modelGroup.add(m); return m;
+    }
+
+    function addFlowTube(pts, color=0x22c55e, radius=0.09, count=6, speed=0.25) {
+      const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, radius, 8, false), makeAgriMat(color, { transparent: true, opacity: 0.65 }));
+      modelGroup.add(tube);
+      for (let i = 0; i < count; i++) {
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.75, 10, 10), new THREE.MeshBasicMaterial({ color }));
+        bead.userData = { flowCurve: curve, offset: i / count, speed };
+        processActorsGroup.add(bead);
+      }
+      return curve;
+    }
+
+    function add3DCurve(fnY, xMin, xMax, color=0x2563eb, zPos=0, radius=0.11) {
+      const pts = [];
+      for (let i = 0; i <= 40; i++) {
+        const u = i / 40;
+        pts.push(new THREE.Vector3(xMin + u * (xMax - xMin), fnY(u), zPos));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      modelGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 44, radius, 8, false), makeAgriMat(color)));
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.85, 12, 12), new THREE.MeshBasicMaterial({ color }));
+      bead.userData = { flowCurve: curve, offset: 0, speed: 0.24 };
+      processActorsGroup.add(bead);
+      return curve;
+    }
+
+    function addMiniTree(x, y, z, scale=1, col=0x15803d) {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08*scale, 0.11*scale, 0.55*scale, 8), makeAgriMat(0x78350f));
+      trunk.position.set(x, y + 0.27*scale, z); modelGroup.add(trunk);
+      const crown = new THREE.Mesh(new THREE.ConeGeometry(0.42*scale, 0.95*scale, 10), makeAgriMat(col));
+      crown.position.set(x, y + 0.85*scale, z); modelGroup.add(crown);
+    }
+
+    function buildAgriScene(topic, sub, val) {
+      const p = Math.max(0.05, Math.min(1, val / 100));
+      const id = topic.id;
+      const s = sub || 0;
+
+      if (id === '281') {
+        addBaseSlab(13.2, 0.5, 9.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // 6 Concentric Von Thunen Land-Use Rings around Central Market
+          const rings = [
+            [4.5, 0xa16207, 0.18], [3.8, 0xd97706, 0.24], [3.1, 0xf59e0b, 0.30],
+            [2.4, 0x84cc16, 0.36], [1.7, 0x15803d, 0.44], [1.05, 0x22c55e, 0.52]
+          ];
+          rings.forEach(([r, col, h], idx) => {
+            const rr = r * (0.45 + 0.55 * p);
+            const disc = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, h, 40), makeAgriMat(col));
+            disc.position.set(0, -2.2 + h/2 + idx*0.02, 0); modelGroup.add(disc);
+          });
+          const city = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 1.4, 16), makeAgriMat(0xef4444));
+          city.position.set(0, -1.5, 0); city.userData = { pulse: true }; processActorsGroup.add(city);
+          addFlowTube([[4.2*p, -1.6, 0], [0.5, -1.1, 0]], 0xf59e0b, 0.08, 6, 0.28);
+          addFlowTube([[-4.2*p, -1.6, 0], [-0.5, -1.1, 0]], 0x22c55e, 0.08, 6, 0.28);
+        } else {
+          // Bid-Rent Gradient Curves LR = Y(m - c) - Ytd
+          add3DCurve((u) => 2.2 - 4.4 * u, -5.2, -5.2 + 3.8 * p, 0x22c55e, 0.9);
+          add3DCurve((u) => 1.5 - 3.6 * u, -5.2, -5.2 + 5.6 * p, 0x15803d, 0.3);
+          add3DCurve((u) => 0.7 - 2.6 * u, -5.2, -5.2 + 8.2 * p, 0xf59e0b, -0.3);
+          add3DCurve((u) => -0.2 - 1.6 * u, -5.2, -5.2 + 10.6 * p, 0xa16207, -0.9);
+        }
+      } else if (id === '282') {
+        addBaseSlab(13.2, 0.5, 8.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Navigable River Elongating Concentric Rings into Linear Corridors
+          const river = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.22, 0.9), makeAgriMat(0x0284c7));
+          river.position.set(0, -2.18, 0); modelGroup.add(river);
+          const stretch = 1.0 + 1.15 * p;
+          [[3.2, 0xa16207, 0.16], [2.4, 0xf59e0b, 0.24], [1.6, 0x15803d, 0.32], [0.95, 0x22c55e, 0.40]].forEach(([r, col, h], idx) => {
+            const cyl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 36), makeAgriMat(col));
+            cyl.scale.set(stretch, 1, 0.65);
+            cyl.position.set(-1.0 + 0.8*p, -2.1 + h/2 + idx*0.02, 0); modelGroup.add(cyl);
+          });
+          const city = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.3, 0.8), makeAgriMat(0xef4444));
+          city.position.set(-2.2, -1.5, 0); modelGroup.add(city);
+          addFlowTube([[-5.6, -1.9, 0], [5.6, -1.9, 0]], 0x38bdf8, 0.09, 8, 0.32);
+        } else {
+          // Primary Market + Secondary Satellite Market Town + Fertile Strip
+          [[ -2.2, 0, 2.8, 0xf59e0b ], [ -2.2, 0, 1.6, 0x22c55e ], [ 3.2, 1.2, 1.5, 0x84cc16 ], [ 3.2, 1.2, 0.85, 0x22c55e ]].forEach(([x, z, r, col], i) => {
+            const d = new THREE.Mesh(new THREE.CylinderGeometry(r*(0.6+0.4*p), r*(0.6+0.4*p), 0.28 + (i%2)*0.16, 30), makeAgriMat(col));
+            d.position.set(x, -2.1 + (i%2)*0.12, z); modelGroup.add(d);
+          });
+          const m1 = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.5, 14), makeAgriMat(0xef4444));
+          m1.position.set(-2.2, -1.4, 0); modelGroup.add(m1);
+          const m2 = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.0, 14), makeAgriMat(0xf97316));
+          m2.position.set(3.2, -1.6, 1.2); modelGroup.add(m2);
+          addFlowTube([[-2.2, -0.8, 0], [0.5, -0.2, 0.6], [3.2, -1.0, 1.2]], 0x0284c7, 0.09, 7, 0.26);
+        }
+      } else if (id === '283') {
+        addBaseSlab(13.2, 0.5, 7.0, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // 5 Functional Criteria Converging into Whittlesey Central Hub
+          const hub = new THREE.Mesh(new THREE.OctahedronGeometry(0.95 * (0.7 + 0.3*p)), makeAgriMat(0x22c55e));
+          hub.position.set(0, 0.2, 0); hub.userData = { spinY: 0.9, pulse: true }; processActorsGroup.add(hub);
+          const cols = [0xef4444, 0xf59e0b, 0x0284c7, 0x8b5cf6, 0x15803d];
+          for (let i = 0; i < 5; i++) {
+            const ang = (i / 5) * Math.PI * 2;
+            const px = Math.cos(ang) * 4.2, pz = Math.sin(ang) * 2.4;
+            const node = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 1.1), makeAgriMat(cols[i]));
+            node.position.set(px, -1.3, pz); modelGroup.add(node);
+            addFlowTube([[px, -0.7, pz], [0, 0.2, 0]], cols[i], 0.07, 4, 0.28);
+          }
+        } else {
+          // 13 World Agricultural Regions Height-Intensity Grid
+          const heights = [0.5, 0.7, 1.0, 2.8, 2.3, 0.9, 2.5, 2.1, 1.8, 2.4, 1.5, 2.9, 3.3];
+          const cols = [0xa16207, 0x84cc16, 0x65a30d, 0x15803d, 0x22c55e, 0xd97706, 0x0284c7, 0x0ea5e9, 0xf59e0b, 0x16a34a, 0x84cc16, 0x3b82f6, 0xef4444];
+          heights.forEach((h, i) => {
+            const row = Math.floor(i / 5), colIdx = i % 5;
+            const bh = h * (0.4 + 0.6 * p);
+            const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, bh, 1.3), makeAgriMat(cols[i]));
+            m.position.set(-4.2 + colIdx * 2.1, -2.2 + bh/2, -2.0 + row * 1.9); modelGroup.add(m);
+          });
+          addFlowTube([[-4.2, 1.6, -2.0], [0, 1.8, 0], [4.2, 2.1, 1.8]], 0xf59e0b, 0.08, 7, 0.25);
+        }
+      } else if (id === '284') {
+        addBaseSlab(13.2, 0.5, 5.8, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Boserup 5 Fallow-Reduction Escalation Stages
+          const stages = [
+            [-4.6, 0.7, 0x15803d], [-2.3, 1.3, 0x22c55e], [0.0, 2.0, 0x84cc16],
+            [2.3, 2.8, 0xf59e0b], [4.6, 3.6, 0xef4444]
+          ];
+          stages.forEach(([x, h, col], i) => {
+            const bh = h * (0.35 + 0.65 * p);
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(1.7, bh, 2.0), makeAgriMat(col));
+            bar.position.set(x, -2.2 + bh/2, 0); modelGroup.add(bar);
+            if (i === 0) addMiniTree(x, -2.2 + bh, 0, 0.85, 0x14532d);
+          });
+          addFlowTube([[-4.6, -1.0, 1.3], [0, 0.3, 1.3], [4.6, 1.8, 1.3]], 0xef4444, 0.09, 8, 0.3);
+        } else {
+          // Boserup Step-Up Innovation Curve vs Malthusian Ceiling
+          const ceiling = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.1, 2.4), makeAgriMat(0xef4444, { transparent: true, opacity: 0.5 }));
+          ceiling.position.set(0, 0.2, 0); modelGroup.add(ceiling);
+          const steps = [[-5.0,-1.8],[-2.6,-1.4],[-2.6,-0.6],[0.0,-0.2],[0.0,0.6],[2.6,1.0],[2.6,1.8],[5.0,2.2]];
+          const pts = steps.slice(0, Math.max(2, Math.round(steps.length * p))).map(([x,y]) => [x, y, 0.2]);
+          if (pts.length >= 2) addFlowTube(pts, 0x22c55e, 0.12, 7, 0.26);
+          add3DCurve((u) => -1.8 + 3.6 * Math.pow(u, 1.5), -5.0, -5.0 + 10.0 * p, 0x2563eb, -0.6);
+        }
+      } else if (id === '285') {
+        addBaseSlab(13.0, 0.5, 7.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Land-Use Spatial Mosaic: Cropland, Pasture, Forest, Settlement
+          const crop = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.45, 5.8), makeAgriMat(0x22c55e));
+          crop.position.set(-3.2, -2.0, 0); modelGroup.add(crop);
+          const past = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.45, 3.2), makeAgriMat(0x84cc16));
+          past.position.set(1.1, -2.0, 1.2); modelGroup.add(past);
+          const forest = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.75, 5.8), makeAgriMat(0x15803d));
+          forest.position.set(4.4, -1.85, 0); modelGroup.add(forest);
+          for (let i = 0; i < 4; i++) addMiniTree(3.6 + (i%2)*1.4, -1.5, -1.5 + Math.floor(i/2)*2.6, 1.0, 0x166534);
+          const urbH = 0.6 + 1.8 * p;
+          const settle = new THREE.Mesh(new THREE.BoxGeometry(2.6, urbH, 2.2), makeAgriMat(0x64748b));
+          settle.position.set(1.1, -2.2 + urbH/2, -1.7); modelGroup.add(settle);
+          addFlowTube([[1.1, -0.4, -1.7], [-2.0, -1.3, -0.5]], 0xef4444, 0.08, 6, 0.25);
+        } else {
+          // Land-Use Conversion Flow Matrix (Forest -> Pasture -> Cropland -> Urban)
+          const nodes = [[-4.5, 0x15803d], [-1.5, 0x84cc16], [1.5, 0x22c55e], [4.5, 0x64748b]];
+          nodes.forEach(([x, col], i) => {
+            const h = (i === 0 ? 3.0 - 1.6*p : i === 3 ? 0.8 + 2.2*p : 1.6 + 0.8*p);
+            const b = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, h, 20), makeAgriMat(col));
+            b.position.set(x, -2.2 + h/2, 0); modelGroup.add(b);
+          });
+          addFlowTube([[-4.5, 0.6, 0.9], [-1.5, 0.8, 0.9], [1.5, 1.0, 0.9], [4.5, 1.2, 0.9]], 0xf59e0b, 0.1, 9, 0.28);
+        }
+      } else if (id === '286') {
+        addBaseSlab(13.0, 0.5, 6.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Marginal, Small, Semi-Medium, Medium, Large Holdings Bar Distribution
+          const shares = [[3.8, 0xef4444], [2.1, 0xf97316], [1.4, 0xf59e0b], [0.9, 0x84cc16], [0.45, 0x22c55e]];
+          shares.forEach(([h, col], i) => {
+            const bh = h * (0.4 + 0.6 * p);
+            const b = new THREE.Mesh(new THREE.BoxGeometry(1.7, bh, 2.0), makeAgriMat(col));
+            b.position.set(-4.4 + i * 2.2, -2.2 + bh/2, 0); modelGroup.add(b);
+          });
+          const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+          pulse.position.set(-4.4, -1.6 + 3.8 * (0.4+0.6*p), 0); pulse.userData = { pulse: true }; processActorsGroup.add(pulse);
+        } else {
+          // 3D Lorenz Curve of Operational Land Inequality
+          add3DCurve((u) => -2.0 + 4.0 * u, -4.6, 4.6, 0x64748b, -0.4, 0.08);
+          add3DCurve((u) => -2.0 + 4.0 * Math.pow(u, 1.6 + 1.8 * p), -4.6, -4.6 + 9.2 * p, 0xef4444, 0.4, 0.13);
+          const gini = new THREE.Mesh(new THREE.BoxGeometry(4.0 * p, 1.6 * p, 0.25), makeAgriMat(0xf59e0b, { transparent: true, opacity: 0.4 }));
+          gini.position.set(0.6, -0.8, 0); modelGroup.add(gini);
+        }
+      } else if (id === '287') {
+        addBaseSlab(13.2, 0.5, 6.4, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // USDA Land Capability Classes I-VIII Slope Staircase
+          const cols = [0x15803d, 0x22c55e, 0x84cc16, 0xa3e635, 0xf59e0b, 0xd97706, 0xb45309, 0x64748b];
+          for (let i = 0; i < 8; i++) {
+            const h = (0.45 + i * 0.48) * (0.5 + 0.5 * p);
+            const step = new THREE.Mesh(new THREE.BoxGeometry(1.35, h, 3.2), makeAgriMat(cols[i]));
+            step.position.set(-4.9 + i * 1.4, -2.2 + h/2, 0); modelGroup.add(step);
+          }
+          const divider = new THREE.Mesh(new THREE.BoxGeometry(0.1, 4.2, 3.8), makeAgriMat(0xef4444, { transparent: true, opacity: 0.65 }));
+          divider.position.set(0.0, -0.2, 0); modelGroup.add(divider);
+          addFlowTube([[-4.9, -1.2, 1.9], [0, 0.5, 1.9], [4.9, 2.2, 1.9]], 0xef4444, 0.08, 7, 0.24);
+        } else {
+          // Arable (I-IV) vs Non-Arable (V-VIII) Permissible Use Blocks
+          const uses = [[0x22c55e, 3.0], [0x84cc16, 4.8], [0xf59e0b, 7.2], [0x15803d, 9.2], [0x64748b, 11.2]];
+          uses.forEach(([col, w], i) => {
+            const ww = w * (0.45 + 0.55 * p);
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(ww, 0.52, 1.4), makeAgriMat(col));
+            bar.position.set(-5.6 + ww/2, -1.6 + i * 0.85, 0); modelGroup.add(bar);
+          });
+          const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), makeAgriMat(0x22c55e));
+          orb.position.set(4.5, 1.8, 0.8); orb.userData = { spinY: 1.5, pulse: true }; processActorsGroup.add(orb);
+        }
+      } else if (id === '288') {
+        addBaseSlab(13.2, 0.5, 5.8, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Total Product (TP), Average Product (AP), Marginal Product (MP) 3D Curves
+          add3DCurve((u) => -1.8 + 4.4 * Math.sin(u * Math.PI * 0.72), -5.4, -5.4 + 10.8 * p, 0x22c55e, 0.6, 0.13);
+          add3DCurve((u) => -1.8 + 2.6 * Math.sin(u * Math.PI * 0.9), -5.4, -5.4 + 10.8 * p, 0x2563eb, 0.0, 0.10);
+          add3DCurve((u) => -1.2 + 2.8 * Math.sin(u * Math.PI * 1.25), -5.4, -5.4 + 10.8 * p, 0xef4444, -0.6, 0.10);
+          const optZone = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.0, 2.2), makeAgriMat(0xf59e0b, { transparent: true, opacity: 0.25 }));
+          optZone.position.set(0.4, 0.0, 0); modelGroup.add(optZone);
+        } else {
+          // 3 Stages of Production Podiums (Increasing, Rational Diminishing, Negative)
+          const stgs = [[-3.8, 2.4, 0x38bdf8], [0.0, 3.6, 0x22c55e], [3.8, 1.4, 0xef4444]];
+          stgs.forEach(([x, h, col]) => {
+            const bh = h * (0.4 + 0.6 * p);
+            const m = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, bh, 22), makeAgriMat(col));
+            m.position.set(x, -2.2 + bh/2, 0); modelGroup.add(m);
+          });
+          addFlowTube([[-3.8, 0.8, 1.3], [0, 1.9, 1.3], [3.8, -0.3, 1.3]], 0xf59e0b, 0.1, 8, 0.28);
+        }
+      } else if (id === '289') {
+        addBaseSlab(13.2, 0.5, 6.4, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Green Revolution 4-Input Package Converging into Yield Surge Tower
+          const inputs = [[-4.6, -1.4, 0x22c55e], [-4.6, -0.45, 0x0284c7], [-4.6, 0.45, 0xf59e0b], [-4.6, 1.4, 0x64748b]];
+          inputs.forEach(([x, z, col]) => {
+            const box = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 0.75), makeAgriMat(col));
+            box.position.set(x, -1.7, z); modelGroup.add(box);
+            addFlowTube([[x+0.7, -1.6, z], [-0.4, -0.6, 0]], col, 0.07, 4, 0.28);
+          });
+          const core = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.8, 20), makeAgriMat(0x16a34a));
+          core.position.set(-0.4, -1.3, 0); modelGroup.add(core);
+          const yieldH = 1.2 + 3.0 * p;
+          const surge = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.35, yieldH, 24), makeAgriMat(0xf59e0b));
+          surge.position.set(3.8, -2.2 + yieldH/2, 0); modelGroup.add(surge);
+          addFlowTube([[0.6, -0.5, 0], [2.6, -0.4 + yieldH*0.35, 0]], 0x22c55e, 0.12, 6, 0.3);
+        } else {
+          // Ecological Trade-Off: Rising Grain Yield vs Falling Groundwater Aquifer
+          add3DCurve((u) => -1.8 + 3.8 * Math.pow(u, 0.8), -5.2, -5.2 + 10.4 * p, 0x22c55e, 0.6, 0.13);
+          add3DCurve((u) => 1.8 - 3.6 * Math.pow(u, 1.2), -5.2, -5.2 + 10.4 * p, 0x0284c7, -0.6, 0.13);
+          const warn = new THREE.Mesh(new THREE.OctahedronGeometry(0.5), makeAgriMat(0xef4444));
+          warn.position.set(3.8, -1.2, -0.6); warn.userData = { pulse: true, spinY: 1.5 }; processActorsGroup.add(warn);
+        }
+      } else if (id === '290') {
+        addBaseSlab(13.0, 0.5, 5.8, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Weaver Minimum-Variance U-Curve across n = 1..5 Crops
+          const vars = [3.4, 1.9, 0.65, 1.45, 2.35];
+          vars.forEach((v, i) => {
+            const h = v * (0.45 + 0.55 * p);
+            const col = i === 2 ? 0x22c55e : 0x2563eb;
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(1.5, h, 1.8), makeAgriMat(col));
+            bar.position.set(-4.4 + i * 2.2, -2.2 + h/2, 0); modelGroup.add(bar);
+          });
+          const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.48), makeAgriMat(0xef4444));
+          star.position.set(0, -1.0, 0); star.userData = { pulse: true, spinY: 1.6 }; processActorsGroup.add(star);
+          addFlowTube([[-4.4, 1.6, 1.2], [0, -0.8, 1.2], [4.4, 0.8, 1.2]], 0xf59e0b, 0.08, 7, 0.25);
+        } else {
+          // Comparative 3-Method Pedestals (Weaver vs Doi vs Rafiullah)
+          const methods = [[-3.6, 2.2, 0x2563eb], [0.0, 3.0, 0x22c55e], [3.6, 3.5, 0xf59e0b]];
+          methods.forEach(([x, h, col]) => {
+            const bh = h * (0.4 + 0.6 * p);
+            const m = new THREE.Mesh(new THREE.BoxGeometry(2.2, bh, 2.0), makeAgriMat(col));
+            m.position.set(x, -2.2 + bh/2, 0); modelGroup.add(m);
+          });
+          addFlowTube([[-3.6, 0.4, 1.3], [0, 1.2, 1.3], [3.6, 1.7, 1.3]], 0xef4444, 0.09, 6, 0.26);
+        }
+      } else if (id === '291') {
+        addBaseSlab(13.2, 0.5, 6.4, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Monoculture Disc vs Diversified Multi-Crop Pie Segments
+          const mono = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.8, 32), makeAgriMat(0xf59e0b));
+          mono.position.set(-3.4, -1.8, 0); modelGroup.add(mono);
+          const segCols = [0xf59e0b, 0x22c55e, 0xef4444, 0x8b5cf6, 0x0284c7];
+          const nSegs = Math.max(2, Math.round(2 + 3 * p));
+          for (let i = 0; i < nSegs; i++) {
+            const a0 = (i / nSegs) * Math.PI * 2;
+            const len = (Math.PI * 2) / nSegs - 0.06;
+            const wedge = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 0.85 + i*0.08, 16, 1, false, a0, len), makeAgriMat(segCols[i % segCols.length]));
+            wedge.position.set(3.2, -1.75, 0); modelGroup.add(wedge);
+          }
+          addFlowTube([[-1.2, -1.2, 0], [1.0, -0.6, 0]], 0x22c55e, 0.1, 5, 0.28);
+        } else {
+          // Gibbs-Martin CDI = 1 - Sum(X^2)/(Sum X)^2 Asymptotic Curve
+          add3DCurve((u) => -2.0 + 3.8 * (1 - Math.exp(-4.5 * u)), -5.2, -5.2 + 10.4 * p, 0x22c55e, 0.2, 0.13);
+          const asym = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.08, 2.2), makeAgriMat(0x2563eb, { transparent: true, opacity: 0.55 }));
+          asym.position.set(0, 1.85, 0.2); modelGroup.add(asym);
+        }
+      } else if (id === '292') {
+        addBaseSlab(13.0, 0.5, 7.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Norfolk 4-Course Rotation Plots with Rotating Nutrient Flow Ring
+          const plots = [
+            [-2.4, -1.6, 0xf59e0b], [2.4, -1.6, 0x22c55e],
+            [2.4, 1.6, 0xa16207], [-2.4, 1.6, 0x0284c7]
+          ];
+          plots.forEach(([x, z, col], i) => {
+            const h = 0.7 + ((i + Math.floor(p * 4)) % 4) * 0.35;
+            const pl = new THREE.Mesh(new THREE.BoxGeometry(3.4, h, 2.4), makeAgriMat(col));
+            pl.position.set(x, -2.2 + h/2, z); modelGroup.add(pl);
+          });
+          addFlowTube([[-2.4,-0.8,-1.6],[2.4,-0.8,-1.6],[2.4,-0.8,1.6],[-2.4,-0.8,1.6],[-2.4,-0.8,-1.6]], 0x22c55e, 0.1, 10, 0.22);
+        } else {
+          // Indian Seasonal Kharif -> Rabi -> Zaid Sequential Conveyor
+          const seasons = [[-4.0, 2.8, 0x0284c7], [0.0, 3.2, 0xf59e0b], [4.0, 1.8, 0x22c55e]];
+          seasons.forEach(([x, h, col]) => {
+            const bh = h * (0.45 + 0.55 * p);
+            const m = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, bh, 24), makeAgriMat(col));
+            m.position.set(x, -2.2 + bh/2, 0); modelGroup.add(m);
+          });
+          addFlowTube([[-4.0, 1.2, 1.2], [0, 1.6, 1.2], [4.0, 0.5, 1.2], [0, -1.4, -1.6], [-4.0, 1.2, 1.2]], 0xef4444, 0.09, 9, 0.25);
+        }
+      } else if (id === '293') {
+        addBaseSlab(13.2, 0.5, 6.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Open Farming Systems Box Model: Inputs -> Processes -> Outputs + Feedback
+          const boxes = [[-4.4, 2.2, 0x0284c7], [0.0, 2.8, 0x22c55e], [4.4, 2.4, 0xf59e0b]];
+          boxes.forEach(([x, h, col]) => {
+            const bh = h * (0.5 + 0.5 * p);
+            const b = new THREE.Mesh(new THREE.BoxGeometry(2.4, bh, 2.2), makeAgriMat(col));
+            b.position.set(x, -2.2 + bh/2, 0); modelGroup.add(b);
+          });
+          addFlowTube([[-3.1, -0.4, 0], [-1.3, -0.2, 0]], 0x0284c7, 0.11, 5, 0.3);
+          addFlowTube([[1.3, -0.2, 0], [3.1, -0.4, 0]], 0x22c55e, 0.11, 5, 0.3);
+          addFlowTube([[4.4, 0.6, 1.3], [0, 2.0, 1.5], [-4.4, 0.6, 1.3]], 0x8b5cf6, 0.09, 8, 0.24);
+        } else {
+          // Circular Integrated Farming System (Crop - Livestock - Fish Pond Triad)
+          const crop = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.4*p + 0.5, 2.2), makeAgriMat(0x22c55e));
+          crop.position.set(0, -1.5, -2.0); modelGroup.add(crop);
+          const live = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.3*p + 0.5, 2.0), makeAgriMat(0xf59e0b));
+          live.position.set(-3.4, -1.5, 1.5); modelGroup.add(live);
+          const pond = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.8, 24), makeAgriMat(0x0284c7));
+          pond.position.set(3.4, -1.8, 1.5); modelGroup.add(pond);
+          addFlowTube([[0, -0.5, -2.0], [-3.4, -0.5, 1.5], [3.4, -1.0, 1.5], [0, -0.5, -2.0]], 0x8b5cf6, 0.1, 10, 0.24);
+        }
+      } else if (id === '294') {
+        addBaseSlab(13.4, 0.5, 5.8, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Producer -> Mandi -> Wholesaler -> Retailer -> Consumer Escalation
+          const tiers = [
+            [-5.0, 1.1, 0x22c55e], [-2.5, 1.6, 0x84cc16], [0.0, 2.1, 0xf59e0b],
+            [2.5, 2.7, 0x0284c7], [5.0, 3.3, 0xef4444]
+          ];
+          tiers.forEach(([x, h, col]) => {
+            const bh = h * (0.45 + 0.55 * p);
+            const m = new THREE.Mesh(new THREE.BoxGeometry(1.5, bh, 1.8), makeAgriMat(col));
+            m.position.set(x, -2.2 + bh/2, 0); modelGroup.add(m);
+          });
+          addFlowTube([[-5.0, -0.6, 1.1], [0, 0.5, 1.1], [5.0, 1.5, 1.1]], 0xf59e0b, 0.09, 8, 0.28);
+          addFlowTube([[-5.0, -0.8, -1.2], [0, 1.9, -1.4], [5.0, 1.3, -1.2]], 0x22c55e, 0.09, 7, 0.32);
+        } else {
+          // Price Spread Comparison: Traditional (38% Farmer) vs Cooperative (76% Farmer)
+          const tFarm = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.2, 1.6), makeAgriMat(0x22c55e));
+          tFarm.position.set(-3.1, -1.4, -1.2); modelGroup.add(tFarm);
+          const tMid = new THREE.Mesh(new THREE.BoxGeometry(6.2, 1.2, 1.6), makeAgriMat(0xef4444));
+          tMid.position.set(1.9, -1.4, -1.2); modelGroup.add(tMid);
+          const fW = 3.8 + 3.8 * p;
+          const cFarm = new THREE.Mesh(new THREE.BoxGeometry(fW, 1.2, 1.6), makeAgriMat(0x16a34a));
+          cFarm.position.set(-5.0 + fW/2, -1.4, 1.2); modelGroup.add(cFarm);
+          const cMid = new THREE.Mesh(new THREE.BoxGeometry(10.0 - fW, 1.2, 1.6), makeAgriMat(0xf59e0b));
+          cMid.position.set(-5.0 + fW + (10.0 - fW)/2, -1.4, 1.2); modelGroup.add(cMid);
+          const dot = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+          dot.position.set(-5.0 + fW, -0.3, 1.2); dot.userData = { pulse: true }; processActorsGroup.add(dot);
+        }
+      } else if (id === '295') {
+        addBaseSlab(13.0, 0.5, 6.0, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // 4 FAO Food Security Pillars Supporting Roof Pediment
+          const pCols = [0x22c55e, 0x2563eb, 0xf59e0b, 0x8b5cf6];
+          const pH = 1.6 + 1.8 * p;
+          pCols.forEach((col, i) => {
+            const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, pH, 18), makeAgriMat(col));
+            pil.position.set(-3.9 + i * 2.6, -2.2 + pH/2, 0); modelGroup.add(pil);
+          });
+          const roof = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.55, 2.4), makeAgriMat(0x1e293b));
+          roof.position.set(0, -2.2 + pH + 0.28, 0); modelGroup.add(roof);
+          const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.55), makeAgriMat(0x22c55e));
+          gem.position.set(0, -2.2 + pH + 1.1, 0); gem.userData = { spinY: 1.3, pulse: true }; processActorsGroup.add(gem);
+        } else {
+          // Supply Shock Dip Stabilized by FCI Buffer Stock Release
+          add3DCurve((u) => 1.2 - 3.0 * Math.exp(-Math.pow((u - 0.5)/0.14, 2)), -5.2, 5.2, 0xef4444, -0.5, 0.12);
+          add3DCurve((u) => 1.2 - (3.0 * (1 - 0.75*p)) * Math.exp(-Math.pow((u - 0.5)/0.14, 2)), -5.2, 5.2, 0x22c55e, 0.5, 0.13);
+          const minLine = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.08, 2.2), makeAgriMat(0xf59e0b, { transparent: true, opacity: 0.55 }));
+          minLine.position.set(0, -0.2, 0); modelGroup.add(minLine);
+        }
+      } else if (id === '296') {
+        addBaseSlab(13.2, 0.5, 7.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Macro Agro-Climatic Regional Zones Terrain Mosaic
+          const zones = [
+            [-3.6, -1.8, 3.8, 2.4, 2.2, 0x15803d], [1.4, -1.8, 5.6, 2.4, 0.7, 0x22c55e],
+            [-3.6, 1.4, 3.8, 2.8, 0.5, 0xd97706], [1.4, 1.4, 5.6, 2.8, 1.4, 0xf59e0b]
+          ];
+          zones.forEach(([x, z, w, d, h, col]) => {
+            const bh = h * (0.45 + 0.55 * p);
+            const m = new THREE.Mesh(new THREE.BoxGeometry(w, bh, d), makeAgriMat(col));
+            m.position.set(x, -2.2 + bh/2, z); modelGroup.add(m);
+          });
+          addFlowTube([[-3.6, 0.6, -1.8], [1.4, -0.6, -1.8], [1.4, 0.1, 1.4], [-3.6, -0.8, 1.4]], 0x0284c7, 0.09, 8, 0.25);
+        } else {
+          // Multi-Layer GIS Overlay Stack (Climate + Soil + Crop -> Agro-Region)
+          const layers = [[-1.5, 0xa16207], [-0.3, 0x0284c7], [0.9, 0x22c55e]];
+          layers.forEach(([y, col], i) => {
+            const sep = (i - 1) * (1.2 - 0.7 * p);
+            const pl = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.22, 4.2), makeAgriMat(col, { transparent: true, opacity: 0.72 }));
+            pl.position.set(0, sep, 0); modelGroup.add(pl);
+          });
+          const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.8, 12), makeAgriMat(0xef4444));
+          pin.position.set(0, 0, 0); pin.userData = { pulse: true }; processActorsGroup.add(pin);
+        }
+      } else if (id === '297') {
+        addBaseSlab(13.0, 0.5, 7.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Sustainable Agriculture Closed Ring: Soil Carbon, Water, Biodiversity, Agroforestry
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(3.0, 0.22, 14, 48), makeAgriMat(0x22c55e, { transparent: true, opacity: 0.65 }));
+          ring.rotation.x = Math.PI / 2; ring.position.y = -0.6; modelGroup.add(ring);
+          const pts = [];
+          const cols = [0xa16207, 0x0284c7, 0x22c55e, 0x8b5cf6];
+          for (let i = 0; i < 4; i++) {
+            const ang = (i / 4) * Math.PI * 2;
+            const x = Math.cos(ang) * 3.0, z = Math.sin(ang) * 3.0;
+            const node = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.0 + 0.8*p, 1.3), makeAgriMat(cols[i]));
+            node.position.set(x, -1.2, z); modelGroup.add(node);
+            pts.push([x, -0.2, z]);
+          }
+          pts.push(pts[0]);
+          addFlowTube(pts, 0x22c55e, 0.09, 10, 0.24);
+          addMiniTree(0, -2.2, 0, 1.4, 0x15803d);
+        } else {
+          // Long-Term Trajectory: Agroecological Stability vs Conventional Decline
+          add3DCurve((u) => -1.0 + 2.8 * (1 - Math.exp(-2.8 * u)), -5.2, -5.2 + 10.4 * p, 0x22c55e, 0.5, 0.13);
+          add3DCurve((u) => 1.0 + 0.6 * Math.sin(u * Math.PI * 0.7) - 2.8 * Math.pow(u, 1.4), -5.2, -5.2 + 10.4 * p, 0xef4444, -0.5, 0.12);
+        }
+      } else if (id === '298') {
+        addBaseSlab(13.2, 0.5, 6.4, -2.5, 0xd6c4a8);
+        if (s === 0) {
+          // 3 Side-by-Side Irrigation Methods: Surface Flood, Sprinkler, Drip
+          const flood = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.35, 4.4), makeAgriMat(0x0284c7, { transparent: true, opacity: 0.75 }));
+          flood.position.set(-4.2, -2.05, 0); modelGroup.add(flood);
+          // Sprinkler riser & rotating spray
+          const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.0, 12), makeAgriMat(0x475569));
+          riser.position.set(0, -1.2, 0); modelGroup.add(riser);
+          const spray = new THREE.Mesh(new THREE.ConeGeometry(1.8 * (0.5+0.5*p), 1.4, 20, 1, true), makeAgriMat(0x38bdf8, { transparent: true, opacity: 0.4, double: true }));
+          spray.position.set(0, -0.4, 0); spray.userData = { spinY: 2.2 }; processActorsGroup.add(spray);
+          // Drip pipe + emitter drops to root zones
+          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4.4, 12), makeAgriMat(0x1e293b));
+          pipe.rotation.x = Math.PI / 2; pipe.position.set(4.2, -1.7, 0); modelGroup.add(pipe);
+          [-1.5, 0, 1.5].forEach((z) => {
+            addFlowTube([[4.2, -1.7, z], [4.2, -2.2, z]], 0x22c55e, 0.06, 3, 0.38);
+            addMiniTree(4.2, -2.2, z + 0.55, 0.65, 0x22c55e);
+          });
+        } else {
+          // Water-Use Efficiency Towers (45% Surface, 75% Sprinkler, 92% Drip)
+          const eff = [[-3.6, 1.8, 0x0284c7], [0.0, 3.0, 0x38bdf8], [3.6, 3.7, 0x22c55e]];
+          eff.forEach(([x, h, col]) => {
+            const bh = h * (0.4 + 0.6 * p);
+            const t = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, bh, 22), makeAgriMat(col));
+            t.position.set(x, -2.2 + bh/2, 0); modelGroup.add(t);
+          });
+          addFlowTube([[-3.6, 0.2, 1.3], [0, 1.4, 1.3], [3.6, 2.1, 1.3]], 0x22c55e, 0.1, 8, 0.28);
+        }
+      } else if (id === '299') {
+        addBaseSlab(13.2, 0.5, 6.8, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Bench Terracing & Contour Bunding Stepped Hillside
+          for (let i = 0; i < 5; i++) {
+            const h = 0.65 + (4 - i) * 0.65;
+            const bench = new THREE.Mesh(new THREE.BoxGeometry(2.3, h, 4.8), makeAgriMat(i % 2 === 0 ? 0x22c55e : 0x84cc16));
+            bench.position.set(-4.6 + i * 2.3, -2.2 + h/2, 0); modelGroup.add(bench);
+            const bund = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.35 * p + 0.1, 4.8), makeAgriMat(0xa16207));
+            bund.position.set(-3.55 + i * 2.3, -2.2 + h + 0.15, 0); modelGroup.add(bund);
+          }
+          addFlowTube([[-4.6, 1.8, 2.5], [-2.3, 1.1, 2.5], [0, 0.5, 2.5], [2.3, -0.2, 2.5], [4.6, -0.9, 2.5]], 0x0284c7, 0.08, 9, 0.22);
+        } else {
+          // Multi-Row Tree Shelterbelt Deflecting Prevailing Wind Over Cropland
+          const cropField = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.35, 5.2), makeAgriMat(0x22c55e));
+          cropField.position.set(2.8, -2.05, 0); modelGroup.add(cropField);
+          for (let r = 0; r < 2; r++) {
+            for (let z = -2.0; z <= 2.0; z += 1.0) {
+              addMiniTree(-1.6 + r * 0.9, -2.2, z, 1.2 + r * 0.35, 0x15803d);
+            }
+          }
+          const lift = 1.0 + 1.6 * p;
+          addFlowTube([[-5.8, -1.2, -1.0], [-2.4, -0.8, -1.0], [-0.8, lift, -1.0], [5.4, lift - 0.6, -1.0]], 0x38bdf8, 0.09, 9, 0.34);
+          addFlowTube([[-5.8, -1.2, 1.0], [-2.4, -0.8, 1.0], [-0.8, lift, 1.0], [5.4, lift - 0.6, 1.0]], 0x38bdf8, 0.09, 9, 0.34);
+        }
+      } else if (id === '300') {
+        addBaseSlab(13.2, 0.5, 7.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Hagerstrand Spatial Diffusion Waves + Permeable Barrier
+          const hearth = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 16), makeAgriMat(0xef4444));
+          hearth.position.set(-3.2, -1.6, 0); hearth.userData = { pulse: true }; processActorsGroup.add(hearth);
+          [1.2, 2.2, 3.3].forEach((r, i) => {
+            const wave = new THREE.Mesh(new THREE.TorusGeometry(r * (0.45 + 0.55 * p), 0.1, 10, 40), makeAgriMat(i === 0 ? 0xf59e0b : i === 1 ? 0x22c55e : 0x0284c7));
+            wave.rotation.x = Math.PI / 2; wave.position.set(-3.2, -2.0 + i*0.12, 0); modelGroup.add(wave);
+          });
+          const barrier = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.4, 5.4), makeAgriMat(0x64748b, { transparent: true, opacity: 0.72 }));
+          barrier.position.set(1.4, -1.0, 0); modelGroup.add(barrier);
+          addFlowTube([[-3.2, -1.4, 0], [1.2, -0.6, 0], [4.6, -1.2, 0]], 0x22c55e, 0.09, 8, 0.28);
+        } else {
+          // Everett Rogers S-Curve + Normal Bell Adopter Distribution
+          add3DCurve((u) => -1.9 + 3.8 / (1 + Math.exp(-(u - 0.5) * 8.5)), -5.2, -5.2 + 10.4 * p, 0x22c55e, 0.6, 0.13);
+          add3DCurve((u) => -1.9 + 3.2 * Math.exp(-Math.pow((u - 0.5)/0.19, 2)), -5.2, -5.2 + 10.4 * p, 0x2563eb, -0.6, 0.11);
+          const pct = [0.4, 1.2, 2.5, 2.5, 1.3];
+          const cols = [0xef4444, 0xf59e0b, 0x22c55e, 0x0284c7, 0x6366f1];
+          pct.forEach((h, i) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, h * p, 0.6), makeAgriMat(cols[i], { transparent: true, opacity: 0.6 }));
+            b.position.set(-4.0 + i * 2.0, -2.2 + (h*p)/2, -1.6); modelGroup.add(b);
+          });
+        }
+      }
+    }
+
+    function update3DProcess(t) {
+      processActorsGroup.children.forEach((obj) => {
+        const u = obj.userData || {};
+        if (u.flowCurve) {
+          const frac = (u.offset + t * u.speed) % 1;
+          obj.position.copy(u.flowCurve.getPointAt(frac));
+        }
+        if (u.pulse) {
+          const sc = 1 + Math.sin(t * 3.0) * 0.1;
+          obj.scale.set(sc, sc, sc);
+        }
+        if (u.spinY) obj.rotation.y = t * u.spinY;
+        if (u.spinZ) obj.rotation.z = t * u.spinZ;
+      });
+    }
+    
+
+    // Orbit + Pan + Pinch Camera State
+    let camTheta = 0.52, camPhi = 1.06, camDist = 17.5;
+    let targetX = 0, targetY = 0.1, targetZ = 0;
+    let isDragging = false, isRightDrag = false, prevX = 0, prevY = 0;
+    let autoRotate = false, showLabels = true, wireframeMode = false;
+    let activePinIdx = -1;
+
+    function updateCamera() {
+      camPhi = Math.max(0.18, Math.min(Math.PI / 2 - 0.04, camPhi));
+      camDist = Math.max(7.5, Math.min(34, camDist));
+      camera.position.set(
+        targetX + camDist * Math.sin(camPhi) * Math.sin(camTheta),
+        targetY + camDist * Math.cos(camPhi),
+        targetZ + camDist * Math.sin(camPhi) * Math.cos(camTheta)
+      );
+      camera.lookAt(targetX, targetY, targetZ);
+    }
+    updateCamera();
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      isRightDrag = (e.button === 2);
+      prevX = e.clientX; prevY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevX, dy = e.clientY - prevY;
+      prevX = e.clientX; prevY = e.clientY;
+      if (isRightDrag) {
+        targetX -= dx * 0.015;
+        targetY += dy * 0.015;
+      } else {
+        camTheta -= dx * 0.007;
+        camPhi -= dy * 0.007;
+      }
+      updateCamera();
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; isRightDrag = false; });
+    renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+    renderer.domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camDist += e.deltaY * 0.012;
+      updateCamera();
+    }, { passive: false });
+
+    // Pinch-to-zoom for mobile phones
+    let lastPinchDist = null;
+    renderer.domElement.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const d = Math.hypot(dx, dy);
+        if (lastPinchDist !== null) {
+          camDist -= (d - lastPinchDist) * 0.045;
+          updateCamera();
+        }
+        lastPinchDist = d;
+      }
+    }, { passive: false });
+    renderer.domElement.addEventListener('touchend', () => { lastPinchDist = null; });
+
+    // =========================================================================
+    // APP STATE & UI BINDINGS
+    // =========================================================================
+    let currentTopicIdx = 0;
+    let currentSubIdx = 0;
+    let sliderVal = 65;
+    let isPlaying = true;
+    let pinElements = [];
+    let worldAtlasTopo = null;
+
+    function clearGroup(g) {
+      while (g.children.length) {
+        const c = g.children[0];
+        g.remove(c);
+        if (c.geometry) c.geometry.dispose();
+        if (c.material) {
+          if (Array.isArray(c.material)) c.material.forEach(m => m.dispose());
+          else c.material.dispose();
+        }
+      }
+    }
+
+    function applyWireframe() {
+      modelGroup.traverse(obj => {
+        if (obj.isMesh && obj.material && !Array.isArray(obj.material)) {
+          obj.material.wireframe = wireframeMode;
+        }
+      });
+    }
+
+    function animateInkDiagram(svgEl) {
+      if (!svgEl) return;
+      const strokes = svgEl.querySelectorAll('path, line, polyline, polygon, circle, ellipse, rect');
+      strokes.forEach((el, idx) => {
+        try {
+          const len = el.getTotalLength ? el.getTotalLength() : 160;
+          if (!len || !isFinite(len)) return;
+          el.style.transition = 'none';
+          el.style.strokeDasharray = `${len}`;
+          el.style.strokeDashoffset = `${len}`;
+          requestAnimationFrame(() => {
+            el.style.transition = `stroke-dashoffset 0.75s ease ${Math.min(idx * 22, 650)}ms`;
+            el.style.strokeDashoffset = '0';
+          });
+        } catch (err) {}
+      });
+    }
+
+    function renderDiagram(replay = true) {
+      const topic = TOPICS[currentTopicIdx];
+      const svgHTML = getDiagramSVG(topic.id, currentSubIdx);
+      const box = document.getElementById('case-diagram-container');
+      box.innerHTML = svgHTML;
+      if (replay) animateInkDiagram(box.querySelector('svg'));
+    }
+
+    // D3 Natural Earth World Example Map
+    function renderExampleMap(topic) {
+      const ex = EXAMPLES_20[topic.id] || { lat: 0, lon: 0, place: topic.title, region: 'Global Agriculture', note: topic.summary };
+      document.getElementById('example-place-tag').textContent = ex.place;
+      document.getElementById('example-note').textContent = ex.note;
+      const mapBox = document.getElementById('example-map-container');
+      mapBox.innerHTML = '';
+
+      const w = 290, h = 112;
+      const svg = d3.select(mapBox).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('class', 'w-full h-full');
+      svg.append('rect').attr('width', w).attr('height', h).attr('fill', '#d5ecff');
+
+      const projection = d3.geoNaturalEarth1().scale(52).translate([w / 2, h / 2 + 4]);
+      const path = d3.geoPath(projection);
+      svg.append('path').datum(d3.geoGraticule10()).attr('d', path).attr('fill', 'none').attr('stroke', '#b4d8f5').attr('stroke-width', 0.45);
+
+      const drawPin = () => {
+        const pt = projection([ex.lon, ex.lat]);
+        if (!pt) return;
+        svg.append('circle').attr('cx', pt[0]).attr('cy', pt[1]).attr('r', 4).attr('fill', 'none').attr('stroke', '#B57A4E').attr('stroke-width', 1.6).attr('class', 'map-pulse');
+        svg.append('circle').attr('cx', pt[0]).attr('cy', pt[1]).attr('r', 3.6).attr('fill', '#6BAF5D').attr('stroke', '#ffffff').attr('stroke-width', 1.2);
+      };
+
+      if (worldAtlasTopo) {
+        const land = topojson.feature(worldAtlasTopo, worldAtlasTopo.objects.land);
+        svg.append('path').datum(land).attr('d', path).attr('fill', '#e7d7bf').attr('stroke', '#b59a74').attr('stroke-width', 0.55);
+        drawPin();
+      } else {
+        drawPin();
+        fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json')
+          .then(r => r.json())
+          .then(topo => {
+            worldAtlasTopo = topo;
+            renderExampleMap(TOPICS[currentTopicIdx]);
+          }).catch(() => {});
+      }
+    }
+
+    function renderPins(topic) {
+      labelsLayer.innerHTML = '';
+      pinElements = [];
+      activePinIdx = -1;
+      beaconGroup.visible = false;
+      document.getElementById('feature-note-card').classList.add('hidden');
+
+      (topic.features || []).forEach((feat, idx) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'pin-label';
+        el.textContent = feat.title || feat.name;
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectFeature(idx);
+        });
+        labelsLayer.appendChild(el);
+        pinElements.push({ el, feat });
+      });
+
+      const termsEl = document.getElementById('info-terms');
+      termsEl.innerHTML = '';
+      (topic.features || []).forEach((feat, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'px-2 py-0.5 rounded-full bg-[#F5E6D3]/75 hover:bg-[#6BAF5D] hover:text-white text-[10.5px] font-medium text-slate-700 transition-colors';
+        b.textContent = feat.title || feat.name;
+        b.addEventListener('click', () => selectFeature(idx));
+        termsEl.appendChild(b);
+      });
+    }
+
+    function selectFeature(idx) {
+      const topic = TOPICS[currentTopicIdx];
+      const feat = (topic.features || [])[idx];
+      if (!feat) return;
+      activePinIdx = idx;
+      pinElements.forEach((p, i) => p.el.classList.toggle('active', i === idx));
+      beaconGroup.position.set(feat.pos[0], feat.pos[1], feat.pos[2]);
+      beaconGroup.visible = true;
+      document.getElementById('feature-note-title').textContent = feat.title || feat.name;
+      document.getElementById('feature-note-body').textContent = feat.note;
+      document.getElementById('feature-note-card').classList.remove('hidden');
+    }
+
+    function updateStageReadout() {
+      const topic = TOPICS[currentTopicIdx];
+      const stageIdx = sliderVal < 34 ? 0 : (sliderVal < 67 ? 1 : 2);
+      const stageName = `Stage ${stageIdx + 1}`;
+      document.getElementById('slider-label').textContent = topic.sliderLabel || 'Process Evolution';
+      document.getElementById('slider-value').textContent = `${Math.round(sliderVal)}${topic.sliderUnit || '%'} · ${stageName}`;
+      const procs = topic.processes || [];
+      document.getElementById('info-stage-note').textContent = procs[stageIdx] || '';
+    }
+
+    function rebuildCurrent3D() {
+      const topic = TOPICS[currentTopicIdx];
+      clearGroup(modelGroup);
+      clearGroup(processActorsGroup);
+      buildAgriScene(topic, currentSubIdx, sliderVal);
+      applyWireframe();
+    }
+
+    function renderSubtypePills(topic) {
+      const bar = document.getElementById('subtype-bar');
+      bar.innerHTML = '';
+      (topic.subtypes || []).forEach((label, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const active = idx === currentSubIdx;
+        btn.className = active
+          ? 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#6BAF5D] text-white shadow-md border border-[#5a9c4d] transition-colors'
+          : 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#A7D8FF]/75 hover:bg-white text-slate-800 shadow-sm border border-white/70 backdrop-blur transition-colors';
+        btn.textContent = label;
+        btn.addEventListener('click', () => {
+          currentSubIdx = idx;
+          renderSubtypePills(topic);
+          rebuildCurrent3D();
+          renderDiagram(true);
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    function renderLegend(topic) {
+      const box = document.getElementById('legend-items');
+      box.innerHTML = '';
+      (topic.legend || []).forEach((item) => {
+        const color = Array.isArray(item) ? item[0] : item.color;
+        const label = Array.isArray(item) ? item[1] : item.label;
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-1.5 min-w-0';
+        row.innerHTML = `<span class="w-2.5 h-2.5 rounded-sm shrink-0 border border-black/15" style="background:${color}"></span><span class="truncate">${label}</span>`;
+        box.appendChild(row);
+      });
+    }
+
+    function renderSidebar(filterText = '') {
+      const nav = document.getElementById('topic-list');
+      nav.innerHTML = '';
+      const q = filterText.trim().toLowerCase();
+      const cats = [];
+      const grouped = {};
+      TOPICS.forEach((t, idx) => {
+        if (q && !(t.title.toLowerCase().includes(q) || t.id.includes(q) || t.category.toLowerCase().includes(q) || t.summary.toLowerCase().includes(q))) return;
+        if (!grouped[t.category]) { grouped[t.category] = []; cats.push(t.category); }
+        grouped[t.category].push({ t, idx });
+      });
+      cats.forEach(cat => {
+        const sec = document.createElement('div');
+        sec.className = 'space-y-1';
+        sec.innerHTML = `<div class="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#B57A4E]">${cat}</div>`;
+        grouped[cat].forEach(({ t, idx }) => {
+          const active = idx === currentTopicIdx;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = active
+            ? 'w-full text-left px-2.5 py-2 rounded-xl bg-[#6BAF5D] text-white shadow-sm flex items-center gap-2 text-xs font-semibold transition-colors'
+            : 'w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F5E6D3]/70 text-slate-700 flex items-center gap-2 text-xs font-medium transition-colors';
+          btn.innerHTML = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${active ? 'bg-white/20 text-white' : 'bg-[#F5E6D3] text-[#8d5b34]'} shrink-0">${t.id}</span><span class="truncate">${t.title}</span>`;
+          btn.addEventListener('click', () => {
+            selectTopic(idx);
+            closeSidebar();
+          });
+          sec.appendChild(btn);
+        });
+        nav.appendChild(sec);
+      });
+    }
+
+    function selectTopic(idx) {
+      currentTopicIdx = (idx + TOPICS.length) % TOPICS.length;
+      currentSubIdx = 0;
+      const topic = TOPICS[currentTopicIdx];
+      sliderVal = topic.sliderDefault ?? 65;
+      document.getElementById('process-slider').value = sliderVal;
+
+      document.getElementById('topic-badge').textContent = `${topic.id} / 300`;
+      document.getElementById('topic-title').textContent = topic.title;
+      document.getElementById('topic-subtitle').textContent = topic.summary;
+      document.getElementById('info-heading').textContent = topic.title;
+      document.getElementById('info-category').textContent = topic.category;
+      document.getElementById('info-description').textContent = topic.summary;
+
+      renderSubtypePills(topic);
+      renderLegend(topic);
+      renderPins(topic);
+      updateStageReadout();
+      rebuildCurrent3D();
+      renderDiagram(true);
+      renderExampleMap(topic);
+      renderSidebar(document.getElementById('topic-search').value);
+    }
+
+    // Sidebar Mobile Drawer
+    function openSidebar() {
+      document.getElementById('sidebar').classList.remove('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.remove('hidden');
+    }
+    function closeSidebar() {
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.add('hidden');
+    }
+    document.getElementById('open-sidebar-btn').addEventListener('click', openSidebar);
+    document.getElementById('close-sidebar-btn').addEventListener('click', closeSidebar);
+    document.getElementById('sidebar-backdrop').addEventListener('click', closeSidebar);
+
+    // Header Controls
+    document.getElementById('prev-topic-btn').addEventListener('click', () => selectTopic(currentTopicIdx - 1));
+    document.getElementById('next-topic-btn').addEventListener('click', () => selectTopic(currentTopicIdx + 1));
+    document.getElementById('topic-search').addEventListener('input', (e) => renderSidebar(e.target.value));
+
+    document.getElementById('toggle-labels-btn').addEventListener('click', (e) => {
+      showLabels = !showLabels;
+      labelsLayer.style.display = showLabels ? 'block' : 'none';
+      const btn = e.currentTarget;
+      btn.className = showLabels
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('toggle-wireframe-btn').addEventListener('click', (e) => {
+      wireframeMode = !wireframeMode;
+      applyWireframe();
+      const btn = e.currentTarget;
+      btn.className = wireframeMode
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#6BAF5D]/40 text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('toggle-autorotate-btn').addEventListener('click', (e) => {
+      autoRotate = !autoRotate;
+      const btn = e.currentTarget;
+      btn.className = autoRotate
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('reset-camera-btn').addEventListener('click', () => {
+      camTheta = 0.52; camPhi = 1.06; camDist = 17.5; targetX = 0; targetY = 0.1; targetZ = 0;
+      updateCamera();
+    });
+
+    // Study Notes, Legend & Diagram Modals
+    document.getElementById('toggle-info-btn').addEventListener('click', () => {
+      document.getElementById('info-panel').classList.toggle('hidden');
+    });
+    document.getElementById('close-feature-note').addEventListener('click', () => {
+      document.getElementById('feature-note-card').classList.add('hidden');
+      beaconGroup.visible = false;
+      activePinIdx = -1;
+      pinElements.forEach(p => p.el.classList.remove('active'));
+    });
+    document.getElementById('toggle-legend-btn').addEventListener('click', () => {
+      document.getElementById('legend-panel').classList.add('hidden');
+      document.getElementById('show-legend-btn').classList.remove('hidden');
+    });
+    document.getElementById('show-legend-btn').addEventListener('click', () => {
+      document.getElementById('legend-panel').classList.remove('hidden');
+      document.getElementById('show-legend-btn').classList.add('hidden');
+    });
+    document.getElementById('replay-diagram-btn').addEventListener('click', () => renderDiagram(true));
+    document.getElementById('expand-diagram-btn').addEventListener('click', () => {
+      const topic = TOPICS[currentTopicIdx];
+      document.getElementById('diagram-modal-title').textContent = `${topic.id}. ${topic.title} — ${topic.subtypes[currentSubIdx] || ''}`;
+      const body = document.getElementById('diagram-modal-body');
+      body.innerHTML = getDiagramSVG(topic.id, currentSubIdx);
+      document.getElementById('diagram-modal').classList.remove('hidden');
+      animateInkDiagram(body.querySelector('svg'));
+    });
+    document.getElementById('close-diagram-modal').addEventListener('click', () => {
+      document.getElementById('diagram-modal').classList.add('hidden');
+    });
+
+    // Process Slider & Play/Pause
+    document.getElementById('process-slider').addEventListener('input', (e) => {
+      sliderVal = Number(e.target.value);
+      updateStageReadout();
+      rebuildCurrent3D();
+    });
+    document.getElementById('play-pause-btn').addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      document.getElementById('play-pause-btn').innerHTML = isPlaying
+        ? '<i data-lucide="pause" class="w-4 h-4 fill-current"></i>'
+        : '<i data-lucide="play" class="w-4 h-4 fill-current"></i>';
+      lucide.createIcons();
+    });
+
+    // =========================================================================
+    // UNIFIED CUET PG & UPSC MCQ MODAL (Identical to Unit 1 & Unit 2)
+    // =========================================================================
+    let mcqScope = 'all';
+    let mcqExam = 'ALL';
+    let mcqIdx = 0;
+    let mcqAnswers = {};
+
+    function getFilteredMcqs() {
+      const activeId = TOPICS[currentTopicIdx].id;
+      return MCQ_BANK.filter(item => {
+        if (mcqScope === 'topic' && item.topicId !== activeId) return false;
+        if (mcqExam === 'DATED_PYQ') { if (!item.year) return false; }
+        else if (mcqExam !== 'ALL' && item.exam !== mcqExam) return false;
+        return true;
+      });
+    }
+
+    function updateMcqScore() {
+      const attempted = Object.keys(mcqAnswers).length;
+      let correct = 0;
+      for (const [qid, chosen] of Object.entries(mcqAnswers)) {
+        const q = MCQ_BANK.find(x => x.id === qid);
+        if (q && q.ans === chosen) correct++;
+      }
+      document.getElementById('mcq-score-pill').textContent = `Score: ${correct} / ${attempted}`;
+    }
+
+    function renderMcq() {
+      const list = getFilteredMcqs();
+      updateMcqScore();
+      const optBox = document.getElementById('mcq-options');
+      const expBox = document.getElementById('mcq-explanation');
+      if (!list.length) {
+        document.getElementById('mcq-counter').textContent = '0 questions';
+        document.getElementById('mcq-question').textContent = 'No questions match this filter for the current model. Switch to "All 20 Models" or "All Exams".';
+        optBox.innerHTML = '';
+        expBox.classList.add('hidden');
+        return;
+      }
+      if (mcqIdx >= list.length) mcqIdx = 0;
+      if (mcqIdx < 0) mcqIdx = list.length - 1;
+      const item = list[mcqIdx];
+      const topicObj = TOPICS.find(t => t.id === item.topicId);
+
+      document.getElementById('mcq-exam-badge').textContent = item.tag || item.exam;
+      document.getElementById('mcq-topic-badge').textContent = topicObj ? `${topicObj.id}. ${topicObj.title}` : `Model ${item.topicId}`;
+      document.getElementById('mcq-counter').textContent = `Question ${mcqIdx + 1} of ${list.length}`;
+      document.getElementById('mcq-question').textContent = item.q;
+
+      const chosen = mcqAnswers[item.id];
+      const answered = chosen !== undefined;
+      optBox.innerHTML = '';
+      item.options.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        let cls = 'w-full text-left px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-medium transition-colors flex items-start gap-2.5 ';
+        if (!answered) {
+          cls += 'bg-white hover:bg-[#F5E6D3]/60 border-[#E2D6C3] text-slate-800';
+        } else if (i === item.ans) {
+          cls += 'bg-[#6BAF5D]/15 border-[#6BAF5D] text-[#2f6327] font-semibold';
+        } else if (i === chosen) {
+          cls += 'bg-rose-50 border-rose-400 text-rose-800';
+        } else {
+          cls += 'bg-white/60 border-[#E7DEC8] text-slate-500';
+        }
+        btn.className = cls;
+        btn.innerHTML = `<span class="w-5 h-5 rounded-full bg-[#F5E6D3] text-[#7c4d2b] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${String.fromCharCode(65 + i)}</span><span>${opt}</span>`;
+        btn.addEventListener('click', () => {
+          mcqAnswers[item.id] = i;
+          renderMcq();
+        });
+        optBox.appendChild(btn);
+      });
+
+      if (answered) {
+        expBox.classList.remove('hidden');
+        document.getElementById('mcq-result-heading').textContent = chosen === item.ans ? 'Correct! Explanation:' : 'Incorrect — Explanation:';
+        document.getElementById('mcq-explanation-text').textContent = item.exp;
+      } else {
+        expBox.classList.add('hidden');
+      }
+    }
+
+    function syncScopeButtons() {
+      document.getElementById('mcq-scope-topic').className = mcqScope === 'topic'
+        ? 'px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors'
+        : 'px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors';
+      document.getElementById('mcq-scope-all').className = mcqScope === 'all'
+        ? 'px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors'
+        : 'px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors';
+    }
+
+    document.getElementById('open-mcq-btn').addEventListener('click', () => {
+      document.getElementById('mcq-modal').classList.remove('hidden');
+      syncScopeButtons();
+      renderMcq();
+    });
+    document.getElementById('close-mcq-btn').addEventListener('click', () => {
+      document.getElementById('mcq-modal').classList.add('hidden');
+    });
+    document.getElementById('mcq-scope-topic').addEventListener('click', () => { mcqScope = 'topic'; mcqIdx = 0; syncScopeButtons(); renderMcq(); });
+    document.getElementById('mcq-scope-all').addEventListener('click', () => { mcqScope = 'all'; mcqIdx = 0; syncScopeButtons(); renderMcq(); });
+    document.getElementById('mcq-exam-filter').addEventListener('change', (e) => { mcqExam = e.target.value; mcqIdx = 0; renderMcq(); });
+    document.getElementById('mcq-reset-btn').addEventListener('click', () => { mcqAnswers = {}; renderMcq(); });
+    document.getElementById('mcq-prev-btn').addEventListener('click', () => { mcqIdx--; renderMcq(); });
+    document.getElementById('mcq-next-btn').addEventListener('click', () => { mcqIdx++; renderMcq(); });
+    document.getElementById('mcq-view-3d-btn').addEventListener('click', () => {
+      const list = getFilteredMcqs();
+      if (list[mcqIdx]) {
+        const tIdx = TOPICS.findIndex(t => t.id === list[mcqIdx].topicId);
+        if (tIdx >= 0) selectTopic(tIdx);
+      }
+      document.getElementById('mcq-modal').classList.add('hidden');
+    });
+
+    // =========================================================================
+    // ANIMATION LOOP & RESIZE
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let elapsed = 0;
+
+    function projectPins() {
+      if (!showLabels) return;
+      const w = container.clientWidth, h = container.clientHeight;
+      pinElements.forEach(({ el, feat }) => {
+        const v = new THREE.Vector3(feat.pos[0], feat.pos[1], feat.pos[2]).project(camera);
+        if (v.z > 1) { el.style.opacity = '0'; return; }
+        el.style.opacity = '1';
+        el.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+        el.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+      });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      if (isPlaying) {
+        elapsed += dt;
+        update3DProcess(elapsed);
+      }
+      if (autoRotate && !isDragging) {
+        camTheta += dt * 0.28;
+        updateCamera();
+      }
+      if (beaconGroup.visible) {
+        const pulse = 1 + Math.sin(performance.now() * 0.006) * 0.35;
+        beaconRing.scale.set(pulse, pulse, 1);
+      }
+      projectPins();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      const w = container.clientWidth, h = Math.max(container.clientHeight, 1);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+
+    // Initialize
+    lucide.createIcons();
+    selectTopic(0);
+    animate();
+  </script>
+</body>
+</html>

@@ -1,0 +1,2091 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>3D Interactive Settlement Geography Atlas (17 Models · 216–232)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden;
+      font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+      background: #F9FAFB; color: #1E293B; user-select: none;
+    }
+    #canvas-container {
+      position: relative; width: 100%; height: 100%; overflow: hidden;
+      background: linear-gradient(180deg, #A7D8FF 0%, #D9EEFF 48%, #F5E6D3 100%);
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    #labels-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .pin-label {
+      position: absolute; transform: translate(-50%, -100%);
+      pointer-events: auto; cursor: pointer;
+      background: rgba(249, 250, 251, 0.95); backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(107, 175, 93, 0.72); color: #1E293B;
+      font-family: 'Poppins', sans-serif; font-size: 11px; font-weight: 600;
+      padding: 4px 10px; border-radius: 9999px; white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(30, 41, 59, 0.14);
+      transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+    }
+    .pin-label:hover { transform: translate(-50%, -108%) scale(1.06); border-color: #6BAF5D; background: #ffffff; }
+    .pin-label.active {
+      background: #6BAF5D; color: #ffffff; border-color: #46823b;
+      box-shadow: 0 8px 20px rgba(107, 175, 93, 0.45); z-index: 5;
+    }
+    .pin-label.active::after { border-color: #46823b transparent transparent transparent; }
+    .pin-label::after {
+      content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
+      border-width: 5px 4px 0 4px; border-style: solid;
+      border-color: rgba(107, 175, 93, 0.8) transparent transparent transparent;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(181, 122, 78, 0.28); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(181, 122, 78, 0.48); }
+    input[type="range"] { accent-color: #6BAF5D; }
+    #case-diagram-container svg, #diagram-modal-body svg { width: 100%; height: 100%; max-height: 100%; display: block; }
+    @keyframes mapPulse { 0% { r: 4; opacity: 0.9; } 100% { r: 12; opacity: 0; } }
+    .map-pulse { animation: mapPulse 1.8s ease-out infinite; }
+    /* Unified Mobile & Desktop Responsive Stylesheet for 3D Geography Atlases */
+/* =====================================================================
+       UNIFIED MOBILE & CROSS-DEVICE RESPONSIVE CSS (PHONES, TABLETS, DESKTOP)
+       ===================================================================== */
+    html, body {
+      height: 100dvh;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      height: 100dvh !important;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    #canvas-container, #canvas-container canvas {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    #info-panel, #topic-list, #mcq-modal .overflow-y-auto {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Tablet & Phone Drawer Adjustments */
+    @media (max-width: 1023px) {
+      #sidebar {
+        width: min(84vw, 310px);
+        max-width: 88vw;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+    }
+
+    /* Phone Portrait & Narrow Screens (< 768px) */
+    @media (max-width: 767px) {
+      header {
+        height: auto !important;
+        min-height: 3.25rem;
+        padding: 0.45rem 0.65rem !important;
+        gap: 0.4rem !important;
+      }
+      header > div:last-child {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        max-width: 58vw;
+        padding-bottom: 1px;
+      }
+      header > div:last-child::-webkit-scrollbar { display: none; }
+      header button {
+        min-height: 34px;
+        min-width: 34px;
+        flex-shrink: 0;
+      }
+      #topic-title {
+        font-size: 0.82rem !important;
+        max-width: 36vw;
+      }
+      #topic-badge {
+        font-size: 9px !important;
+        padding: 2px 7px !important;
+      }
+      /* Compact horizontally scrollable subtype pills */
+      #subtype-bar {
+        top: 0.5rem !important;
+        left: 0.5rem !important;
+        right: 6.8rem !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+      }
+      #subtype-bar::-webkit-scrollbar { display: none; }
+      #subtype-bar button {
+        white-space: nowrap;
+        font-size: 10.5px !important;
+        padding: 5px 10px !important;
+      }
+      /* Study Notes & Feature Note Card become clean mobile panels */
+      #info-panel, #feature-note-card {
+        width: calc(100vw - 1.25rem) !important;
+        max-width: calc(100vw - 1.25rem) !important;
+        max-height: 56dvh !important;
+        border-radius: 1rem !important;
+        padding: 0.75rem !important;
+      }
+      #case-diagram-container {
+        height: 7.5rem !important;
+      }
+      #example-map-container {
+        height: 6.25rem !important;
+      }
+      /* Compact 3D feature name tags for smaller screens */
+      .pin-label {
+        font-size: 9.5px !important;
+        padding: 3px 8px !important;
+        max-width: 44vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      /* Bottom process slider & legend bar with safe-area padding */
+      #canvas-container > div.absolute.bottom-3 {
+        bottom: max(0.5rem, env(safe-area-inset-bottom, 0.5rem)) !important;
+        left: 0.5rem !important;
+        right: 0.5rem !important;
+        gap: 0.4rem !important;
+      }
+      #canvas-container > div.absolute.bottom-3 > div:first-child {
+        padding: 0.5rem 0.75rem !important;
+        border-radius: 1rem !important;
+      }
+      #legend-panel {
+        max-width: calc(100vw - 1rem) !important;
+        width: 100%;
+        padding: 0.55rem 0.75rem !important;
+      }
+      /* Touch-friendly MCQ & Diagram Modals */
+      #mcq-modal, #diagram-modal {
+        padding: 0.5rem !important;
+        align-items: flex-end !important;
+      }
+      #mcq-modal > div, #diagram-modal > div {
+        max-height: 92dvh !important;
+        border-radius: 1.25rem 1.25rem 0.85rem 0.85rem !important;
+      }
+      #mcq-options button {
+        padding: 0.65rem 0.75rem !important;
+        min-height: 44px;
+      }
+    }
+
+  </style>
+</head>
+<body class="flex h-screen w-screen overflow-hidden bg-[#F9FAFB] text-slate-800">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 z-30 bg-slate-900/35 backdrop-blur-sm hidden lg:hidden"></div>
+
+  <!-- Sidebar Navigation -->
+  <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 sm:w-80 bg-[#F9FAFB] border-r border-[#E7DEC8] flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-sm">
+    <div class="p-4 border-b border-[#EFE6D5] flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-[#6BAF5D] text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="home" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h1 class="text-sm font-bold tracking-tight text-slate-900 leading-tight">SettleAtlas 3D</h1>
+          <p class="text-[11px] text-[#B57A4E] font-medium">17 Settlement Models (216–232)</p>
+        </div>
+      </div>
+      <button id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-full text-slate-500 hover:text-slate-900 hover:bg-[#F5E6D3]" aria-label="Close menu">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Search Filter -->
+    <div class="p-3 border-b border-[#EFE6D5]">
+      <div class="relative">
+        <i data-lucide="search" class="w-3.5 h-3.5 text-[#B57A4E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input id="topic-search" type="text" placeholder="Search 17 settlement models..." class="w-full bg-[#F5E6D3]/55 border border-[#E5D4BD] rounded-full pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-500 focus:outline-none focus:border-[#6BAF5D] focus:bg-white transition-colors" />
+      </div>
+    </div>
+
+    <!-- Topic List -->
+    <a href="index.html" style="display:block;margin:8px 12px 0;padding:8px 12px;border-radius:12px;background:#F5E6D3;color:#7c4d2b;text-decoration:none;flex:none;font:600 12px Poppins,system-ui,sans-serif">← All subjects</a>
+    <nav id="topic-list" class="flex-1 overflow-y-auto p-2.5 space-y-3"></nav>
+    <div class="px-4 py-2.5 border-t border-[#EFE6D5] bg-[#F5E6D3]/35 text-[10.5px] text-slate-600 flex items-center justify-between gap-2 shrink-0">
+      <span class="font-semibold text-[#7c4d2b] truncate">Founded by Ankush Singh Adhikari</span>
+      <span class="text-slate-500 shrink-0">&copy; 2026</span>
+    </div>
+  </aside>
+
+  <!-- Main 3D Viewport Area -->
+  <main class="flex-1 flex flex-col min-w-0 h-full relative">
+
+    <!-- Top Header Bar -->
+    <header class="h-14 shrink-0 px-3 sm:px-5 bg-[#F9FAFB]/95 backdrop-blur border-b border-[#E7DEC8] flex items-center justify-between gap-2 z-20">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="open-sidebar-btn" class="lg:hidden p-2 rounded-full bg-[#F5E6D3] text-slate-700 hover:bg-[#ead4b8] shrink-0" aria-label="Open menu">
+          <i data-lucide="menu" class="w-4 h-4"></i>
+        </button>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="topic-badge" class="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#6BAF5D]/15 text-[#46823b] border border-[#6BAF5D]/35 shrink-0">216 / 232</span>
+            <h2 id="topic-title" class="text-sm sm:text-base font-bold text-slate-900 truncate">Rural Settlement Patterns</h2>
+          </div>
+          <p id="topic-subtitle" class="text-[11px] text-slate-500 truncate hidden sm:block">Compact, dispersed, linear, circular, rectangular</p>
+        </div>
+      </div>
+
+      <!-- Quick Controls -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="prev-topic-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 flex items-center justify-center shadow-sm transition-colors" title="Previous model">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i><span class="sr-only">Prev</span>
+        </button>
+        <button id="next-topic-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 flex items-center justify-center shadow-sm transition-colors" title="Next model">
+          <i data-lucide="arrow-right" class="w-4 h-4"></i><span class="sr-only">Next</span>
+        </button>
+        <div class="w-px h-5 bg-[#E7DEC8] mx-1 hidden sm:block"></div>
+        <button id="open-mcq-btn" class="px-3.5 py-1.5 rounded-full bg-[#B57A4E] hover:bg-[#9c663e] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors" title="Practice CUET PG & UPSC PYQs">
+          <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i>
+          <span>MCQs</span>
+        </button>
+        <button id="toggle-labels-btn" class="px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle 3D feature labels">
+          <i data-lucide="tag" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Labels</span>
+        </button>
+        <button id="toggle-wireframe-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#6BAF5D]/40 text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle wireframe">
+          <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Mesh</span>
+        </button>
+        <button id="toggle-autorotate-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle smooth auto-rotation">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Spin</span>
+        </button>
+        <button id="reset-camera-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Reset 3D camera">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Reset</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 3D Canvas & Overlays -->
+    <div id="canvas-container" class="flex-1">
+      <div id="labels-layer"></div>
+
+      <!-- Subtype / Stage Selector Pills -->
+      <div id="subtype-bar" class="absolute top-3 left-3 right-3 sm:right-auto z-10 flex flex-wrap gap-1.5 pointer-events-auto"></div>
+
+      <!-- Info Drawer Toggle & Panel -->
+      <div class="absolute top-3 right-3 z-10 flex flex-col items-end gap-2 max-w-xs sm:max-w-sm">
+        <button id="toggle-info-btn" class="px-3 py-1.5 rounded-full bg-[#F9FAFB]/95 backdrop-blur border border-[#E2D6C3] hover:border-[#6BAF5D] text-xs font-semibold text-slate-700 flex items-center gap-1.5 shadow-md transition-colors">
+          <i data-lucide="book-open" class="w-3.5 h-3.5 text-[#6BAF5D]"></i>
+          <span>Study Notes</span>
+        </button>
+        <div id="feature-note-card" class="hidden w-72 sm:w-80 bg-[#F5E6D3]/95 backdrop-blur-md border-2 border-[#6BAF5D] rounded-2xl p-3.5 shadow-xl text-xs space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#6BAF5D] animate-pulse"></span>
+              <h4 id="feature-note-title" class="font-bold text-slate-900 text-xs">Selected Feature</h4>
+            </div>
+            <button id="close-feature-note" class="p-1 rounded-full hover:bg-white/70 text-slate-600" title="Clear highlight">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <p id="feature-note-body" class="text-slate-700 leading-relaxed"></p>
+        </div>
+        <div id="info-panel" class="hidden w-72 sm:w-80 max-h-[72vh] overflow-y-auto bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl p-3.5 shadow-xl text-xs space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <h3 id="info-heading" class="font-bold text-slate-900 text-sm">Rural Settlement Patterns</h3>
+            <span id="info-category" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F5E6D3] text-[#8d5b34] shrink-0">Rural Settlement Patterns</span>
+          </div>
+          <!-- 2D Classic B&W Textbook Ink Diagram -->
+          <div class="rounded-xl bg-white border border-[#E7DEC8] overflow-hidden shadow-xs">
+            <div class="px-2.5 py-1 bg-[#F5E6D3]/55 border-b border-[#EFE6D5] flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34]">2D Textbook Ink Diagram</span>
+              <div class="flex items-center gap-2">
+                <button id="replay-diagram-btn" class="text-[10px] font-semibold text-[#B57A4E] hover:text-[#8d5b34] flex items-center gap-1" title="Replay step-by-step ink drawing">
+                  <i data-lucide="pen-tool" class="w-3 h-3"></i>
+                  <span>Draw</span>
+                </button>
+                <button id="expand-diagram-btn" class="text-[10px] font-semibold text-[#6BAF5D] hover:text-[#46823b] flex items-center gap-1" title="Enlarge diagram">
+                  <i data-lucide="maximize-2" class="w-3 h-3"></i>
+                  <span>Zoom</span>
+                </button>
+              </div>
+            </div>
+            <div id="case-diagram-container" class="w-full h-40 flex items-center justify-center p-1.5 bg-white"></div>
+          </div>
+          <!-- Real-World Example + Vector Location Map -->
+          <div class="rounded-xl bg-white border border-[#E7DEC8] overflow-hidden shadow-xs">
+            <div class="px-2.5 py-1 bg-[#F5E6D3]/55 border-b border-[#EFE6D5] flex items-center justify-between gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34] flex items-center gap-1">
+                <i data-lucide="map-pin" class="w-3 h-3 text-[#6BAF5D]"></i>
+                World Example
+              </span>
+              <span id="example-place-tag" class="text-[10px] font-semibold text-slate-700 truncate"></span>
+            </div>
+            <div id="example-map-container" class="w-full h-28 bg-[#dbeefe] relative flex items-center justify-center overflow-hidden"></div>
+            <p id="example-note" class="px-2.5 py-1.5 text-[10.5px] text-slate-600 bg-[#F9FAFB] border-t border-[#EFE6D5] leading-snug"></p>
+          </div>
+          <p id="info-description" class="text-slate-600 leading-relaxed"></p>
+          <div id="info-stage-note" class="rounded-xl px-2.5 py-2 bg-[#F5E6D3]/50 border border-[#E7DEC8] text-[10.5px] text-slate-700 leading-snug"></div>
+          <div id="info-terms" class="pt-2 border-t border-[#EFE6D5] flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Control Bar -->
+      <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pointer-events-none">
+        <div class="pointer-events-auto bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl px-4 py-2.5 flex items-center gap-3 shadow-lg max-w-md w-full sm:w-auto flex-1">
+          <button id="play-pause-btn" class="w-9 h-9 rounded-full bg-[#6BAF5D] hover:bg-[#5ca04f] text-white flex items-center justify-center shrink-0 shadow-sm transition-colors" title="Play / Pause live settlement process">
+            <i data-lucide="pause" class="w-4 h-4 fill-current"></i>
+          </button>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between text-[11px] mb-1 gap-2">
+              <span id="slider-label" class="font-semibold text-slate-700 truncate">Process Evolution</span>
+              <span id="slider-value" class="font-semibold text-[#6BAF5D] shrink-0">65% · Stage 2</span>
+            </div>
+            <input id="process-slider" type="range" min="0" max="100" value="65" class="w-full h-1.5 bg-[#E7DEC8] rounded-lg cursor-pointer" />
+          </div>
+        </div>
+
+        <div class="pointer-events-auto flex flex-col items-end gap-2">
+          <!-- Interactive Map Legend -->
+          <div id="legend-wrapper" class="flex flex-col items-end gap-1.5">
+            <div id="legend-panel" class="hidden bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl px-3.5 py-2.5 shadow-lg max-w-[260px] sm:max-w-xs">
+              <div class="flex items-center justify-between gap-3 mb-1.5 pb-1 border-b border-[#EFE6D5]">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34] flex items-center gap-1.5">
+                  <i data-lucide="layers" class="w-3 h-3 text-[#6BAF5D]"></i>
+                  Map Legend
+                </span>
+                <button id="toggle-legend-btn" class="text-[10px] font-semibold text-slate-500 hover:text-slate-900">Hide</button>
+              </div>
+              <div id="legend-items" class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] text-slate-700"></div>
+            </div>
+            <button id="show-legend-btn" class="px-3 py-1 rounded-full bg-[#F9FAFB]/95 border border-[#E7DEC8] hover:border-[#6BAF5D] text-[11px] font-semibold text-slate-700 shadow-md flex items-center gap-1.5">
+              <i data-lucide="layers" class="w-3 h-3 text-[#6BAF5D]"></i>
+              <span>Legend</span>
+            </button>
+          </div>
+
+          <div class="hidden md:flex items-center gap-2 bg-[#F9FAFB]/90 backdrop-blur border border-[#E7DEC8] rounded-full px-3.5 py-1.5 text-[11px] font-medium text-slate-600 shadow-md">
+            <i data-lucide="mouse" class="w-3.5 h-3.5 text-[#B57A4E]"></i>
+            <span>Drag to orbit · Scroll to zoom · Right-drag to pan</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CUET PG & UPSC MCQ Practice Modal -->
+    <div id="mcq-modal" class="fixed inset-0 z-50 hidden bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+      <div class="bg-[#F9FAFB] border border-[#E7DEC8] rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="px-5 py-4 bg-[#F5E6D3]/60 border-b border-[#E7DEC8] flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-[#B57A4E] text-white flex items-center justify-center shrink-0 shadow-sm">
+              <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-sm sm:text-base font-bold text-slate-900 truncate">CUET PG &amp; UPSC Settlement Geography PYQs</h3>
+              <p class="text-[11px] text-[#8d5b34] font-medium truncate">Verified CUET PG &amp; UPSC CSE PYQs &amp; practice across all 17 models (216–232)</p>
+            </div>
+          </div>
+          <button id="close-mcq-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-600 flex items-center justify-center shrink-0" aria-label="Close MCQs">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="px-5 py-3 bg-white border-b border-[#EFE6D5] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="mcq-scope-topic" class="px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors">Current Model</button>
+            <button id="mcq-scope-all" class="px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors">All 17 Models</button>
+            <span class="w-px h-4 bg-[#E7DEC8] mx-0.5"></span>
+            <select id="mcq-exam-filter" class="bg-[#F9FAFB] border border-[#E2D6C3] rounded-full px-3 py-1 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#6BAF5D]">
+              <option value="ALL">All Exams</option>
+              <option value="CUET PG">CUET PG Geography</option>
+              <option value="UPSC">UPSC CSE</option>
+              <option value="DATED_PYQ">Verified Dated PYQs Only</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="mcq-score-pill" class="px-2.5 py-1 rounded-full bg-[#6BAF5D]/15 text-[#46823b] font-semibold">Score: 0 / 0</span>
+            <button id="mcq-reset-btn" class="text-[11px] font-medium text-[#B57A4E] hover:underline">Reset</button>
+          </div>
+        </div>
+
+        <div class="p-5 overflow-y-auto flex-1 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span id="mcq-exam-badge" class="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#B57A4E]/15 text-[#8d5b34] border border-[#B57A4E]/30">CUET PG PYQ</span>
+              <span id="mcq-topic-badge" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#A7D8FF]/40 text-sky-900">Rural Settlement Patterns</span>
+            </div>
+            <span id="mcq-counter" class="text-xs font-semibold text-slate-500">Question 1 of 3</span>
+          </div>
+
+          <p id="mcq-question" class="text-sm sm:text-[15px] font-semibold text-slate-900 leading-relaxed whitespace-pre-line"></p>
+          <div id="mcq-options" class="space-y-2.5"></div>
+
+          <div id="mcq-explanation" class="hidden rounded-2xl p-4 bg-[#F5E6D3]/55 border border-[#E5D4BD] text-xs space-y-1.5">
+            <div id="mcq-result-heading" class="font-bold text-slate-900">Explanation</div>
+            <p id="mcq-explanation-text" class="text-slate-700 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <div class="px-5 py-3.5 bg-white border-t border-[#EFE6D5] flex items-center justify-between gap-2">
+          <button id="mcq-view-3d-btn" class="px-3.5 py-1.5 rounded-full bg-[#F5E6D3] hover:bg-[#ebd4b7] text-[#7c4d2b] text-xs font-semibold flex items-center gap-1.5 transition-colors">
+            <i data-lucide="box" class="w-3.5 h-3.5"></i>
+            <span>View 3D Model</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <button id="mcq-prev-btn" class="px-3.5 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-semibold transition-colors">Previous</button>
+            <button id="mcq-next-btn" class="px-4 py-1.5 rounded-full bg-[#6BAF5D] hover:bg-[#5b9b4e] text-white text-xs font-semibold transition-colors">Next Question</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Enlarged 2D Diagram Modal -->
+    <div id="diagram-modal" class="fixed inset-0 z-50 hidden bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-[#F9FAFB] border border-[#E7DEC8] rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden">
+        <div class="px-5 py-3.5 bg-[#F5E6D3]/60 border-b border-[#E7DEC8] flex items-center justify-between">
+          <div>
+            <h3 id="diagram-modal-title" class="text-sm sm:text-base font-bold text-slate-900">2D Textbook Ink Diagram</h3>
+            <p class="text-[11px] text-[#8d5b34] font-medium">Classic B&amp;W settlement geography diagram</p>
+          </div>
+          <button id="close-diagram-modal" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-600 flex items-center justify-center" aria-label="Close diagram">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div id="diagram-modal-body" class="p-4 sm:p-6 bg-white flex items-center justify-center min-h-[280px]"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const TOPICS = [{"id": "216", "num": "216", "title": "Rural Settlement Patterns", "category": "Rural Settlement Patterns", "subtypes": ["5 Classic Rural Patterns", "Nearest-Neighbour Spacing (Rn)"], "sliderLabel": "Nucleation Index", "sliderUnit": "%", "sliderDefault": 68, "summary": "Rural Settlement Patterns classify the spatial geometry of dwellings in countryside landscapes—compact (nucleated), dispersed (scattered), linear (ribbon), circular (around tanks/greens), and rectangular (chessboard grids)—shaped by terrain, water, soils, and defence.", "processes": ["Stage 1 (Physical Controls): Fertile alluvial plains and scarce water wells foster compact clusters; dissected hills and pastoral uplands promote dispersed homesteads.", "Stage 2 (Transport & Feature Alignment): Rivers, levees, roads, and canals stretch houses into linear ribbons, while ponds or central shrines draw circular rings.", "Stage 3 (Quantitative Spacing): Nearest-Neighbour Analysis (Rn = 2d√(N/A)) distinguishes clustered (Rn → 0), random (Rn = 1), and uniform hexagonal spacing (Rn → 2.15)."], "legend": [{"color": "#D97706", "label": "Compact / Nucleated Cluster"}, {"color": "#2563EB", "label": "Linear Ribbon (River/Road)"}, {"color": "#16A34A", "label": "Dispersed Farmsteads"}, {"color": "#9333EA", "label": "Circular & Rectangular Plans"}], "features": [{"pos": [-4.4, 0.7, 0.3], "title": "Compact Cluster", "note": "Tightly packed houses maximizing arable land (Indo-Gangetic Plain)."}, {"pos": [-1.5, 0.7, 0.3], "title": "Linear Ribbon", "note": "Single or double row of dwellings following a river levee, canal, or highway."}, {"pos": [1.5, 0.7, 0.3], "title": "Circular / Ring Pattern", "note": "Houses facing an inward village pond, tank, oasis, or central green."}, {"pos": [4.4, 0.7, 0.3], "title": "Dispersed & Rectangular", "note": "Isolated highland farms vs. planned rectangular grid villages."}]}, {"id": "217", "num": "217", "title": "Linear Settlement", "category": "Rural Settlement Patterns", "subtypes": ["River Levee & Valley Ribbon", "Highway & Canal Corridor"], "sliderLabel": "Ribbon Elongation", "sliderUnit": "%", "sliderDefault": 70, "summary": "A Linear (String / Ribbon) Settlement arranges houses in one or two narrow parallel rows along a line of attraction—such as a river bank, natural levee, mountain valley floor, coastal beach ridge, canal, or highway.", "processes": ["Stage 1 (Linear Axis): A navigable river, flood-free natural levee, valley road, or railway creates a high-accessibility corridor.", "Stage 2 (Frontage Competition): New dwellings and shops seek direct road/water frontage, extending the village lengthwise rather than outward.", "Stage 3 (Long-Lot Fields): Narrow rectangular farm strips ('long lots' or Strassendorf/Waldhufendorf) stretch perpendicular behind each house."], "legend": [{"color": "#0284C7", "label": "River / Canal Axis"}, {"color": "#475569", "label": "Highway / Valley Road"}, {"color": "#D97706", "label": "Linear House Frontage"}, {"color": "#6BAF5D", "label": "Perpendicular Long-Lot Fields"}], "features": [{"pos": [-4.0, 0.6, 0.4], "title": "Natural Levee / Bank", "note": "Elevated dry-point strip above floodplains hosting continuous village rows."}, {"pos": [0.0, 0.4, 0.0], "title": "Transport Spine", "note": "River, canal, or metalled highway acting as the lifeline of movement and trade."}, {"pos": [3.8, 0.6, 0.4], "title": "Long-Lot Strips", "note": "Narrow agricultural plots extending back from each house (e.g., St. Lawrence Valley, Kerala backwaters)."}, {"pos": [0.0, 0.8, -1.6], "title": "Ribbon Extension", "note": "Growth occurs almost exclusively along the ends of the transport axis."}]}, {"id": "218", "num": "218", "title": "Compact Settlement", "category": "Rural Settlement Patterns", "subtypes": ["Closely Grouped Core & Commons", "Wet-Point & Defence Clustering"], "sliderLabel": "House Packing Density", "sliderUnit": "%", "sliderDefault": 74, "summary": "A Compact (Agglomerated) Settlement packs dwellings wall-to-wall or along narrow winding lanes in a dense central cluster, leaving the surrounding fertile plain open for undivided cultivation and shared village commons.", "processes": ["Stage 1 (Resource Concentration): Scarce water points in dry lands (wet-point) or elevated mounds in floodplains (dry-point) pull families together.", "Stage 2 (Agrarian & Social Cohesion): Cooperative irrigation, shared threshing grounds, and historical defence against raids reinforce tight clustering.", "Stage 3 (Infill & Narrow Lanes): Generational subdivision fills courtyards, creating high built-up density surrounded by open agricultural fields."], "legend": [{"color": "#B45309", "label": "Dense Built-Up Core"}, {"color": "#0284C7", "label": "Central Well / Village Tank"}, {"color": "#6BAF5D", "label": "Surrounding Arable Fields"}, {"color": "#A3E635", "label": "Common Pasture / Grazing Land"}], "features": [{"pos": [0.0, 0.9, 0.0], "title": "Packed Dwelling Core", "note": "Contiguous houses separated by narrow footpaths, maximizing productive farmland outside."}, {"pos": [0.0, 0.4, 1.2], "title": "Village Tank / Well", "note": "Shared water source anchoring social life and wet-point nucleation."}, {"pos": [-4.0, 0.2, 0.0], "title": "Open Cultivated Fields", "note": "Fertile alluvial fields radiating outward without scattered farm buildings."}, {"pos": [4.0, 0.2, 0.0], "title": "Village Commons", "note": "Shared pasture, threshing floor, and woodland on the outer margin."}]}, {"id": "219", "num": "219", "title": "Dispersed Settlement", "category": "Rural Settlement Patterns", "subtypes": ["Isolated Highland Farmsteads", "Pastoral & Pioneer Homesteads"], "sliderLabel": "Inter-Farm Spacing", "sliderUnit": "%", "sliderDefault": 72, "summary": "A Dispersed (Scattered / Isolated) Settlement consists of individual farmsteads or tiny hamlets separated by wide expanses of pasture, forest, or rugged slope—typical of hilly terrain, extensive ranching, and pioneer homesteads.", "processes": ["Stage 1 (Fragmented Terrain): Steep slopes, thin stony soils, and broken relief limit arable land to small scattered pockets.", "Stage 2 (Ubiquitous Water & Security): Abundant springs/streams remove the need to cluster around one well, while peaceful tenure allows isolated living.", "Stage 3 (Extensive Landholdings): Large mechanized farms (US Prairies, Australian stations) or hill terraces place each farmhouse inside its own fields."], "legend": [{"color": "#D97706", "label": "Isolated Farmstead"}, {"color": "#6BAF5D", "label": "Individual Enclosed Pasture"}, {"color": "#15803D", "label": "Woodland / Highland Slopes"}, {"color": "#94A3B8", "label": "Winding Dirt Tracks"}], "features": [{"pos": [-4.2, 0.8, -1.2], "title": "Isolated Homestead", "note": "Single family dwelling + barn sited directly on its own farm holding."}, {"pos": [0.0, 1.3, 0.0], "title": "Dissected Relief", "note": "Hills, ridges, and valleys break up settlement into small scattered units (Meghalaya, Uttarakhand, Scottish Highlands)."}, {"pos": [3.8, 0.6, 1.2], "title": "Wide Inter-House Distance", "note": "Hundreds of metres to kilometres between neighbours; low social agglomeration."}, {"pos": [-1.8, 0.4, 1.6], "title": "Ubiquitous Springs", "note": "Plentiful local water eliminates wet-point clustering pressure."}]}, {"id": "220", "num": "220", "title": "Radial Settlement", "category": "Rural Settlement Patterns", "subtypes": ["Star-Like Converging Roads", "Central Plaza / Shrine Focus"], "sliderLabel": "Radial Spoke Growth", "sliderUnit": "%", "sliderDefault": 70, "summary": "A Radial (Star-Like) Settlement develops where multiple roads, tracks, or pathways converge onto a central node—such as a market square, temple, mosque, well, or fort—with houses spreading outward like spokes of a wheel.", "processes": ["Stage 1 (Central Focal Point): A crossroads market, sacred shrine, castle, or perennial water tank attracts initial settlement at the hub.", "Stage 2 (Spoke Alignment): Incoming village lanes from surrounding farms radiate outward in 5–8 directions.", "Stage 3 (Star-Like Expansion): New houses line each outgoing road, producing a star-shaped silhouette (e.g., northern Indian plains, European Rundling/radial towns)."], "legend": [{"color": "#EF4444", "label": "Central Focal Node (Market/Shrine)"}, {"color": "#475569", "label": "Converging Radial Roads"}, {"color": "#D97706", "label": "Spoke-Aligned Houses"}, {"color": "#6BAF5D", "label": "Inter-Spoke Green Wedges"}], "features": [{"pos": [0.0, 1.2, 0.0], "title": "Central Node", "note": "Temple, market square, well, or crossroads anchoring radial symmetry."}, {"pos": [3.4, 0.5, 0.0], "title": "Radiating Spokes", "note": "Houses extend outward along each arterial lane, forming star points."}, {"pos": [-3.0, 0.5, 1.6], "title": "Inter-Spoke Wedges", "note": "Agricultural plots and orchards fill the triangular gaps between spokes."}, {"pos": [0.0, 0.4, -2.4], "title": "High Central Accessibility", "note": "Minimizes travel distance from every spoke to the village centre."}]}, {"id": "221", "num": "221", "title": "Rectangular Settlement", "category": "Rural Settlement Patterns", "subtypes": ["Chessboard / Grid-Iron Plan", "Planned Canal Colony Grid"], "sliderLabel": "Grid Regularity", "sliderUnit": "%", "sliderDefault": 72, "summary": "A Rectangular (Checkerboard / Grid-Iron) Settlement features straight streets intersecting at right angles (90°), enclosing uniform rectangular house blocks—common in flat fertile plains, intermontane basins, and planned canal colonies.", "processes": ["Stage 1 (Level Terrain Base): Flat alluvial plains or broad valleys allow unobstructed orthogonal street layout.", "Stage 2 (Right-Angle Crossroads): Two main axes cross at 90°, supplemented by parallel secondary lanes forming rectangular blocks.", "Stage 3 (Planned Expansion): Seen in ancient Indian Vastushastra villages, Indus Valley grids, Roman castra, Japanese Jori system, and Indira Gandhi Canal chaks."], "legend": [{"color": "#334155", "label": "Orthogonal 90° Streets"}, {"color": "#D97706", "label": "Rectangular House Blocks"}, {"color": "#0284C7", "label": "Irrigation Canal / Main Axis"}, {"color": "#6BAF5D", "label": "Rectangular Farm Plots"}], "features": [{"pos": [0.0, 0.4, 0.0], "title": "90° Central Crossroads", "note": "Main north-south and east-west streets intersect at exact right angles."}, {"pos": [-3.2, 0.7, 1.2], "title": "Checkerboard Blocks", "note": "Uniform rectangular residential plots simplifying land surveying and drainage."}, {"pos": [3.2, 0.7, -1.2], "title": "Planned Expansion", "note": "Easy to add new grid modules (e.g., Chandigarh sectors, Punjab canal colonies)."}, {"pos": [0.0, 0.2, 2.2], "title": "Rectangular Field System", "note": "Surrounding bigha/section farm fields mirror the village grid."}]}, {"id": "222", "num": "222", "title": "Nucleated Settlement", "category": "Rural Settlement Patterns", "subtypes": ["Central Village & Concentric Fields", "Von Thünen-Style Rural Rings"], "sliderLabel": "Nucleation & Field Rings", "sliderUnit": "%", "sliderDefault": 70, "summary": "A Nucleated Settlement concentrates all dwellings and civic services inside a single tight village nucleus surrounded by concentric agricultural land-use belts—intensive kitchen gardens nearest the core, grain fields in the middle, and pasture/woodland on the periphery.", "processes": ["Stage 1 (Nucleus Formation): Dwellings, temple/church, school, and market cluster tightly at a prime water, soil, or crossroads site.", "Stage 2 (Inner Intensive Ring): Kitchen gardens, orchards, and manured high-value crops occupy the innermost belt close to daily labour.", "Stage 3 (Outer Extensive Rings): Staple cereals occupy the middle belt while grazing pastures and firewood forests form the outer margin."], "legend": [{"color": "#B45309", "label": "Village Nucleus (Homes + Services)"}, {"color": "#22C55E", "label": "Inner Intensive Garden Belt"}, {"color": "#EAB308", "label": "Middle Cereal Cropland"}, {"color": "#15803D", "label": "Outer Pasture & Woodland"}], "features": [{"pos": [0.0, 1.1, 0.0], "title": "Village Nucleus", "note": "Dense residential core with school, panchayat, shop, and water point."}, {"pos": [-2.2, 0.3, 0.0], "title": "Intensive Inner Belt", "note": "Vegetables, dairy sheds, and heavily manured plots minimizing walking time."}, {"pos": [3.4, 0.3, 0.0], "title": "Middle Arable Belt", "note": "Extensive wheat, rice, or millet fields tilled by commuters from the core."}, {"pos": [4.8, 0.4, 1.2], "title": "Outer Grazing & Wood", "note": "Low-intensity livestock pasture and fuelwood forest at the village boundary."}]}, {"id": "223", "num": "223", "title": "Site and Situation", "category": "Location & Morphology", "subtypes": ["Physical Site Factors (Wet/Dry/Defence)", "Relative Situation & Trade Routes"], "sliderLabel": "Site vs Situation Weight", "sliderUnit": "%", "sliderDefault": 68, "summary": "Site is the actual physical ground a settlement occupies (elevation, slope, water supply, soil, defensive hill or river meander), whereas Situation is its relative location with respect to surrounding regions, trade routes, hinterlands, and ports.", "processes": ["Stage 1 (Site Selection): Early founders choose dry-point river terraces, wet-point oasis springs, defensive hilltop acropolises, or sheltered harbours.", "Stage 2 (Situation Advantage): Long-term growth into a major city depends on situation—nodality at river confluences, mountain passes, or maritime choke points.", "Stage 3 (Site Outgrown, Situation Endures): Technology overcomes poor sites (e.g., reclaimed marshland in Venice/Mumbai/Singapore) when situation is strategic."], "legend": [{"color": "#78716C", "label": "Defensive Hill / Dry-Point Site"}, {"color": "#0284C7", "label": "River Confluence / Harbour"}, {"color": "#EF4444", "label": "Regional Trade Corridors (Situation)"}, {"color": "#6BAF5D", "label": "Productive Hinterland"}], "features": [{"pos": [-2.6, 1.4, 0.0], "title": "Physical Site", "note": "Immediate local ground: dry-point terrace, spring line, bridge-point, or hilltop fort."}, {"pos": [0.0, 0.4, 0.8], "title": "River Bridging / Confluence", "note": "Classic site + situation combo (e.g., Prayagraj, Paris, London, St. Louis)."}, {"pos": [3.6, 0.7, -0.6], "title": "Relative Situation", "note": "Connectivity to regional markets, sea lanes, and hinterlands (e.g., Singapore at Malacca Strait)."}, {"pos": [0.0, -0.4, -1.6], "title": "Wet-Point vs Dry-Point", "note": "Wet-point = water source in dry area; Dry-point = high ground above flood marsh."}]}, {"id": "224", "num": "224", "title": "Settlement Morphology", "category": "Location & Morphology", "subtypes": ["Conzenian Plan: Streets, Plots & Buildings", "Functional Land-Use Structure"], "sliderLabel": "Morphological Complexity", "sliderUnit": "%", "sliderDefault": 70, "summary": "Settlement Morphology (pioneered by M.R.G. Conzen) studies the physical form and internal layout of a town or village through three interlocking elements: the Town Plan (streets, burgage plots, block-plans), Building Fabric (3D height/style), and Land-Use Pattern.", "processes": ["Stage 1 (Town Plan Skeleton): Street network and narrow burgage plots form the most persistent historical layer, surviving centuries of rebuilding.", "Stage 2 (Building Fabric Evolution): Single-storey timber/brick homes gradually redevelop into multi-storey commercial and mixed-use structures.", "Stage 3 (Land-Use & Fringe Belts): Commercial CBD intensifies at the core while institutional/industrial fringe belts mark historic growth pauses."], "legend": [{"color": "#334155", "label": "Street & Lane Skeleton"}, {"color": "#F59E0B", "label": "Burgage Plots & Cadastral Grid"}, {"color": "#2563EB", "label": "3D Building Fabric (CBD → Low)"}, {"color": "#22C55E", "label": "Functional Land-Use Zones"}], "features": [{"pos": [-3.6, 0.3, 1.0], "title": "Street System", "note": "Most permanent morphological element—radial, grid, or organic medieval lanes."}, {"pos": [-1.0, 0.5, -0.8], "title": "Plot Pattern (Burgage)", "note": "Long narrow land parcels subdivided over time ('burgage cycle')."}, {"pos": [1.8, 1.6, 0.0], "title": "Building Fabric", "note": "3D architectural height, density, materials, and historical layering."}, {"pos": [4.2, 0.6, 0.8], "title": "Land-Use Pattern", "note": "Most dynamic element—rapid turnover between residential, retail, and office uses."}]}, {"id": "225", "num": "225", "title": "Rural-Urban Continuum", "category": "Location & Morphology", "subtypes": ["Continuous Gradient (Sorokin & Redfield)", "Socioeconomic & Density Profile"], "sliderLabel": "Urbanisation Gradient", "sliderUnit": "%", "sliderDefault": 68, "summary": "The Rural-Urban Continuum (P.A. Sorokin, C.C. Zimmerman, Robert Redfield) rejects a sharp rural-vs-urban dichotomy, showing instead a smooth, continuous transition from remote agrarian hamlets through rurban market towns and peri-urban suburbs to metropolitan cores.", "processes": ["Stage 1 (Deep Rural Pole): Primary agrarian economy, low density, homogeneous kinship ties, and traditional folk culture.", "Stage 2 (Transitional Rurban Zone): Mixed farm/non-farm livelihoods, daily commuting, census towns, and hybrid rural-urban services.", "Stage 3 (Metropolitan Urban Pole): High vertical density, tertiary/quaternary specialization, anonymity, and formal civic institutions."], "legend": [{"color": "#16A34A", "label": "Deep Rural (Primary Economy)"}, {"color": "#EAB308", "label": "Rurban / Peri-Urban Transition"}, {"color": "#2563EB", "label": "Suburban / Town Zone"}, {"color": "#7C3AED", "label": "Metropolitan Core (Tertiary/Quaternary)"}], "features": [{"pos": [-4.6, 0.6, 0.3], "title": "Rural Pole", "note": "Hamlets & villages dominated by agriculture, low density, and primary social ties."}, {"pos": [-1.2, 0.9, 0.3], "title": "Rurban / Census Town", "note": "Hybrid zone ('Desakota' in Asia) blending paddy fields with workshops and commuters."}, {"pos": [2.0, 1.4, 0.3], "title": "Suburban Ring", "note": "Low-density residential estates linked to city jobs by highways and rail."}, {"pos": [4.6, 2.2, 0.3], "title": "Urban Core", "note": "High-rise CBD with maximum population density, occupational diversity, and services."}]}, {"id": "226", "num": "226", "title": "Rank-Size Rule", "category": "Urban Hierarchy & Central Places", "subtypes": ["Zipf's Curve: Pn = P1 / n", "Log-Log Linear Plot (Slope = -1)"], "sliderLabel": "Urban System Maturity", "sliderUnit": "%", "sliderDefault": 72, "summary": "Formulated by Felix Auerbach (1913) and popularized by George Kingsley Zipf (1949), the Rank-Size Rule states that the population of the nth-ranked city equals the largest city's population divided by its rank: Pn = P1 / n (or P1 / n^q), yielding a straight line on a log-log plot.", "processes": ["Stage 1 (Balanced National System): Mature, economically integrated countries (e.g., USA, Germany, China) display a smooth continuum of city sizes.", "Stage 2 (Hyperbolic Decay): Rank 2 has 1/2 of P1, Rank 3 has 1/3, Rank 4 has 1/4, and Rank 10 has 1/10 of the largest city's population.", "Stage 3 (Log-Log Linearity): Plotting log(Pn) vs log(n) yields a straight line with slope −q ≈ −1 (q > 1 signals primacy; q < 1 signals binary/flat hierarchy)."], "legend": [{"color": "#2563EB", "label": "Rank-Size Curve (Pn = P1 / n)"}, {"color": "#22C55E", "label": "Ranked City Towers (1st–8th)"}, {"color": "#EF4444", "label": "Primate Deviation (q > 1)"}, {"color": "#F59E0B", "label": "Log-Log Reference Line"}], "features": [{"pos": [-4.4, 2.1, 0.3], "title": "Rank 1 City (P1)", "note": "Largest metropolis sets the scale; e.g., P1 = 10M implies P2 = 5M, P3 = 3.33M."}, {"pos": [-1.8, 1.0, 0.3], "title": "Ranks 2–3 (P1/2, P1/3)", "note": "Strong regional counter-magnets preventing over-concentration in one capital."}, {"pos": [1.4, 0.4, 0.3], "title": "Mid-Order Cities (P1/4–P1/6)", "note": "Industrial, university, and provincial centres filling the middle tier."}, {"pos": [4.2, 0.0, 0.3], "title": "Zipf's Formula", "note": "Pn = P1 / n^q; log(Pn) = log(P1) − q·log(n)."}]}, {"id": "227", "num": "227", "title": "Primate City Rule", "category": "Urban Hierarchy & Central Places", "subtypes": ["Mark Jefferson's Law (P1 >> 2×P2)", "Core-Periphery Dominance & Index"], "sliderLabel": "Primacy Ratio (P1 / P2)", "sliderUnit": "%", "sliderDefault": 76, "summary": "Proposed by Mark Jefferson (1939), the Law of the Primate City observes that a country's leading city is often disproportionately huge—at least twice (frequently 4–10×) as large as the second city—and overwhelmingly dominates national politics, finance, culture, and trade.", "processes": ["Stage 1 (Cumulative Causation): Colonial ports, centralized capitals, or small national territories funnel rail, port, and state investment into one city.", "Stage 2 (Drain of Secondary Towns): Capital, talent, and industry gravitate to the primate giant, stunting mid-sized regional cities.", "Stage 3 (Extreme Primacy Examples): Bangkok (~10× Chiang Mai), Paris (~7× Lyon), London, Lima, Buenos Aires, and Seoul (contrast with non-primate India/USA/Canada)."], "legend": [{"color": "#EF4444", "label": "Primate Metropolis (P1)"}, {"color": "#64748B", "label": "Stunted Secondary Cities (P2–P6)"}, {"color": "#F59E0B", "label": "Resource & Talent Inflow"}, {"color": "#2563EB", "label": "2-City / 4-City Primacy Index"}], "features": [{"pos": [-3.6, 2.3, 0.3], "title": "Primate Giant (P1)", "note": "Disproportionately larger than P2 (>2×) and culturally/politically supreme (Jefferson, 1939)."}, {"pos": [-0.6, 0.2, 0.3], "title": "Missing Middle Tier", "note": "Sharp drop-off to Rank 2 and Rank 3 cities compared to Zipf's rank-size curve."}, {"pos": [2.8, 0.5, 0.3], "title": "Primacy Index", "note": "2-City Index = P1/P2; 4-City Index = P1/(P2+P3+P4). High in Thailand, France, Peru."}, {"pos": [0.0, -1.5, 0.3], "title": "India's Exception", "note": "India lacks a single national primate city due to federal size and 4 colonial/regional metros (Mumbai, Delhi, Kolkata, Chennai)."}]}, {"id": "228", "num": "228", "title": "Central Place Hierarchy", "category": "Urban Hierarchy & Central Places", "subtypes": ["Christaller Hexagonal Market (K=3)", "K=3 Market, K=4 Transport & K=7 Admin"], "sliderLabel": "Hierarchy Orders (1 → 3)", "sliderUnit": "%", "sliderDefault": 72, "summary": "Walter Christaller's Central Place Theory (1933, Southern Germany) explains the size, number, and hexagonal spacing of service centres on an isotropic plain using two core concepts—Threshold (minimum demand) and Range (maximum travel distance)—across K=3, K=4, and K=7 hierarchies.", "processes": ["Stage 1 (Threshold & Range): Low-order goods (bread, groceries) have small threshold and short range; high-order goods (universities, hospitals) need huge thresholds and wide ranges.", "Stage 2 (Hexagonal Packing): Circles leave unserved gaps or overlap; hexagons tile the isotropic plain completely with minimum travel distance.", "Stage 3 (Three K-Principles): K=3 Marketing (1 + 6×1/3, vertices), K=4 Transport (1 + 6×1/2, edge midpoints), and K=7 Administrative (1 + 6×1, nested inside)."], "legend": [{"color": "#EF4444", "label": "High-Order Central Place (City)"}, {"color": "#2563EB", "label": "Mid-Order Town (K-Tier 2)"}, {"color": "#22C55E", "label": "Low-Order Market Village"}, {"color": "#F59E0B", "label": "Hexagonal Complementary Region"}], "features": [{"pos": [0.0, 1.9, 0.0], "title": "High-Order Central Place", "note": "Offers both specialized high-order goods and all lower-order goods across a large hexagon."}, {"pos": [-3.0, 0.8, 1.4], "title": "Threshold & Range", "note": "Threshold = minimum population to support a service; Range = max distance buyers travel."}, {"pos": [3.0, 0.8, -1.4], "title": "K=3 Marketing Principle", "note": "Lower places sit at hexagon vertices (shared by 3 centres): hierarchy 1, 2, 6, 18..."}, {"pos": [0.0, 0.3, 2.4], "title": "K=4 & K=7 Principles", "note": "K=4 aligns towns on straight transport routes; K=7 nests 6 towns wholly inside 1 admin region."}]}, {"id": "229", "num": "229", "title": "Settlement Hierarchy", "category": "Urban Hierarchy & Central Places", "subtypes": ["7-Tier Pyramid (Hamlet → Megacity)", "Frequency vs Functional Complexity"], "sliderLabel": "Hierarchy Level", "sliderUnit": "%", "sliderDefault": 70, "summary": "Settlement Hierarchy ranks human settlements in a stepped pyramid from numerous small isolated dwellings, hamlets, and villages at the base up through towns, cities, metropolises (>1M), megacities (>10M), and megalopolises (Jean Gottmann, 1961) at the apex.", "processes": ["Stage 1 (Broad Rural Base): Thousands of hamlets and villages provide daily low-order convenience goods (primary school, general store).", "Stage 2 (Intermediate Urban Tiers): Fewer market towns and regional cities supply secondary schools, district hospitals, and wholesale markets.", "Stage 3 (Apex Megacities & Conurbations): Rare metropolises (>1M), megacities (>10M), and coalesced megalopolises (BosWash, Tokaido) anchor global finance."], "legend": [{"color": "#6BAF5D", "label": "Hamlet & Village (Many, Low Order)"}, {"color": "#0284C7", "label": "Town & City (Mid Order)"}, {"color": "#F59E0B", "label": "Metropolis (>1M Population)"}, {"color": "#EF4444", "label": "Megacity (>10M) / Megalopolis"}], "features": [{"pos": [0.0, -1.6, 0.4], "title": "Hamlet & Village", "note": "Most numerous tier; small population, basic convenience services, small sphere of influence."}, {"pos": [0.0, -0.4, 0.4], "title": "Town & City", "note": "Higher population, banks, colleges, rail junctions, and regional administrative offices."}, {"pos": [0.0, 0.9, 0.4], "title": "Metropolis (>1M)", "note": "Indian Census 'Million-Plus City' (53 in 2011) with specialized tertiary/quaternary services."}, {"pos": [0.0, 2.0, 0.4], "title": "Megacity (>10M) & Megalopolis", "note": "Tokyo, Delhi, Shanghai, Mumbai; multiple metropolises merge into a Megalopolis (Gottmann)."}]}, {"id": "230", "num": "230", "title": "Rural-Urban Fringe", "category": "Urban Fringe & Growth", "subtypes": ["Inner & Outer Fringe Zones (Pryor)", "Land-Use Conflict & Speculation"], "sliderLabel": "Outward Urban Expansion", "sliderUnit": "%", "sliderDefault": 70, "summary": "The Rural-Urban Fringe (coined by T.L. Smith, 1937; modelled by R.J. Pryor, 1968) is the dynamic transitional belt at the edge of a growing city where urban subdivisions, warehouses, airports, and brick kilns intermix with shrinking agricultural land.", "processes": ["Stage 1 (Inner Urban Fringe): High land values, rapid residential plotting, industrial estates, shopping malls, and municipal annexation.", "Stage 2 (Outer Rural Fringe): Predominantly agricultural land punctured by farmhouses, cold storages, landfills, and speculative vacant plots.", "Stage 3 (Land-Use Conflict & Green Belts): Farmland conversion, groundwater depletion, and jurisdictional overlap between gram panchayats and municipal bodies."], "legend": [{"color": "#2563EB", "label": "Built-Up Urban Core"}, {"color": "#EF4444", "label": "Inner Urban Fringe (Rapid Conversion)"}, {"color": "#F59E0B", "label": "Outer Rural Fringe (Mixed / Speculative)"}, {"color": "#22C55E", "label": "Rural Hinterland / Green Belt"}], "features": [{"pos": [-4.2, 1.5, 0.3], "title": "Urban Core", "note": "Continuous high-density built-up municipal area with full civic infrastructure."}, {"pos": [-1.2, 1.0, 0.3], "title": "Inner Urban Fringe", "note": "Suburban housing colonies, IT parks, warehouses, and institutions replacing farms."}, {"pos": [1.8, 0.6, 0.3], "title": "Outer Rural Fringe", "note": "Market gardening, brick kilns, dairy farms, and speculative fallow plots."}, {"pos": [4.4, 0.4, 0.3], "title": "Rural Shadow / Green Belt", "note": "Statutory green belts (e.g., London) attempt to contain chaotic fringe expansion."}]}, {"id": "231", "num": "231", "title": "Urban Sprawl", "category": "Urban Fringe & Growth", "subtypes": ["Low-Density, Leapfrog & Ribbon Sprawl", "Sprawl vs Compact Transit City"], "sliderLabel": "Sprawl Dispersion", "sliderUnit": "%", "sliderDefault": 72, "summary": "Urban Sprawl is the rapid, low-density, automobile-dependent outward expansion of urban development onto rural land—taking three classic spatial forms: Low-Density Continuous expansion, Ribbon (highway corridor) development, and Leapfrog (discontinuous) subdivisions.", "processes": ["Stage 1 (Automobile & Highway Trigger): Cheap peripheral land, expressways, and mortgage incentives pull middle-class housing far beyond city limits.", "Stage 2 (Three Sprawl Forms): Ribbon sprawl stretches along highways; Leapfrog sprawl jumps over vacant land to build isolated townships; Low-density sprawl carpets suburbs.", "Stage 3 (Costs & Smart Growth): Sprawl inflates commute emissions, infrastructure cost, and farmland loss—prompting Transit-Oriented Development (TOD) and Urban Growth Boundaries."], "legend": [{"color": "#2563EB", "label": "Original Compact City Core"}, {"color": "#F59E0B", "label": "Low-Density Suburban Spread"}, {"color": "#EF4444", "label": "Ribbon Sprawl (Along Highway)"}, {"color": "#9333EA", "label": "Leapfrog Isolated Developments"}], "features": [{"pos": [-3.8, 1.4, 0.0], "title": "Historic Urban Core", "note": "High-density walkable centre from which low-density expansion radiates."}, {"pos": [0.8, 0.5, -1.6], "title": "Ribbon Development", "note": "Strip malls and housing strung narrowly along outgoing arterial highways."}, {"pos": [3.8, 0.7, 1.5], "title": "Leapfrog Sprawl", "note": "Discontinuous gated townships skipping over vacant speculative farmland."}, {"pos": [-0.8, 0.5, 1.6], "title": "Infrastructure Burden", "note": "Car dependency, fragmented wildlife habitat, and costly water/sewer extension."}]}, {"id": "232", "num": "232", "title": "Rural Settlement Classification", "category": "Rural Settlement Patterns", "subtypes": ["4-Criteria Matrix (House, Spacing, Shape, Function)", "Indian 4-Fold Typology (R.L. Singh)"], "sliderLabel": "Classification Dimension", "sliderUnit": "%", "sliderDefault": 68, "summary": "Rural Settlement Classification systematically groups countryside settlements using four diagnostic criteria: House Types (materials/roofs), Spacing/Nucleation (clustered, semi-clustered, hamleted, dispersed), Geometric Shape (linear, circular, rectangular, radial), and Dominant Function (farming, fishing, mining, forestry).", "processes": ["Stage 1 (Spacing Typology — India): Compact (Ganga Plain), Semi-Clustered (Gujarat/Rajasthan), Hamleted/Panna-Para-Palli (Chhattisgarh/Lower Ganga), and Dispersed (Himalayas/Meghalaya).", "Stage 2 (Vernacular House Types): Sloping roofs & stilt houses in high-rainfall zones; flat mud-walled courtyard houses in arid plains; stone/timber chalets in mountains.", "Stage 3 (Functional & Shape Matrix): Combines primary livelihood (agrarian, fishing, lumbering, pastoral, mining) with morphological plan."], "legend": [{"color": "#D97706", "label": "House Types (Climate-Adapted)"}, {"color": "#2563EB", "label": "Spacing (Compact → Dispersed)"}, {"color": "#9333EA", "label": "Shape (Linear/Circular/Grid)"}, {"color": "#16A34A", "label": "Function (Farming/Fishing/Mining)"}], "features": [{"pos": [-4.2, 0.9, 0.3], "title": "Vernacular House Types", "note": "Reflect climate & local materials—stilt bamboo (Assam), thick mud flat-roof (Thar), sloping slate (Himachal)."}, {"pos": [-1.4, 0.9, 0.3], "title": "4-Fold Spacing (NCERT/R.L. Singh)", "note": "Clustered, Semi-Clustered, Hamleted (panna, para, palli, nagla, dhani), and Dispersed."}, {"pos": [1.5, 0.9, 0.3], "title": "Geometric Shape", "note": "Linear, rectangular, circular, star-like, T-shaped, Y-shaped, and double-village forms."}, {"pos": [4.2, 0.9, 0.3], "title": "Primary Function", "note": "Farming, fishing, pastoral, forestry, mining, or rural-service villages."}]}];
+    const EXAMPLES_17 = {"216": {"lat": 25.6, "lon": 83.0, "place": "Middle Ganga Plain (Uttar Pradesh & Bihar)", "region": "South Asia", "note": "Showcases the full spectrum of Indian rural patterns—compact alluvial villages, linear levee strings, and circular tank settlements."}, "217": {"lat": 9.5, "lon": 76.4, "place": "Kerala Backwaters & St. Lawrence Valley", "region": "South Asia", "note": "Continuous linear ribbons of houses hugging canals, coastal ridges, and river levees with perpendicular long-lot plots."}, "218": {"lat": 27.2, "lon": 78.0, "place": "Upper Ganga–Yamuna Doab (India)", "region": "South Asia", "note": "Classic compact nucleated villages with dense built-up cores preserving fertile alluvial fields for intensive cultivation."}, "219": {"lat": 25.6, "lon": 91.9, "place": "Meghalaya Plateau & Uttarakhand Hills", "region": "South Asia", "note": "Rugged dissected slopes and plentiful hill springs produce isolated, dispersed farmsteads and tiny hamlets."}, "220": {"lat": 26.5, "lon": 80.3, "place": "Kanpur–Awadh Plain Crossroads Villages", "region": "South Asia", "note": "Multiple unpaved and metalled rural tracks converge on a central bazaar/temple, creating classic star-like radial villages."}, "221": {"lat": 29.9, "lon": 73.9, "place": "Indira Gandhi Canal Chaks (Sri Ganganagar)", "region": "South Asia", "note": "Planned orthogonal rectangular settlements and grid farm chaks laid out across newly irrigated desert plains."}, "222": {"lat": 51.8, "lon": -1.3, "place": "English Midlands Open-Field Villages", "region": "Europe", "note": "Textbook nucleated village core (church, green, cottages) surrounded by concentric arable fields and common pasture."}, "223": {"lat": 1.35, "lon": 103.8, "place": "Singapore (Strait of Malacca)", "region": "Southeast Asia", "note": "Modest marshy island site transformed into a global entrepôt by its unrivalled maritime crossroads situation."}, "224": {"lat": 55.4, "lon": -1.7, "place": "Alnwick, Northumberland (M.R.G. Conzen, 1960)", "region": "Europe", "note": "Conzen's landmark town-plan analysis establishing streets, burgage plots, building fabric, and fringe belts in urban morphology."}, "225": {"lat": -6.9, "lon": 107.6, "place": "Java Desakota Corridor (Jakarta–Bandung)", "region": "Southeast Asia", "note": "Iconic Asian rural-urban continuum blending irrigated rice farming with peri-urban factories and commuter towns."}, "226": {"lat": 40.7, "lon": -74.0, "place": "United States Urban System (Zipf, 1949)", "region": "North America", "note": "New York, Los Angeles, Chicago, Houston, and Phoenix closely approximate Zipf's log-log Rank-Size Rule."}, "227": {"lat": 13.75, "lon": 100.5, "place": "Bangkok Metropolitan Region (Thailand)", "region": "Southeast Asia", "note": "World's textbook primate city—over 10 times larger than Thailand's second city, dominating national GDP and politics."}, "228": {"lat": 48.1, "lon": 11.6, "place": "Southern Germany (Christaller, 1933)", "region": "Europe", "note": "Bavaria and Württemberg provided the empirical field study for Walter Christaller's hexagonal Central Place Theory."}, "229": {"lat": 41.0, "lon": -73.8, "place": "BosWash Megalopolis (Boston–Washington)", "region": "North America", "note": "Coined by Jean Gottmann (1961), crowning the 7-tier settlement hierarchy from isolated hamlets up to coalesced megacities."}, "230": {"lat": 28.45, "lon": 77.03, "place": "Delhi–Gurugram–Noida NCR Fringe", "region": "South Asia", "note": "Rapid inner/outer rural-urban fringe transformation where IT corridors, high-rises, and expressways overtake agrarian villages."}, "231": {"lat": 33.45, "lon": -112.07, "place": "Phoenix & Los Angeles Metropolitan Sprawl", "region": "North America", "note": "Automobile-oriented low-density, highway-ribbon, and leapfrog suburban sprawl across arid valley floors."}, "232": {"lat": 26.1, "lon": 91.7, "place": "Brahmaputra Valley & Indian Rural Regions", "region": "South Asia", "note": "Illustrates R.L. Singh's and NCERT's 4-fold rural typology alongside climate-adapted vernacular house types."}};
+    const MCQ_BANK = [{"id": "cuet_set_228a", "topicId": "228", "exam": "CUET PG", "year": "2023", "tag": "CUET PG Geography PYQ", "q": "Walter Christaller's Central Place Theory (1933) uses which K-value for the 'Transport Principle' and 'Administrative Principle' respectively?", "options": ["K = 3 and K = 4", "K = 4 and K = 7", "K = 7 and K = 3", "K = 2 and K = 5"], "ans": 1, "exp": "In Christaller's Central Place Theory, K = 3 is the Marketing Principle, K = 4 is the Transport Principle, and K = 7 is the Administrative Principle."}, {"id": "cuet_set_227a", "topicId": "227", "exam": "CUET PG", "year": "2024", "tag": "CUET PG Geography PYQ", "q": "The 'Law of the Primate City' (1939), stating that a country's leading city is disproportionately large and expressive of national capacity, was proposed by:", "options": ["G.K. Zipf", "Walter Christaller", "Mark Jefferson", "Jean Gottmann"], "ans": 2, "exp": "Mark Jefferson (1939) formulated the Law of the Primate City, observing that the leading city is often at least twice as large as the second-ranked city."}, {"id": "cuet_set_226a", "topicId": "226", "exam": "CUET PG", "year": "2022", "tag": "CUET PG Geography PYQ", "q": "According to Zipf's Rank-Size Rule (Pn = P1 / n), if the largest city in a country has a population of 12 million, what is the expected population of the 4th-ranked city?", "options": ["6 million", "4 million", "3 million", "2 million"], "ans": 2, "exp": "By Zipf's formula Pn = P1 / n, P4 = 12,000,000 / 4 = 3,000,000 (3 million)."}, {"id": "cuet_set_229a", "topicId": "229", "exam": "CUET PG", "year": "2023", "tag": "CUET PG Geography PYQ", "q": "Who coined the term 'Megalopolis' (1961) to describe the coalesced urban corridor stretching from Boston to Washington, D.C.?", "options": ["Patrick Geddes", "Lewis Mumford", "Jean Gottmann", "Ernest Burgess"], "ans": 2, "exp": "French geographer Jean Gottmann popularized 'Megalopolis' (1961) for the 800-km northeast US urban corridor (while Patrick Geddes coined 'Conurbation')."}, {"id": "cuet_set_224a", "topicId": "224", "exam": "CUET PG", "year": "2025", "tag": "CUET PG Geography PYQ", "q": "Which geographer pioneered modern British Urban Morphology through his landmark town-plan study of Alnwick (1960), identifying streets, burgage plots, and fringe belts?", "options": ["M.R.G. Conzen", "Homer Hoyt", "Chauncy Harris", "August Lösch"], "ans": 0, "exp": "M.R.G. Conzen (1960) established the tripartite morphological framework of town plan (streets/plots), building fabric, and land use."}, {"id": "upsc_set_232a", "topicId": "232", "exam": "UPSC", "year": "2021", "tag": "UPSC / NCERT Practice", "q": "In Indian rural settlement geography, fragmented settlement units locally known as 'panna', 'para', 'palli', 'nagla', and 'dhani' belong to which type?", "options": ["Clustered / Compact", "Semi-Clustered", "Hamleted", "Isolated / Dispersed"], "ans": 2, "exp": "Hamleted settlements are physically fragmented into several units bearing a common village name—locally called panna, para, palli, nagla, or dhani in the middle/lower Ganga plain and Chhattisgarh."}, {"id": "set_p_216", "topicId": "216", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In Nearest-Neighbour Analysis (Rn) of rural settlement patterns, an Rn value of 0.0 represents ________, while Rn = 2.15 represents ________.", "options": ["Uniform hexagonal; Clustered", "Clustered; Uniform hexagonal", "Random; Linear", "Dispersed; Random"], "ans": 1, "exp": "Clark & Evans' Nearest-Neighbour index Rn ranges from 0 (completely clustered) through 1.0 (random) to 2.15 (perfectly regular hexagonal spacing)."}, {"id": "set_p_217", "topicId": "217", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "A linear (ribbon) rural settlement most characteristically develops along:", "options": ["Isolated desert oases only", "River natural levees, canals, valley floors, and highways", "Steep glaciated cirques", "Central market squares with 6 converging roads"], "ans": 1, "exp": "Houses align in one or two narrow rows along linear transport or dry-point corridors such as levees, canals, roads, and valley bottoms."}, {"id": "set_p_218", "topicId": "218", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which combination of factors most strongly favours the growth of Compact (Agglomerated) rural settlements?", "options": ["Steep rugged slopes and abundant springs", "Fertile flat alluvial plains, scarce water points, and historical defence needs", "Extensive cattle ranching on semi-arid plateaus", "Shifting cultivation in dense rainforests"], "ans": 1, "exp": "Fertile plains (preserving farmland), wet-point scarcity (shared wells/tanks), and communal defence produce tightly packed compact villages."}, {"id": "set_p_219", "topicId": "219", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which Indian physiographic region is most strongly associated with Dispersed (Isolated) rural settlements?", "options": ["Upper Ganga–Yamuna Doab", "Meghalaya Plateau and Himachal/Uttarakhand Hills", "Kaveri Delta", "Malwa Black-Soil Plain"], "ans": 1, "exp": "Fragmented terrain, steep slopes, and ubiquitous mountain springs in Meghalaya, Uttarakhand, and Himachal Pradesh yield dispersed homesteads."}, {"id": "set_p_220", "topicId": "220", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "A Star-Like (Radial) rural settlement pattern emerges primarily where:", "options": ["A single straight canal crosses a desert", "Several rural roads converge onto a central node and houses grow outward along the spokes", "Houses are restricted to a coastal sandbar", "Grid streets intersect exclusively at 90°"], "ans": 1, "exp": "Housing extending outward along multiple roads converging on a central market, shrine, or crossroads creates a star-like radial pattern."}, {"id": "set_p_221", "topicId": "221", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Rectangular (Checkerboard) rural settlement patterns are most common in:", "options": ["Narrow V-shaped mountain gorges", "Flat fertile plains, wide intermontane valleys, and planned canal colonies", "Tidal mangrove swamps", "Volcanic caldera rims"], "ans": 1, "exp": "Level terrain and planned land surveys (such as Rajasthan's Indira Gandhi Canal chaks and Ganga plain grids) foster right-angle rectangular layouts."}, {"id": "set_p_222", "topicId": "222", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In a classic Nucleated rural settlement with concentric agricultural land use, which zone lies immediately adjacent to the village core?", "options": ["Extensive firewood forest", "Rough upland grazing", "Intensive kitchen gardens, orchards, and manured plots", "Uninhabited marshland"], "ans": 2, "exp": "High-labour, heavily manured kitchen gardens and orchards sit closest to dwellings to minimize daily travel time."}, {"id": "set_p_223", "topicId": "223", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which statement accurately distinguishes a settlement's 'Site' from its 'Situation'?", "options": ["Site is regional connectivity; Situation is soil type", "Site is the actual physical ground occupied; Situation is relative location to surrounding routes and hinterlands", "Both refer exclusively to latitude and longitude", "Site changes rapidly while Situation never changes"], "ans": 1, "exp": "Site = immediate physical characteristics (dry-point, spring, hill); Situation = relative nodality with respect to trade corridors and regions (e.g., Singapore)."}, {"id": "set_p_225", "topicId": "225", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "The concept of the 'Rural-Urban Continuum' (Sorokin & Zimmerman; Robert Redfield) argues that:", "options": ["Rural and urban areas are separated by an absolute abrupt boundary", "Settlements form a continuous socioeconomic and morphological gradient from deep rural to metropolitan urban", "All villages automatically become megacities within 10 years", "Urban morphology has no rural influences"], "ans": 1, "exp": "Rather than a strict binary dichotomy, settlements exhibit a gradual continuum of density, occupation, and lifestyle across rurban transitional zones."}, {"id": "set_p_228b", "topicId": "228", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In Christaller's Central Place Theory, the minimum population/purchasing power required to support a central good or service profitably is called its:", "options": ["Range", "Threshold", "Primacy Index", "Burgage Limit"], "ans": 1, "exp": "Threshold is the minimum market size needed to keep a service viable; Range is the maximum distance consumers are willing to travel for it."}, {"id": "set_p_230", "topicId": "230", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Who coined the term 'Urban Fringe' (1937), later formalized into Inner Urban Fringe and Outer Rural Fringe zones by R.J. Pryor (1968)?", "options": ["T.L. Smith", "Walter Christaller", "Mark Jefferson", "E.W. Burgess"], "ans": 0, "exp": "T.L. Smith (1937) introduced 'urban fringe' for Louisiana's transitional outskirts, and R.J. Pryor (1968) subdivided it into inner urban and outer rural fringes."}, {"id": "set_p_231", "topicId": "231", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Discontinuous residential townships built far beyond the city edge, skipping over tracts of vacant speculative farmland, exemplify which form of Urban Sprawl?", "options": ["Compact Infill", "Leapfrog Development", "Circular Nucleation", "Burgage Repletion"], "ans": 1, "exp": "Leapfrog sprawl jumps over undeveloped land to build isolated subdivisions, raising infrastructure costs and car dependency."}];
+
+    
+    // =========================================================================
+    // 34 UNIQUE TEXTBOOK INK 2D DIAGRAMS (Classic B&W Line Art · Models 216-232)
+    // =========================================================================
+    function getDiagramSVG(topicId, sub) {
+      const s = sub || 0;
+      const defs = `
+        <defs>
+          <marker id="inkArr" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M 1 2 L 8.5 5 L 1 8" fill="none" stroke="#111827" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <pattern id="inkHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#111827" stroke-width="0.7" opacity="0.45"/>
+          </pattern>
+          <pattern id="inkDots" width="6" height="6" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="0.75" fill="#111827" opacity="0.45"/>
+          </pattern>
+          <pattern id="inkCross" width="6" height="6" patternUnits="userSpaceOnUse">
+            <path d="M0,0 L6,6 M6,0 L0,6" stroke="#111827" stroke-width="0.55" opacity="0.35"/>
+          </pattern>
+        </defs>`;
+      const wrap = (inner) => `<svg viewBox="0 0 340 200" xmlns="http://www.w3.org/2000/svg" style="background:#ffffff">${defs}${inner}</svg>`;
+      const lbl = (x, y, txt, anchor='middle', sz=7.0) =>
+        `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Poppins,sans-serif" font-size="${sz}" font-weight="600" fill="#111827">${txt}</text>`;
+      const box = (x, y, w, h, t1, t2='', fill='#ffffff') =>
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${fill}" stroke="#111827" stroke-width="1.2"/>` +
+        lbl(x + w/2, t2 ? y + h/2 - 1.5 : y + h/2 + 2.5, t1, 'middle', 6.6) +
+        (t2 ? lbl(x + w/2, y + h/2 + 7.5, t2, 'middle', 5.6) : '');
+      const arr = (x1, y1, x2, y2, dash='') =>
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#111827" stroke-width="1.2" ${dash ? `stroke-dasharray="${dash}"` : ''} marker-end="url(#inkArr)"/>`;
+      const house = (x, y, sz=8, fill='#111827') =>
+        `<rect x="${x - sz/2}" y="${y - sz/2}" width="${sz}" height="${sz*0.72}" fill="${fill}" stroke="#111827" stroke-width="0.9"/>`;
+      const pitched = (x, y, w=12, h=8) =>
+        `<rect x="${x-w/2}" y="${y}" width="${w}" height="${h}" fill="#ffffff" stroke="#111827" stroke-width="1.1"/>` +
+        `<polygon points="${x-w/2-2},${y} ${x},${y-h*0.75} ${x+w/2+2},${y}" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.1"/>`;
+      const axes = (x0=42, y0=156, x1=312, y1=24, xl='', yl='') =>
+        `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="#111827" stroke-width="1.3" marker-end="url(#inkArr)"/>` +
+        `<line x1="${x0}" y1="${y0}" x2="${x0}" y2="${y1}" stroke="#111827" stroke-width="1.3" marker-end="url(#inkArr)"/>` +
+        (xl ? lbl((x0+x1)/2, y0+15, xl, 'middle', 6.6) : '') +
+        (yl ? `<text x="14" y="${(y0+y1)/2}" text-anchor="middle" font-family="Poppins,sans-serif" font-size="6.6" font-weight="600" fill="#111827" transform="rotate(-90 14 ${(y0+y1)/2})">${yl}</text>` : '');
+      const hex = (cx, cy, r, fill='none', sw=1.2) => {
+        const pts = [];
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i - Math.PI / 6;
+          pts.push(`${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`);
+        }
+        return `<polygon points="${pts.join(' ')}" fill="${fill}" stroke="#111827" stroke-width="${sw}"/>`;
+      };
+
+      switch (topicId) {
+        case '216': return s === 0 ? wrap(`
+          <rect x="14" y="20" width="96" height="68" fill="#ffffff" stroke="#111827" stroke-width="1.1"/>
+          ${[[52,44],[62,42],[56,52],[66,52],[48,54],[60,60],[70,48]].map(([x,y])=>house(x,y,6)).join('')}
+          ${lbl(62, 79, 'COMPACT', 'middle', 6.1)}
+          <rect x="122" y="20" width="96" height="68" fill="#ffffff" stroke="#111827" stroke-width="1.1"/>
+          ${[[136,34],[198,38],[152,64],[202,68],[172,48]].map(([x,y])=>house(x,y,6,'#ffffff')).join('')}
+          ${lbl(170, 79, 'DISPERSED', 'middle', 6.1)}
+          <rect x="230" y="20" width="96" height="68" fill="#ffffff" stroke="#111827" stroke-width="1.1"/>
+          <path d="M 234,58 Q 278,38 322,56" fill="none" stroke="#111827" stroke-width="2.2"/>
+          ${[[246,47],[262,42],[278,40],[294,43],[310,47],[254,60],[272,56],[290,57],[306,61]].map(([x,y])=>house(x,y,5)).join('')}
+          ${lbl(278, 79, 'LINEAR', 'middle', 6.1)}
+          <rect x="44" y="98" width="114" height="68" fill="#ffffff" stroke="#111827" stroke-width="1.1"/>
+          <circle cx="101" cy="128" r="11" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.1"/>
+          ${[0,1,2,3,4,5,6,7].map(i=>house(101+19*Math.cos(i*Math.PI/4), 128+19*Math.sin(i*Math.PI/4), 5)).join('')}
+          ${lbl(101, 159, 'CIRCULAR (TANK)', 'middle', 6.1)}
+          <rect x="182" y="98" width="114" height="68" fill="#ffffff" stroke="#111827" stroke-width="1.1"/>
+          <line x1="194" y1="126" x2="284" y2="126" stroke="#111827" stroke-width="1.1"/>
+          <line x1="239" y1="104" x2="239" y2="148" stroke="#111827" stroke-width="1.1"/>
+          ${[[214,114],[226,114],[252,114],[264,114],[214,136],[226,136],[252,136],[264,136]].map(([x,y])=>house(x,y,6)).join('')}
+          ${lbl(239, 159, 'RECTANGULAR GRID', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 216A: FIVE CLASSIC RURAL SETTLEMENT PATTERNS', 'middle', 6.4)}
+        `) : wrap(`
+          <line x1="36" y1="102" x2="306" y2="102" stroke="#111827" stroke-width="1.8" marker-end="url(#inkArr)"/>
+          ${[48, 168, 286].map(x=>`<line x1="${x}" y1="94" x2="${x}" y2="110" stroke="#111827" stroke-width="1.4"/>`).join('')}
+          ${lbl(48, 124, 'Rn = 0.0', 'middle', 6.6)} ${lbl(48, 136, 'CLUSTERED', 'middle', 6.0)}
+          ${lbl(168, 124, 'Rn = 1.0', 'middle', 6.6)} ${lbl(168, 136, 'RANDOM', 'middle', 6.0)}
+          ${lbl(286, 124, 'Rn = 2.15', 'middle', 6.6)} ${lbl(286, 136, 'UNIFORM HEX', 'middle', 6.0)}
+          <rect x="24" y="28" width="66" height="52" fill="url(#inkDots)" stroke="#111827" stroke-width="1.1"/>
+          ${[[52,48],[58,46],[55,54],[61,52],[49,53]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.3" fill="#111827"/>`).join('')}
+          <rect x="135" y="28" width="66" height="52" fill="#ffffff" stroke="#111827" stroke-width="1.1"/>
+          ${[[146,42],[188,38],[162,68],[178,54],[150,62]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.3" fill="#111827"/>`).join('')}
+          <rect x="248" y="28" width="66" height="52" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.1"/>
+          ${[[262,42],[281,42],[300,42],[271,62],[291,62]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.3" fill="#111827"/>`).join('')}
+          ${lbl(170, 160, 'FORMULA: Rn = 2 · d̄ · √(N / A)', 'middle', 6.5)}
+          ${lbl(170, 189, 'FIG 216B: NEAREST-NEIGHBOUR SPACING CONTINUUM (Rn)', 'middle', 6.4)}
+        `);
+
+        case '217': return s === 0 ? wrap(`
+          <path d="M 18,96 Q 95,62 170,96 T 322,92" fill="none" stroke="#111827" stroke-width="14"/>
+          <path d="M 18,96 Q 95,62 170,96 T 322,92" fill="none" stroke="#ffffff" stroke-width="10"/>
+          <path d="M 18,96 Q 95,62 170,96 T 322,92" fill="none" stroke="#111827" stroke-width="0.9" stroke-dasharray="6,4"/>
+          ${[[48,72],[72,64],[96,62],[122,68],[146,78],[194,96],[220,101],[246,101],[272,96],[296,88]].map(([x,y])=>house(x,y,7)).join('')}
+          ${[[56,104],[82,94],[108,92],[134,100],[186,120],[214,126],[242,126],[268,120],[294,112]].map(([x,y])=>house(x,y,7,'#ffffff')).join('')}
+          ${[60,96,132,208,244,280].map(x=>`<line x1="${x}" y1="24" x2="${x}" y2="56" stroke="#111827" stroke-width="0.7" stroke-dasharray="2,2"/>`).join('')}
+          ${lbl(170, 32, 'LONG-LOT PERPENDICULAR FIELDS (STRASSENDORF)', 'middle', 6.2)}
+          ${lbl(170, 152, 'NATURAL LEVEE / RIVER BANK FRONTAGE', 'middle', 6.3)}
+          ${arr(170, 142, 170, 108)}
+          ${lbl(170, 189, 'FIG 217A: LINEAR SETTLEMENT ALONG RIVER LEVEE & VALLEY', 'middle', 6.4)}
+        `) : wrap(`
+          <rect x="18" y="88" width="304" height="18" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.4"/>
+          <line x1="22" y1="97" x2="318" y2="97" stroke="#111827" stroke-width="1.1" stroke-dasharray="8,5"/>
+          ${[42,68,94,120,146,172,198,224,250,276,300].map(x=>pitched(x, 66, 13, 12) + pitched(x, 118, 13, 12)).join('')}
+          ${arr(38, 42, 104, 42)} ${arr(302, 42, 236, 42)}
+          ${lbl(170, 44, 'HIGHWAY / CANAL CORRIDOR EXTENSION', 'middle', 6.3)}
+          ${lbl(170, 152, 'SHOPS & DWELLINGS COMPETING FOR ROAD FRONTAGE', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 217B: HIGHWAY & CANAL RIBBON SETTLEMENT', 'middle', 6.4)}
+        `);
+
+        case '218': return s === 0 ? wrap(`
+          <rect x="24" y="22" width="292" height="146" fill="url(#inkDots)" stroke="#111827" stroke-width="1.1"/>
+          <ellipse cx="170" cy="94" rx="64" ry="44" fill="#ffffff" stroke="#111827" stroke-width="1.5"/>
+          <circle cx="170" cy="94" r="10" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          ${[[142,78],[154,74],[168,72],[184,74],[196,78],[132,92],[146,92],[194,92],[208,92],[140,108],[154,114],[170,116],[186,114],[200,108],[160,82],[182,82],[158,104],[182,104]].map(([x,y])=>house(x,y,7)).join('')}
+          ${lbl(66, 42, 'OPEN ARABLE', 'middle', 6.2)} ${lbl(66, 52, 'FIELDS', 'middle', 6.2)}
+          ${lbl(274, 42, 'COMMON', 'middle', 6.2)} ${lbl(274, 52, 'PASTURE', 'middle', 6.2)}
+          ${arr(258, 94, 218, 94)} ${lbl(282, 96, 'DENSE CORE', 'middle', 6.0)}
+          ${arr(82, 138, 160, 100)} ${lbl(64, 148, 'CENTRAL WELL', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 218A: COMPACT SETTLEMENT CORE & COMMON LAND', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(20, 26, 134, 128, '', '', 'url(#inkDots)')}
+          <circle cx="87" cy="90" r="14" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.4"/>
+          ${[0,1,2,3,4,5,6,7].map(i=>house(87+24*Math.cos(i*Math.PI/4), 90+24*Math.sin(i*Math.PI/4), 6)).join('')}
+          ${lbl(87, 42, 'WET-POINT CLUSTERING', 'middle', 6.2)}
+          ${lbl(87, 144, 'Arid Plain · Shared Well', 'middle', 5.8)}
+          ${box(186, 26, 134, 128, '', '', 'url(#inkHatch)')}
+          <ellipse cx="253" cy="90" rx="34" ry="26" fill="#ffffff" stroke="#111827" stroke-width="1.5"/>
+          ${[[242,84],[253,82],[264,84],[244,96],[255,96],[265,95]].map(([x,y])=>house(x,y,6)).join('')}
+          ${lbl(253, 42, 'DRY-POINT / DEFENCE', 'middle', 6.2)}
+          ${lbl(253, 144, 'Flood Mound / Walled Core', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 218B: WET-POINT VS DRY-POINT COMPACT AGGLOMERATION', 'middle', 6.3)}
+        `);
+
+        case '219': return s === 0 ? wrap(`
+          <path d="M 20,148 Q 76,66 136,120 Q 198,42 258,118 Q 290,74 322,138" fill="url(#inkHatch)" fill-opacity="0.35" stroke="#111827" stroke-width="1.4"/>
+          ${pitched(76, 86, 14, 10)} ${pitched(198, 66, 14, 10)} ${pitched(290, 92, 14, 10)} ${pitched(136, 114, 12, 9)}
+          <path d="M 76,98 Q 108,128 136,124 Q 168,104 198,78" fill="none" stroke="#111827" stroke-width="0.9" stroke-dasharray="3,2"/>
+          ${lbl(76, 68, 'FARM A', 'middle', 6.0)} ${lbl(198, 48, 'FARM B', 'middle', 6.0)} ${lbl(290, 74, 'FARM C', 'middle', 6.0)}
+          ${lbl(170, 162, 'RUGGED RELIEF · THIN SOILS · WIDE INTER-HOUSE SPACING', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 219A: DISPERSED HIGHLAND FARMSTEADS', 'middle', 6.4)}
+        `) : wrap(`
+          <rect x="24" y="24" width="292" height="136" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <line x1="120" y1="24" x2="120" y2="160" stroke="#111827" stroke-width="0.9" stroke-dasharray="4,2"/>
+          <line x1="220" y1="24" x2="220" y2="160" stroke="#111827" stroke-width="0.9" stroke-dasharray="4,2"/>
+          <line x1="24" y1="92" x2="316" y2="92" stroke="#111827" stroke-width="0.9" stroke-dasharray="4,2"/>
+          ${[[72,58],[170,54],[268,60],[68,128],[172,126],[270,124]].map(([x,y])=>pitched(x,y,12,9)).join('')}
+          ${lbl(72, 82, 'ENCLOSED FARM', 'middle', 5.7)} ${lbl(170, 82, 'PIONEER LOT', 'middle', 5.7)} ${lbl(268, 82, 'RANCH HOLDING', 'middle', 5.7)}
+          ${arr(82, 58, 158, 54, '3,2')} ${lbl(120, 44, '0.8–2 km', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 219B: ISOLATED PASTORAL & PIONEER HOMESTEADS', 'middle', 6.4)}
+        `);
+
+        case '220': return s === 0 ? wrap(`
+          <circle cx="170" cy="96" r="14" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.5"/>
+          ${[0,1,2,3,4,5].map(i => {
+            const a = i * Math.PI / 3;
+            const x2 = 170 + 115 * Math.cos(a), y2 = 96 + 72 * Math.sin(a);
+            const hs = [0.32, 0.54, 0.76].map(t => {
+              const hx = 170 + 115*t*Math.cos(a), hy = 96 + 72*t*Math.sin(a);
+              return house(hx - 7*Math.sin(a), hy + 7*Math.cos(a), 5.5) + house(hx + 7*Math.sin(a), hy - 7*Math.cos(a), 5.5);
+            }).join('');
+            return `<line x1="170" y1="96" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#111827" stroke-width="1.6"/>` + hs;
+          }).join('')}
+          ${lbl(170, 98, 'HUB', 'middle', 5.8)}
+          ${lbl(60, 34, 'STAR-LIKE SPOKES', 'middle', 6.2)}
+          ${lbl(282, 162, 'CONVERGING ROADS', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 220A: RADIAL / STAR-LIKE SETTLEMENT PATTERN', 'middle', 6.4)}
+        `) : wrap(`
+          <circle cx="170" cy="94" r="64" fill="url(#inkDots)" fill-opacity="0.35" stroke="#111827" stroke-width="1" stroke-dasharray="4,2"/>
+          <circle cx="170" cy="94" r="36" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <rect x="156" y="82" width="28" height="24" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.4"/>
+          ${lbl(170, 96, 'SHRINE', 'middle', 5.6)}
+          ${[0,1,2,3,4,5,6,7].map(i=>{
+            const a = i * Math.PI / 4;
+            return arr(170 + 62*Math.cos(a), 94 + 62*Math.sin(a), 170 + 22*Math.cos(a), 94 + 22*Math.sin(a));
+          }).join('')}
+          ${lbl(170, 22, 'INWARD CONVERGENCE ON CENTRAL MARKET / PLAZA', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 220B: CENTRAL FOCAL NODE & RADIAL ACCESSIBILITY', 'middle', 6.4)}
+        `);
+
+        case '221': return s === 0 ? wrap(`
+          <rect x="52" y="24" width="236" height="136" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          ${[100, 148, 196, 244].map(x=>`<line x1="${x}" y1="24" x2="${x}" y2="160" stroke="#111827" stroke-width="1.5"/>`).join('')}
+          ${[58, 92, 126].map(y=>`<line x1="52" y1="${y}" x2="288" y2="${y}" stroke="#111827" stroke-width="1.5"/>`).join('')}
+          ${[62,110,158,206,254].map(x => [32,66,100,134].map(y =>
+            `<rect x="${x}" y="${y}" width="28" height="18" fill="${(x+y)%4===0?'url(#inkHatch)':'url(#inkDots)'}" stroke="#111827" stroke-width="0.9"/>`
+          ).join('')).join('')}
+          <rect x="148" y="92" width="9" height="9" fill="none" stroke="#111827" stroke-width="1.1"/>
+          ${lbl(170, 173, '90° RIGHT-ANGLE INTERSECTIONS · CHESSBOARD BLOCKS', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 221A: RECTANGULAR / GRID-IRON SETTLEMENT PLAN', 'middle', 6.4)}
+        `) : wrap(`
+          <rect x="26" y="26" width="288" height="132" fill="url(#inkDots)" fill-opacity="0.25" stroke="#111827" stroke-width="1.2"/>
+          <rect x="26" y="84" width="288" height="14" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.4"/>
+          ${lbl(170, 94, 'MAIN IRRIGATION CANAL (e.g., IGNP)', 'middle', 6.0)}
+          ${[64, 134, 204, 274].map(x =>
+            box(x-24, 38, 48, 34, 'CHAK BLOCK', 'Grid Houses', '#ffffff') +
+            box(x-24, 110, 48, 34, 'FARM PLOT', 'Rectangular', '#ffffff')
+          ).join('')}
+          ${lbl(170, 189, 'FIG 221B: PLANNED CANAL COLONY RECTANGULAR GRID', 'middle', 6.4)}
+        `);
+
+        case '222': return s === 0 ? wrap(`
+          <ellipse cx="170" cy="95" rx="134" ry="70" fill="url(#inkDots)" fill-opacity="0.4" stroke="#111827" stroke-width="1.2"/>
+          <ellipse cx="170" cy="95" rx="92" ry="48" fill="url(#inkHatch)" fill-opacity="0.35" stroke="#111827" stroke-width="1.2"/>
+          <ellipse cx="170" cy="95" rx="48" ry="26" fill="#ffffff" stroke="#111827" stroke-width="1.4"/>
+          ${[[152,90],[162,86],[172,88],[184,90],[158,100],[170,102],[182,100]].map(([x,y])=>house(x,y,6)).join('')}
+          ${lbl(170, 78, 'NUCLEUS', 'middle', 5.8)}
+          ${lbl(170, 58, 'INTENSIVE GARDENS', 'middle', 5.8)}
+          ${lbl(170, 38, 'STAPLE ARABLE CROPS & OUTER PASTURE', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 222A: NUCLEATED VILLAGE & CONCENTRIC LAND-USE BELTS', 'middle', 6.3)}
+        `) : wrap(`
+          ${axes(40, 152, 310, 26, 'DISTANCE FROM VILLAGE NUCLEUS (km)', 'FARMING INTENSITY')}
+          <path d="M 44,44 C 102,52 152,96 206,122 C 248,136 280,142 304,146" fill="none" stroke="#111827" stroke-width="1.9"/>
+          ${[112, 198].map(x=>`<line x1="${x}" y1="32" x2="${x}" y2="152" stroke="#111827" stroke-width="0.9" stroke-dasharray="3,2"/>`).join('')}
+          ${lbl(76, 40, 'GARDENS', 'middle', 5.9)} ${lbl(156, 40, 'CEREALS', 'middle', 5.9)} ${lbl(256, 40, 'GRAZING / WOOD', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 222B: DISTANCE-DECAY INTENSITY AROUND NUCLEATED CORE', 'middle', 6.3)}
+        `);
+
+        case '223': return s === 0 ? wrap(`
+          <path d="M 20,132 L 96,132 L 138,76 L 194,76 L 230,132 L 320,132" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.5"/>
+          <rect x="20" y="132" width="300" height="22" fill="url(#inkDots)" stroke="#111827" stroke-width="1.1"/>
+          ${pitched(156, 62, 14, 12)} ${pitched(176, 62, 14, 12)}
+          <circle cx="92" cy="132" r="4" fill="#111827"/>
+          ${lbl(166, 42, 'DRY-POINT / DEFENSIVE HILL SITE', 'middle', 6.2)}
+          ${arr(166, 48, 166, 56)}
+          ${lbl(72, 118, 'SPRING LINE', 'middle', 5.9)}
+          ${lbl(276, 120, 'FLOODPLAIN / MARSH', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 223A: PHYSICAL SITE FACTORS (DRY-POINT, SPRING, DEFENCE)', 'middle', 6.2)}
+        `) : wrap(`
+          <circle cx="170" cy="94" r="18" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.7"/>
+          ${lbl(170, 96, 'PORT', 'middle', 6.3)}
+          ${box(24, 30, 84, 28, 'INLAND MARKET', 'Rail Corridor')}
+          ${box(232, 30, 84, 28, 'GLOBAL SEA LANE', 'Maritime Choke')}
+          ${box(24, 130, 84, 28, 'RAW MATERIALS', 'River Hinterland')}
+          ${box(232, 130, 84, 28, 'REGIONAL CITIES', 'Highway Axis')}
+          ${arr(108, 46, 154, 82)} ${arr(232, 46, 186, 82)} ${arr(108, 142, 154, 106)} ${arr(232, 142, 186, 106)}
+          ${lbl(170, 189, 'FIG 223B: RELATIVE SITUATION & NODAL CONNECTIVITY', 'middle', 6.4)}
+        `);
+
+        case '224': return s === 0 ? wrap(`
+          <polygon points="60,144 170,118 280,144 170,170" fill="url(#inkDots)" stroke="#111827" stroke-width="1.3"/>
+          <polygon points="60,104 170,78 280,104 170,130" fill="url(#inkHatch)" fill-opacity="0.55" stroke="#111827" stroke-width="1.3"/>
+          <polygon points="60,62 170,36 280,62 170,88" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          ${lbl(170, 64, '3. LAND-USE PATTERN (Dynamic)', 'middle', 6.2)}
+          ${lbl(170, 106, '2. BUILDING FABRIC (3D Form)', 'middle', 6.2)}
+          ${lbl(170, 146, '1. TOWN PLAN: STREETS & PLOTS', 'middle', 6.2)}
+          ${lbl(170, 22, 'CONZENIAN TRIPARTITE MORPHOLOGY', 'middle', 6.5)}
+          ${lbl(170, 189, 'FIG 224A: THREE LAYERS OF SETTLEMENT MORPHOLOGY', 'middle', 6.4)}
+        `) : wrap(`
+          <rect x="28" y="34" width="284" height="122" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          <rect x="28" y="34" width="284" height="18" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          ${lbl(170, 46, 'HIGH STREET / MAIN THOROUGHFARE', 'middle', 6.2)}
+          ${[68, 108, 148, 188, 228, 268].map(x => `<line x1="${x}" y1="52" x2="${x}" y2="156" stroke="#111827" stroke-width="1.0"/>`).join('')}
+          ${[34,74,114,154,194,234,274].map(x => `<rect x="${x}" y="54" width="28" height="22" fill="#111827"/>`).join('')}
+          ${[34,114,194,274].map(x => `<rect x="${x+4}" y="90" width="20" height="44" fill="url(#inkDots)" stroke="#111827" stroke-width="0.9"/>`).join('')}
+          ${lbl(170, 146, 'BURGAGE PLOTS · BACK-LANE REPLETION', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 224B: STREETS, BURGAGE PLOTS & BUILDING BLOCK-PLAN', 'middle', 6.3)}
+        `);
+
+        case '225': return s === 0 ? wrap(`
+          <rect x="24" y="64" width="292" height="42" fill="url(#inkHatch)" fill-opacity="0.25" stroke="#111827" stroke-width="1.4"/>
+          ${[96, 170, 244].map(x=>`<line x1="${x}" y1="64" x2="${x}" y2="106" stroke="#111827" stroke-width="1.0" stroke-dasharray="3,2"/>`).join('')}
+          ${lbl(60, 88, 'DEEP RURAL', 'middle', 6.2)}
+          ${lbl(133, 88, 'RURBAN', 'middle', 6.2)}
+          ${lbl(207, 88, 'SUBURBAN', 'middle', 6.2)}
+          ${lbl(280, 88, 'URBAN CORE', 'middle', 6.2)}
+          ${arr(28, 44, 312, 44)} ${lbl(170, 36, 'INCREASING DENSITY · NON-FARM JOBS · SERVICES →', 'middle', 6.1)}
+          ${arr(312, 128, 28, 128)} ${lbl(170, 144, '← PRIMARY AGRARIAN ECONOMY · KINSHIP TIES', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 225A: RURAL-URBAN CONTINUUM (SOROKIN & REDFIELD)', 'middle', 6.3)}
+        `) : wrap(`
+          ${axes(42, 152, 310, 26, 'RURAL POLE ─────────► URBAN POLE', 'DENSITY & TERTIARY %')}
+          <path d="M 46,144 C 110,140 164,116 216,74 C 254,44 282,34 304,30" fill="none" stroke="#111827" stroke-width="1.9"/>
+          <path d="M 46,42 C 110,48 164,84 216,120 C 254,138 282,144 304,148" fill="none" stroke="#111827" stroke-width="1.5" stroke-dasharray="5,3"/>
+          ${lbl(266, 44, 'URBAN DENSITY ↑', 'end', 6.0)}
+          ${lbl(112, 54, 'AGRI SHARE ↓', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 225B: CONTINUOUS SOCIOECONOMIC GRADIENT CURVES', 'middle', 6.4)}
+        `);
+
+        case '226': return s === 0 ? wrap(`
+          ${axes(42, 154, 310, 26, 'CITY RANK (n = 1, 2, 3, ..., 10)', 'POPULATION (Pn)')}
+          <path d="M 52,32 C 62,88 86,118 128,132 C 176,144 236,148 302,150" fill="none" stroke="#111827" stroke-width="1.9"/>
+          ${[[52,32,'P1'],[76,92,'P1/2'],[104,114,'P1/3'],[136,126,'P1/4'],[204,139,'P1/7']].map(([x,y,t])=>
+            `<circle cx="${x}" cy="${y}" r="3" fill="#111827"/>` + lbl(x+14, y-3, t, 'start', 5.8)
+          ).join('')}
+          ${lbl(232, 64, 'ZIPF FORMULA: Pn = P1 / n', 'middle', 6.6)}
+          ${lbl(170, 189, 'FIG 226A: RANK-SIZE RULE HYPERBOLIC CURVE (ZIPF, 1949)', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(46, 154, 308, 26, 'LOG (CITY RANK n)', 'LOG (POPULATION Pn)')}
+          <line x1="56" y1="36" x2="292" y2="144" stroke="#111827" stroke-width="1.9"/>
+          <path d="M 56,36 C 84,84 134,118 292,144" fill="none" stroke="#111827" stroke-width="1.3" stroke-dasharray="4,3"/>
+          ${lbl(218, 86, 'RANK-SIZE (SLOPE = −1)', 'middle', 6.1)}
+          ${lbl(112, 126, 'PRIMATE CONCAVE', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 226B: LOG-LOG LINEAR RANK-SIZE PLOT', 'middle', 6.4)}
+        `);
+
+        case '227': return s === 0 ? wrap(`
+          ${axes(42, 154, 310, 26, 'RANKED NATIONAL CITIES (1 TO 6)', 'POPULATION')}
+          <rect x="60" y="34" width="38" height="120" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.5"/>
+          <rect x="114" y="124" width="30" height="30" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <rect x="158" y="132" width="28" height="22" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <rect x="200" y="138" width="26" height="16" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <rect x="240" y="142" width="24" height="12" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          ${lbl(79, 28, 'PRIMATE (P1)', 'middle', 6.2)}
+          ${lbl(129, 118, 'P2', 'middle', 6.0)}
+          ${arr(164, 72, 102, 72)} ${lbl(234, 74, 'P1 >> 2 × P2 (JEFFERSON)', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 227A: PRIMATE CITY DOMINANCE (MARK JEFFERSON, 1939)', 'middle', 6.3)}
+        `) : wrap(`
+          <circle cx="170" cy="94" r="24" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.8"/>
+          ${lbl(170, 93, 'PRIMATE', 'middle', 6.2)} ${lbl(170, 102, 'CAPITAL', 'middle', 5.8)}
+          ${[[56,42],[284,42],[56,146],[284,146],[170,26],[170,162]].map(([x,y])=>
+            `<circle cx="${x}" cy="${y}" r="8" fill="#ffffff" stroke="#111827" stroke-width="1.1"/>` +
+            arr(x + (170-x)*0.18, y + (94-y)*0.18, 170 - (170-x)*0.24, 94 - (94-y)*0.24)
+          ).join('')}
+          ${lbl(276, 94, 'CAPITAL & TALENT', 'middle', 5.7)} ${lbl(276, 103, 'DRAIN INWARD', 'middle', 5.7)}
+          ${lbl(170, 189, 'FIG 227B: CORE-PERIPHERY PRIMACY DRAIN', 'middle', 6.4)}
+        `);
+
+        case '228': return s === 0 ? wrap(`
+          ${hex(170, 94, 52, 'url(#inkDots)', 1.6)}
+          ${[0,1,2,3,4,5].map(i=>{
+            const a = (Math.PI/3)*i - Math.PI/6;
+            const vx = 170 + 52*Math.cos(a), vy = 94 + 52*Math.sin(a);
+            return hex(vx, vy, 22, 'none', 0.9) + `<circle cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="4" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>`;
+          }).join('')}
+          <circle cx="170" cy="94" r="7" fill="#111827"/>
+          ${lbl(170, 82, 'HIGH-ORDER (G)', 'middle', 6.0)}
+          ${lbl(276, 48, 'K = 3 MARKETING', 'middle', 6.1)}
+          ${lbl(276, 60, '1 + 6 × (1/3) = 3', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 228A: CHRISTALLER HEXAGONAL CENTRAL PLACES (K=3)', 'middle', 6.3)}
+        `) : wrap(`
+          ${hex(62, 90, 38, 'none', 1.4)}
+          <circle cx="62" cy="90" r="4.5" fill="#111827"/>
+          ${[0,1,2,3,4,5].map(i=>{const a=i*Math.PI/3-Math.PI/6; return `<circle cx="${(62+38*Math.cos(a)).toFixed(1)}" cy="${(90+38*Math.sin(a)).toFixed(1)}" r="2.8" fill="#ffffff" stroke="#111827" stroke-width="1.1"/>`;}).join('')}
+          ${lbl(62, 146, 'K = 3 (VERTICES)', 'middle', 6.1)} ${lbl(62, 156, 'MARKETING', 'middle', 5.7)}
+
+          ${hex(170, 90, 38, 'none', 1.4)}
+          <circle cx="170" cy="90" r="4.5" fill="#111827"/>
+          ${[0,1,2,3,4,5].map(i=>{const a=i*Math.PI/3; return `<circle cx="${(170+33*Math.cos(a)).toFixed(1)}" cy="${(90+33*Math.sin(a)).toFixed(1)}" r="2.8" fill="#ffffff" stroke="#111827" stroke-width="1.1"/>`;}).join('')}
+          ${lbl(170, 146, 'K = 4 (MIDPOINTS)', 'middle', 6.1)} ${lbl(170, 156, 'TRANSPORT', 'middle', 5.7)}
+
+          ${hex(278, 90, 38, 'url(#inkDots)', 1.4)}
+          <circle cx="278" cy="90" r="4.5" fill="#111827"/>
+          ${[0,1,2,3,4,5].map(i=>{const a=i*Math.PI/3; return `<circle cx="${(278+20*Math.cos(a)).toFixed(1)}" cy="${(90+20*Math.sin(a)).toFixed(1)}" r="2.8" fill="#ffffff" stroke="#111827" stroke-width="1.1"/>`;}).join('')}
+          ${lbl(278, 146, 'K = 7 (NESTED)', 'middle', 6.1)} ${lbl(278, 156, 'ADMINISTRATIVE', 'middle', 5.7)}
+          ${lbl(170, 189, 'FIG 228B: CHRISTALLER K=3, K=4 & K=7 PRINCIPLES', 'middle', 6.4)}
+        `);
+
+        case '229': return s === 0 ? wrap(`
+          <polygon points="170,22 52,158 288,158" fill="#ffffff" stroke="#111827" stroke-width="1.5"/>
+          ${[44, 66, 88, 110, 134].map(y => {
+            const dx = (y - 22) * (118 / 136);
+            return `<line x1="${(170-dx).toFixed(1)}" y1="${y}" x2="${(170+dx).toFixed(1)}" y2="${y}" stroke="#111827" stroke-width="1.1"/>`;
+          }).join('')}
+          ${lbl(170, 40, 'MEGACITY (>10M)', 'middle', 5.7)}
+          ${lbl(170, 60, 'METROPOLIS (>1M)', 'middle', 6.0)}
+          ${lbl(170, 82, 'CITY', 'middle', 6.3)}
+          ${lbl(170, 104, 'MARKET TOWN', 'middle', 6.4)}
+          ${lbl(170, 126, 'VILLAGE', 'middle', 6.5)}
+          ${lbl(170, 150, 'HAMLET & ISOLATED DWELLING', 'middle', 6.5)}
+          ${arr(34, 152, 34, 30)} ${lbl(18, 92, 'SIZE ↑', 'middle', 6.0)}
+          ${arr(306, 30, 306, 152)} ${lbl(322, 92, 'COUNT ↑', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 229A: SETTLEMENT HIERARCHY PYRAMID', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(44, 154, 308, 26, 'SETTLEMENT ORDER (VILLAGE → MEGACITY)', 'SERVICES & SPHERE OF INFLUENCE')}
+          <path d="M 52,146 C 122,140 186,112 246,66 L 298,32" fill="none" stroke="#111827" stroke-width="1.9"/>
+          <path d="M 52,36 C 110,72 178,122 298,148" fill="none" stroke="#111827" stroke-width="1.5" stroke-dasharray="5,3"/>
+          ${lbl(242, 42, 'FUNCTIONS ↑', 'end', 6.1)}
+          ${lbl(112, 54, 'NUMBER OF SETTLEMENTS ↓', 'start', 6.0)}
+          ${lbl(170, 189, 'FIG 229B: INVERSE FREQUENCY VS FUNCTIONAL COMPLEXITY', 'middle', 6.3)}
+        `);
+
+        case '230': return s === 0 ? wrap(`
+          <circle cx="170" cy="96" r="74" fill="url(#inkDots)" fill-opacity="0.35" stroke="#111827" stroke-width="1.1" stroke-dasharray="4,2"/>
+          <circle cx="170" cy="96" r="54" fill="url(#inkHatch)" fill-opacity="0.4" stroke="#111827" stroke-width="1.2"/>
+          <circle cx="170" cy="96" r="32" fill="#ffffff" stroke="#111827" stroke-width="1.5"/>
+          <circle cx="170" cy="96" r="16" fill="#111827"/>
+          ${lbl(170, 98, 'CBD', 'middle', 5.8)}
+          ${lbl(170, 74, 'URBAN', 'middle', 5.6)}
+          ${arr(258, 56, 214, 78)} ${lbl(290, 54, 'INNER FRINGE', 'middle', 5.9)}
+          ${arr(258, 126, 236, 114)} ${lbl(292, 130, 'OUTER FRINGE', 'middle', 5.9)}
+          ${arr(72, 140, 102, 126)} ${lbl(46, 146, 'RURAL', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 230A: RURAL-URBAN FRINGE ZONES (PRYOR, 1968)', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 152, 310, 26, 'DISTANCE FROM CITY EDGE', 'LAND VALUE & CONVERSION')}
+          <rect x="114" y="34" width="106" height="118" fill="url(#inkHatch)" fill-opacity="0.3" stroke="#111827" stroke-width="1" stroke-dasharray="3,2"/>
+          <path d="M 46,38 C 98,52 138,94 188,124 C 234,142 272,146 304,148" fill="none" stroke="#111827" stroke-width="1.9"/>
+          ${lbl(167, 46, 'FRINGE CONFLICT ZONE', 'middle', 6.0)}
+          ${lbl(167, 58, 'Speculation · Brick Kilns · Malls', 'middle', 5.4)}
+          ${lbl(78, 140, 'URBAN', 'middle', 5.9)} ${lbl(264, 140, 'GREEN BELT', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 230B: FRINGE LAND-VALUE GRADIENT & SPECULATION', 'middle', 6.3)}
+        `);
+
+        case '231': return s === 0 ? wrap(`
+          <circle cx="72" cy="96" r="28" fill="#111827"/>
+          <circle cx="72" cy="96" r="46" fill="none" stroke="#111827" stroke-width="1.3" stroke-dasharray="4,2"/>
+          <line x1="98" y1="88" x2="312" y2="54" stroke="#111827" stroke-width="2.2"/>
+          ${[134,162,190,218,246,274,298].map((x,i)=>house(x, 82 - i*4.5 - 7, 6) + house(x, 82 - i*4.5 + 8, 6)).join('')}
+          <rect x="192" y="114" width="38" height="24" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          <rect x="262" y="124" width="42" height="26" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          ${lbl(72, 156, 'LOW-DENSITY', 'middle', 5.9)}
+          ${lbl(234, 42, 'RIBBON SPRAWL (HIGHWAY)', 'middle', 6.0)}
+          ${lbl(244, 162, 'LEAPFROG TOWNSHIPS (SKIPPING VACANT LAND)', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 231A: LOW-DENSITY, RIBBON & LEAPFROG URBAN SPRAWL', 'middle', 6.3)}
+        `) : wrap(`
+          ${box(22, 26, 136, 128, '', '', 'url(#inkDots)')}
+          ${[[48,54],[84,68],[124,50],[62,102],[112,96],[136,126],[42,130]].map(([x,y])=>house(x,y,7,'#ffffff')).join('')}
+          ${lbl(90, 40, 'CAR-DEPENDENT SPRAWL', 'middle', 6.0)}
+          ${lbl(90, 146, 'High Infra Cost · Farmland Loss', 'middle', 5.4)}
+          ${box(182, 26, 136, 128, '', '', '#ffffff')}
+          <line x1="194" y1="92" x2="306" y2="92" stroke="#111827" stroke-width="2"/>
+          ${[216,250,284].map(x=>`<circle cx="${x}" cy="92" r="14" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>`).join('')}
+          ${lbl(250, 40, 'COMPACT TOD CITY', 'middle', 6.0)}
+          ${lbl(250, 146, 'Transit Nodes · Green Belt Saved', 'middle', 5.4)}
+          ${lbl(170, 189, 'FIG 231B: URBAN SPRAWL VS TRANSIT-ORIENTED DEVELOPMENT', 'middle', 6.3)}
+        `);
+
+        case '232': return s === 0 ? wrap(`
+          ${box(22, 24, 138, 62, '1. HOUSE TYPES', 'Stilt · Mud Flat · Stone Slope', 'url(#inkDots)')}
+          ${box(180, 24, 138, 62, '2. SPACING / NUCLEATION', 'Compact · Semi · Hamleted · Dispersed', 'url(#inkHatch)')}
+          ${box(22, 102, 138, 62, '3. GEOMETRIC SHAPE', 'Linear · Circular · Grid · Radial', '#ffffff')}
+          ${box(180, 102, 138, 62, '4. DOMINANT FUNCTION', 'Farming · Fishing · Mining · Pastoral', 'url(#inkDots)')}
+          ${arr(160, 55, 180, 55)} ${arr(160, 133, 180, 133)} ${arr(91, 86, 91, 102)} ${arr(249, 86, 249, 102)}
+          ${lbl(170, 189, 'FIG 232A: FOUR-CRITERIA RURAL SETTLEMENT CLASSIFICATION', 'middle', 6.3)}
+        `) : wrap(`
+          <rect x="18" y="28" width="70" height="124" fill="#ffffff" stroke="#111827" stroke-width="1.1"/>
+          ${[[46,78],[54,76],[50,86],[58,84],[44,88],[54,92]].map(([x,y])=>house(x,y,5)).join('')}
+          ${lbl(53, 44, 'CLUSTERED', 'middle', 5.8)} ${lbl(53, 142, 'Ganga Plain', 'middle', 5.5)}
+
+          <rect x="96" y="28" width="70" height="124" fill="#ffffff" stroke="#111827" stroke-width="1.1"/>
+          ${[[124,78],[132,78],[128,86],[144,104],[150,106]].map(([x,y])=>house(x,y,5)).join('')}
+          ${lbl(131, 44, 'SEMI-CLUST.', 'middle', 5.8)} ${lbl(131, 142, 'Gujarat / Raj.', 'middle', 5.5)}
+
+          <rect x="174" y="28" width="70" height="124" fill="#ffffff" stroke="#111827" stroke-width="1.1"/>
+          ${[[192,66],[198,68],[222,82],[228,84],[198,112],[204,114]].map(([x,y])=>house(x,y,5)).join('')}
+          ${lbl(209, 44, 'HAMLETED', 'middle', 5.8)} ${lbl(209, 142, 'Panna / Para', 'middle', 5.5)}
+
+          <rect x="252" y="28" width="70" height="124" fill="#ffffff" stroke="#111827" stroke-width="1.1"/>
+          ${[[266,62],[306,72],[274,112],[304,120]].map(([x,y])=>house(x,y,5,'#ffffff')).join('')}
+          ${lbl(287, 44, 'DISPERSED', 'middle', 5.8)} ${lbl(287, 142, 'Himalayas', 'middle', 5.5)}
+          ${lbl(170, 189, 'FIG 232B: INDIAN 4-FOLD RURAL SETTLEMENT TYPOLOGY', 'middle', 6.3)}
+        `);
+
+        default: return wrap(lbl(170, 100, 'Settlement Geography Diagram'));
+      }
+    }
+    
+
+    // =========================================================================
+    // THREE.JS SCENE, CAMERA, ORBIT CONTROLS & BEACON
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const labelsLayer = document.getElementById('labels-layer');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(44, container.clientWidth / Math.max(container.clientHeight, 1), 0.1, 200);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.insertBefore(renderer.domElement, container.firstChild);
+
+    // Lighting
+    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+    const sunLight = new THREE.DirectionalLight(0xfff7e6, 0.92);
+    sunLight.position.set(12, 18, 14);
+    sunLight.castShadow = true;
+    scene.add(sunLight);
+    const fillLight = new THREE.DirectionalLight(0x90caf9, 0.42);
+    fillLight.position.set(-12, 8, -10);
+    scene.add(fillLight);
+
+    // Ground grid (subtle warm grid matching Unit 1 & 2)
+    const gridHelper = new THREE.GridHelper(24, 24, 0xcabca6, 0xe3d8c6);
+    gridHelper.position.y = -3.22;
+    scene.add(gridHelper);
+
+    const modelGroup = new THREE.Group();
+    const processActorsGroup = new THREE.Group();
+    scene.add(modelGroup);
+    scene.add(processActorsGroup);
+
+    // Pulsing 3D Beacon for clicked feature pins
+    const beaconGroup = new THREE.Group();
+    beaconGroup.visible = false;
+    const beaconSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0x6BAF5D })
+    );
+    const beaconRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.24, 0.34, 28),
+      new THREE.MeshBasicMaterial({ color: 0x6BAF5D, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+    );
+    beaconRing.rotation.x = -Math.PI / 2;
+    beaconGroup.add(beaconSphere, beaconRing);
+    scene.add(beaconGroup);
+
+    
+    // =========================================================================
+    // 17 DEDICATED ANIMATED 3D SETTLEMENT GEOGRAPHY BUILDERS (34 VIEWS)
+    // =========================================================================
+    function makeSettleMat(color, opts={}) {
+      return new THREE.MeshStandardMaterial({
+        color, roughness: opts.roughness ?? 0.52, metalness: opts.metalness ?? 0.08,
+        transparent: !!opts.transparent, opacity: opts.opacity ?? 1, side: opts.double ? THREE.DoubleSide : THREE.FrontSide
+      });
+    }
+
+    function addBaseSlab(w=13, h=0.6, d=6.2, y=-2.3, col=0xd9ead3) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), makeSettleMat(col, { roughness: 0.85 }));
+      m.position.y = y; modelGroup.add(m); return m;
+    }
+
+    function addHouse(x, y, z, s=1, wallCol=0xfef3c7, roofCol=0xb45309) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.55*s, 0.42*s, 0.45*s), makeSettleMat(wallCol));
+      body.position.y = 0.21*s; g.add(body);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.44*s, 0.34*s, 4), makeSettleMat(roofCol));
+      roof.position.y = 0.58*s; roof.rotation.y = Math.PI / 4; g.add(roof);
+      g.position.set(x, y, z); modelGroup.add(g); return g;
+    }
+
+    function addTower(x, y, z, w, h, d, col=0x2563eb) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), makeSettleMat(col, { roughness: 0.35, metalness: 0.22 }));
+      m.position.set(x, y + h/2, z); modelGroup.add(m); return m;
+    }
+
+    function addTree(x, y, z, s=1) {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06*s, 0.08*s, 0.32*s, 6), makeSettleMat(0x78350f));
+      trunk.position.set(x, y + 0.16*s, z); modelGroup.add(trunk);
+      const crown = new THREE.Mesh(new THREE.ConeGeometry(0.26*s, 0.56*s, 7), makeSettleMat(0x15803d));
+      crown.position.set(x, y + 0.52*s, z); modelGroup.add(crown);
+    }
+
+    function addFlowTube(pts, color=0x2563eb, radius=0.08, count=6, speed=0.25) {
+      const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, radius, 8, false), makeSettleMat(color, { transparent: true, opacity: 0.65 }));
+      modelGroup.add(tube);
+      for (let i = 0; i < count; i++) {
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.75, 10, 10), new THREE.MeshBasicMaterial({ color }));
+        bead.userData = { flowCurve: curve, offset: i / count, speed };
+        processActorsGroup.add(bead);
+      }
+      return curve;
+    }
+
+    function add3DCurve(fnY, xMin, xMax, color=0x2563eb, zPos=0, radius=0.11) {
+      const pts = [];
+      for (let i = 0; i <= 40; i++) {
+        const u = i / 40;
+        pts.push(new THREE.Vector3(xMin + u * (xMax - xMin), fnY(u), zPos));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      modelGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 44, radius, 8, false), makeSettleMat(color)));
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.85, 12, 12), new THREE.MeshBasicMaterial({ color }));
+      bead.userData = { flowCurve: curve, offset: 0, speed: 0.24 };
+      processActorsGroup.add(bead);
+    }
+
+    function addHexRing(cx, y, cz, r, col=0xf59e0b, h=0.12) {
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 6, 1, true), makeSettleMat(col, { double: true, transparent: true, opacity: 0.85 }));
+      ring.position.set(cx, y + h/2, cz); modelGroup.add(ring);
+    }
+
+    function buildSettleScene(topic, sub, val) {
+      const p = Math.max(0.08, Math.min(1, val / 100));
+      const id = topic.id;
+      const s = sub || 0;
+      const gY = -2.0;
+
+      if (id === '216') {
+        addBaseSlab(13.6, 0.6, 6.2, -2.3, 0xd9ead3);
+        if (s === 0) {
+          // 5 Classic Rural Patterns on 5 mini-pads
+          const pads = [[-4.8, 0xfef3c7], [-2.4, 0xdbeafe], [0, 0xdcfce7], [2.4, 0xf3e8ff], [4.8, 0xffe4e6]];
+          pads.forEach(([px, c]) => {
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.14, 4.4), makeSettleMat(c));
+            pad.position.set(px, gY + 0.07, 0); modelGroup.add(pad);
+          });
+          // Compact
+          [[-5.2,-0.3],[-4.8,0.1],[-4.4,-0.2],[-4.9,-0.6],[-4.5,0.4]].forEach(([x,z]) => addHouse(x, gY+0.14, z, 0.72));
+          // Linear
+          const riv = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.16, 4.2), makeSettleMat(0x0284c7));
+          riv.position.set(-2.4, gY+0.08, 0); modelGroup.add(riv);
+          for (let i = -3; i <= 3; i++) addHouse(-2.85, gY+0.14, i*0.52*p, 0.62, 0xfef3c7, 0x2563eb);
+          // Dispersed
+          [[-0.7,-1.5],[0.6,-1.1],[-0.5,1.3],[0.7,1.4]].forEach(([x,z]) => addHouse(x, gY+0.14, z, 0.68, 0xfef3c7, 0x16a34a));
+          // Circular
+          const pond = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.15, 16), makeSettleMat(0x0ea5e9));
+          pond.position.set(2.4, gY+0.12, 0); modelGroup.add(pond);
+          for (let i = 0; i < 6; i++) {
+            const a = i * Math.PI / 3;
+            addHouse(2.4 + 0.78*Math.cos(a), gY+0.14, 0.78*Math.sin(a), 0.56, 0xfef3c7, 0x9333ea);
+          }
+          // Rectangular
+          for (let ix = -1; ix <= 1; ix++) for (let iz = -1; iz <= 1; iz++)
+            addHouse(4.8 + ix*0.58, gY+0.14, iz*0.95, 0.56, 0xfef3c7, 0xe11d48);
+          addFlowTube([[-5.0, 0.4, 0], [0, 0.8, 0], [5.0, 0.4, 0]], 0xf59e0b, 0.07, 8, 0.24);
+        } else {
+          // Nearest-Neighbour Rn Continuum (0.0 -> 1.0 -> 2.15)
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.18, 0.45), makeSettleMat(0x334155));
+          bar.position.set(0, gY + 0.12, 2.0); modelGroup.add(bar);
+          const marker = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 14), makeSettleMat(0xef4444));
+          marker.position.set(-5.2 + 10.4*p, gY + 0.5, 2.0); marker.userData = { pulse: true }; processActorsGroup.add(marker);
+          // 3 Rn comparison pads
+          [[-4.2, 0xef4444], [0, 0xf59e0b], [4.2, 0x22c55e]].forEach(([cx, col], idx) => {
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.16, 3.2), makeSettleMat(0xf8fafc));
+            pad.position.set(cx, gY + 0.08, -0.5); modelGroup.add(pad);
+            for (let i = 0; i < 9; i++) {
+              let dx, dz;
+              if (idx === 0) { dx = (i%3 - 1)*0.34; dz = (Math.floor(i/3)-1)*0.34; }
+              else if (idx === 1) { dx = Math.sin(i*2.3)*1.15; dz = Math.cos(i*1.9)*1.05; }
+              else { dx = (i%3 - 1)*1.05; dz = (Math.floor(i/3)-1)*0.95; }
+              const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.6 + idx*0.2, 10), makeSettleMat(col));
+              pin.position.set(cx + dx, gY + 0.48, -0.5 + dz); modelGroup.add(pin);
+            }
+          });
+        }
+      } else if (id === '217') {
+        addBaseSlab(13.4, 0.6, 6.2, -2.3, 0xbbf7d0);
+        if (s === 0) {
+          // Winding River + Raised Natural Levees + Long-Lot Perpendicular Fields
+          const pts = [[-6.2, gY+0.08, 0.8], [-3.0, gY+0.08, -0.7], [0.5, gY+0.08, 0.6], [3.5, gY+0.08, -0.5], [6.2, gY+0.08, 0.4]];
+          const curve = addFlowTube(pts, 0x0284c7, 0.42, 10, 0.22);
+          const nHouses = Math.max(4, Math.round(12 * p));
+          for (let i = 0; i < nHouses; i++) {
+            const u = 0.08 + (i / Math.max(1, nHouses - 1)) * 0.84;
+            const pt = curve.getPointAt(u);
+            addHouse(pt.x, gY + 0.06, pt.z - 0.92, 0.72, 0xfef3c7, 0xd97706);
+            addHouse(pt.x, gY + 0.06, pt.z + 0.92, 0.72, 0xfef3c7, 0xb45309);
+            const lot = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 1.5), makeSettleMat(i%2===0?0x86efac:0x4ade80));
+            lot.position.set(pt.x, gY + 0.03, pt.z - 2.0); modelGroup.add(lot);
+          }
+        } else {
+          // Straight Highway & Canal Ribbon Extension
+          const hwy = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.14, 0.85), makeSettleMat(0x334155));
+          hwy.position.set(0, gY + 0.07, 0); modelGroup.add(hwy);
+          const n = Math.max(3, Math.round(11 * p));
+          for (let i = 0; i < n; i++) {
+            const x = -5.4 + i * (10.8 / Math.max(1, n - 1));
+            addHouse(x, gY + 0.06, -0.95, 0.78, 0xe0f2fe, 0x2563eb);
+            addHouse(x, gY + 0.06, 0.95, 0.78, 0xfef3c7, 0xd97706);
+          }
+          addFlowTube([[-6.0, gY+0.25, 0.15], [6.0, gY+0.25, 0.15]], 0xf59e0b, 0.07, 8, 0.34);
+          addFlowTube([[6.0, gY+0.25, -0.15], [-6.0, gY+0.25, -0.15]], 0xef4444, 0.07, 8, 0.34);
+        }
+      } else if (id === '218') {
+        addBaseSlab(13.2, 0.6, 6.2, -2.3, 0x86efac);
+        if (s === 0) {
+          // Dense Compact Core + Central Tank + Open Surrounding Fields
+          const core = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.4, 0.16, 24), makeSettleMat(0xfde68a));
+          core.position.set(0, gY + 0.08, 0); modelGroup.add(core);
+          const well = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.24, 18), makeSettleMat(0x0284c7));
+          well.position.set(0, gY + 0.16, 0); modelGroup.add(well);
+          const rings = Math.max(1, Math.round(2 * p + 0.4));
+          for (let r = 1; r <= rings; r++) {
+            const cnt = r * 8;
+            for (let i = 0; i < cnt; i++) {
+              const a = (i / cnt) * Math.PI * 2;
+              addHouse(Math.cos(a)*(0.55 + r*0.62), gY+0.16, Math.sin(a)*(0.55 + r*0.62), 0.74);
+            }
+          }
+          [[-4.8,-1.8],[4.8,-1.8],[-4.8,1.8],[4.8,1.8]].forEach(([x,z]) => addTree(x, gY, z, 1.1));
+          const pulse = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.07, 8, 32), makeSettleMat(0xb45309));
+          pulse.rotation.x = Math.PI/2; pulse.position.set(0, gY + 0.25, 0); pulse.userData = { pulse: true }; processActorsGroup.add(pulse);
+        } else {
+          // Wet-Point (Arid Oasis) vs Dry-Point (Flood Mound) Side-by-Side
+          const arid = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.18, 5.2), makeSettleMat(0xfde68a));
+          arid.position.set(-3.3, gY + 0.09, 0); modelGroup.add(arid);
+          const oasis = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.22, 16), makeSettleMat(0x0ea5e9));
+          oasis.position.set(-3.3, gY + 0.18, 0); modelGroup.add(oasis);
+          for (let i = 0; i < 8; i++) {
+            const a = i * Math.PI / 4;
+            addHouse(-3.3 + 1.15*Math.cos(a), gY+0.18, 1.15*Math.sin(a), 0.65, 0xfef3c7, 0xd97706);
+          }
+          const flood = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.18, 5.2), makeSettleMat(0x38bdf8, { transparent: true, opacity: 0.75 }));
+          flood.position.set(3.3, gY + 0.09, 0); modelGroup.add(flood);
+          const mound = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.0, 0.85*p + 0.25, 18), makeSettleMat(0xa8a29e));
+          mound.position.set(3.3, gY + 0.5*p + 0.2, 0); modelGroup.add(mound);
+          [[-0.5,-0.3],[0.5,-0.3],[0,0.45],[-0.4,0.45],[0.45,0.4]].forEach(([dx,dz]) =>
+            addHouse(3.3 + dx, gY + 0.85*p + 0.32, dz, 0.62, 0xfef3c7, 0x991b1b)
+          );
+        }
+      } else if (id === '219') {
+        addBaseSlab(13.4, 0.6, 6.2, -2.3, 0x4ade80);
+        if (s === 0) {
+          // Dissected Highland Hills + Isolated Farmsteads
+          const hills = [[-4.4, -1.2, 1.7], [-1.0, 1.1, 2.1], [2.4, -1.0, 1.8], [4.8, 1.0, 1.5], [-2.8, 1.4, 1.2]];
+          hills.forEach(([hx, hz, hh]) => {
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(1.9, hh*(0.55+0.45*p), 7), makeSettleMat(0x65a30d));
+            cone.position.set(hx, gY + (hh*(0.55+0.45*p))/2, hz); modelGroup.add(cone);
+            addHouse(hx, gY + hh*(0.55+0.45*p) - 0.1, hz, 0.72, 0xfef3c7, 0xb45309);
+            addTree(hx + 0.9, gY + 0.15, hz + 0.6, 0.9);
+          });
+          addFlowTube([[-4.4, gY+1.4, -1.2], [-1.0, gY+1.8, 1.1], [2.4, gY+1.5, -1.0]], 0x94a3b8, 0.06, 5, 0.18);
+        } else {
+          // Enclosed Large Pioneer / Pastoral Homesteads with Fences
+          const spread = 0.65 + 0.35 * p;
+          [[-3.8,-1.5],[0,-1.5],[3.8,-1.5],[-3.8,1.5],[0,1.5],[3.8,1.5]].forEach(([x, z]) => {
+            const fence = new THREE.Mesh(new THREE.BoxGeometry(3.2*spread, 0.08, 2.4*spread), makeSettleMat(0xd9f99d));
+            fence.position.set(x*spread, gY+0.04, z*spread); modelGroup.add(fence);
+            addHouse(x*spread, gY+0.08, z*spread, 0.78, 0xfef3c7, 0xd97706);
+            addTree(x*spread + 0.7, gY+0.08, z*spread - 0.5, 0.85);
+          });
+        }
+      } else if (id === '220') {
+        addBaseSlab(13.2, 0.6, 6.2, -2.3, 0xbbf7d0);
+        if (s === 0) {
+          // Star-Like Converging Radial Spokes + Houses
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.75, 16), makeSettleMat(0xef4444));
+          hub.position.set(0, gY + 0.38, 0); modelGroup.add(hub);
+          for (let i = 0; i < 6; i++) {
+            const a = i * Math.PI / 3;
+            const len = 2.6 + 2.8 * p;
+            const road = new THREE.Mesh(new THREE.BoxGeometry(len, 0.12, 0.42), makeSettleMat(0x475569));
+            road.position.set(Math.cos(a)*len/2, gY+0.06, Math.sin(a)*len/2);
+            road.rotation.y = -a; modelGroup.add(road);
+            for (let k = 1; k <= 3; k++) {
+              const d = 1.0 + k * (len - 1.1) / 3.2;
+              addHouse(Math.cos(a)*d - Math.sin(a)*0.55, gY+0.06, Math.sin(a)*d + Math.cos(a)*0.55, 0.64);
+              addHouse(Math.cos(a)*d + Math.sin(a)*0.55, gY+0.06, Math.sin(a)*d - Math.cos(a)*0.55, 0.64);
+            }
+            addFlowTube([[Math.cos(a)*len, gY+0.25, Math.sin(a)*len], [0, gY+0.55, 0]], 0xf59e0b, 0.06, 3, 0.25);
+          }
+        } else {
+          // Central Plaza / Shrine Accessibility Dome + Concentric Rings
+          const shrine = new THREE.Mesh(new THREE.ConeGeometry(0.85, 2.0, 8), makeSettleMat(0xd97706));
+          shrine.position.set(0, gY + 1.0, 0); modelGroup.add(shrine);
+          [1.6, 2.9, 4.2].forEach((r, idx) => {
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(r*(0.65+0.35*p), 0.08, 8, 32), makeSettleMat(idx===0?0xef4444:0x2563eb));
+            ring.rotation.x = Math.PI/2; ring.position.set(0, gY + 0.14, 0); modelGroup.add(ring);
+          });
+          for (let i = 0; i < 8; i++) {
+            const a = i * Math.PI / 4;
+            addHouse(2.3*Math.cos(a), gY+0.06, 2.3*Math.sin(a), 0.72, 0xfef3c7, 0x7c3aed);
+          }
+          const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), makeSettleMat(0xf59e0b));
+          beacon.position.set(0, gY + 2.25, 0); beacon.userData = { pulse: true }; processActorsGroup.add(beacon);
+        }
+      } else if (id === '221') {
+        addBaseSlab(13.2, 0.6, 6.2, -2.3, 0xd9ead3);
+        if (s === 0) {
+          // Chessboard / Grid-Iron 90° Streets & Uniform Blocks
+          for (let ix = -2; ix <= 2; ix++) {
+            const st = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 5.4), makeSettleMat(0x334155));
+            st.position.set(ix*2.2, gY+0.06, 0); modelGroup.add(st);
+          }
+          for (let iz = -1; iz <= 1; iz++) {
+            const st = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.12, 0.34), makeSettleMat(0x334155));
+            st.position.set(0, gY+0.06, iz*2.0); modelGroup.add(st);
+          }
+          const cols = Math.max(2, Math.round(4 * p));
+          for (let ix = -2; ix < -2 + cols; ix++) {
+            for (let iz = -1; iz <= 0; iz++) {
+              const bx = ix*2.2 + 1.1, bz = iz*2.0 + 1.0;
+              addHouse(bx - 0.45, gY+0.08, bz - 0.35, 0.68, 0xfef3c7, 0xd97706);
+              addHouse(bx + 0.45, gY+0.08, bz + 0.35, 0.68, 0xfef3c7, 0xb45309);
+            }
+          }
+          addFlowTube([[-5.6, gY+0.25, 0], [5.6, gY+0.25, 0]], 0xf59e0b, 0.06, 6, 0.28);
+        } else {
+          // Planned Canal Colony Chak Grid (IGNP style)
+          const canal = new THREE.Mesh(new THREE.BoxGeometry(12.4, 0.22, 0.8), makeSettleMat(0x0284c7));
+          canal.position.set(0, gY+0.11, 0); modelGroup.add(canal);
+          addFlowTube([[-6.0, gY+0.28, 0], [6.0, gY+0.28, 0]], 0x38bdf8, 0.09, 10, 0.3);
+          for (let i = -2; i <= 2; i++) {
+            const chak = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 1.8), makeSettleMat(0xfef08a));
+            chak.position.set(i*2.35, gY+0.05, -1.65); modelGroup.add(chak);
+            addHouse(i*2.35 - 0.4, gY+0.1, -1.65, 0.62, 0xffffff, 0x2563eb);
+            addHouse(i*2.35 + 0.4, gY+0.1, -1.65, 0.62, 0xffffff, 0x2563eb);
+            const farm = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 1.8*p + 0.4), makeSettleMat(0x22c55e));
+            farm.position.set(i*2.35, gY+0.05, 1.65); modelGroup.add(farm);
+          }
+        }
+      } else if (id === '222') {
+        addBaseSlab(13.4, 0.6, 6.4, -2.3, 0x15803d);
+        if (s === 0) {
+          // Nucleated Core + Concentric Intensive Gardens / Cereals / Pasture
+          const r3 = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.0, 0.12, 32), makeSettleMat(0xeab308));
+          r3.position.set(0, gY+0.06, 0); modelGroup.add(r3);
+          const r2 = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.18, 32), makeSettleMat(0x22c55e));
+          r2.position.set(0, gY+0.09, 0); modelGroup.add(r2);
+          const r1 = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.25, 24), makeSettleMat(0xfde68a));
+          r1.position.set(0, gY+0.12, 0); modelGroup.add(r1);
+          const cnt = Math.max(4, Math.round(9 * p));
+          for (let i = 0; i < cnt; i++) {
+            const a = (i / cnt) * Math.PI * 2;
+            addHouse(0.68*Math.cos(a), gY+0.25, 0.68*Math.sin(a), 0.6);
+          }
+          addHouse(0, gY+0.25, 0, 0.85, 0xffffff, 0xef4444);
+          for (let i = 0; i < 10; i++) {
+            const a = i * Math.PI / 5;
+            addTree(4.6*Math.cos(a), gY+0.06, 2.6*Math.sin(a), 0.95);
+          }
+        } else {
+          // Von Thünen Distance-Decay Intensity Profile
+          add3DCurve((u) => 2.1 - 3.6 * Math.pow(u, 0.75), -5.4, -5.4 + 10.8*p, 0x16a34a, 0.3);
+          [[-3.8, 2.6, 0x22c55e], [-0.8, 1.7, 0xeab308], [2.4, 1.0, 0x15803d], [4.8, 0.5, 0x78716c]].forEach(([x, h, col]) => {
+            addTower(x, gY+0.05, -1.0, 1.8, h*p + 0.2, 1.6, col);
+          });
+        }
+      } else if (id === '223') {
+        addBaseSlab(13.4, 0.6, 6.2, -2.3, 0x93c5fd);
+        if (s === 0) {
+          // Physical Site: Defensive Hill / Dry-Point Terrace above River Meander
+          const hill = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.8, 1.5*p + 0.5, 16), makeSettleMat(0x78716c));
+          hill.position.set(-2.2, gY + (1.5*p + 0.5)/2, 0); modelGroup.add(hill);
+          addTower(-2.2, gY + 1.5*p + 0.5, 0, 1.1, 0.95, 1.1, 0xb45309);
+          addHouse(-2.9, gY + 1.5*p + 0.5, 0.6, 0.65);
+          addHouse(-1.5, gY + 1.5*p + 0.5, -0.5, 0.65);
+          const plain = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.25, 5.2), makeSettleMat(0x4ade80));
+          plain.position.set(3.2, gY + 0.12, 0); modelGroup.add(plain);
+          addFlowTube([[0.4, gY+0.25, -2.8], [1.1, gY+0.25, 0], [0.2, gY+0.25, 2.8]], 0x0284c7, 0.32, 8, 0.24);
+        } else {
+          // Relative Situation: Strategic Nodal Port & 4 Trade Corridors
+          const port = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.3, 0.5, 20), makeSettleMat(0xef4444));
+          port.position.set(0, gY + 0.25, 0); modelGroup.add(port);
+          addTower(0, gY+0.5, 0, 0.85, 1.8*p + 0.5, 0.85, 0x2563eb);
+          [[-5.2,-2.2,0x22c55e],[5.2,-2.2,0x0284c7],[-5.2,2.2,0xf59e0b],[5.2,2.2,0x9333ea]].forEach(([x,z,col]) => {
+            const node = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 1.2), makeSettleMat(col));
+            node.position.set(x, gY+0.35, z); modelGroup.add(node);
+            addFlowTube([[x, gY+0.5, z], [0, gY+0.7, 0]], col, 0.08, 5, 0.26);
+          });
+        }
+      } else if (id === '224') {
+        addBaseSlab(13.2, 0.6, 6.2, -2.3, 0xe2e8f0);
+        if (s === 0) {
+          // Conzenian Tripartite Exploded Layers: Town Plan -> Building Fabric -> Land Use
+          const gap = 0.75 + 0.85 * p;
+          const l1 = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.16, 4.2), makeSettleMat(0x475569));
+          l1.position.set(0, gY + 0.15, 0); modelGroup.add(l1);
+          const l2 = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.16, 4.2), makeSettleMat(0xf59e0b, { transparent: true, opacity: 0.72 }));
+          l2.position.set(0, gY + 0.15 + gap, 0); modelGroup.add(l2);
+          for (let i = -3; i <= 3; i++) addTower(i*1.05, gY + 0.23 + gap, 0, 0.65, 0.7 + (3-Math.abs(i))*0.35, 0.8, 0x2563eb);
+          const l3 = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.16, 4.2), makeSettleMat(0x22c55e, { transparent: true, opacity: 0.55 }));
+          l3.position.set(0, gY + 0.15 + gap*2.2, 0); modelGroup.add(l3);
+        } else {
+          // High Street + Narrow Burgage Plots + CBD Fabric
+          const st = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.14, 0.9), makeSettleMat(0x334155));
+          st.position.set(0, gY+0.07, -1.6); modelGroup.add(st);
+          for (let i = -4; i <= 4; i++) {
+            const plot = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 3.4), makeSettleMat(i%2===0?0xfef3c7:0xfde68a));
+            plot.position.set(i*1.25, gY+0.04, 0.6); modelGroup.add(plot);
+            addTower(i*1.25, gY+0.08, -0.7, 0.92, (1.2 + (4-Math.abs(i))*0.32)*p + 0.3, 0.95, Math.abs(i)<2?0x2563eb:0xd97706);
+          }
+          addFlowTube([[-5.8, gY+0.25, -1.6], [5.8, gY+0.25, -1.6]], 0xef4444, 0.07, 8, 0.3);
+        }
+      } else if (id === '225') {
+        addBaseSlab(13.6, 0.6, 6.0, -2.3, 0xe7dec8);
+        if (s === 0) {
+          // Smooth Rural -> Rurban -> Suburban -> Urban Core Transition
+          [[-4.8, 0x16a34a], [-1.6, 0xeab308], [1.6, 0x2563eb], [4.8, 0x7c3aed]].forEach(([x, col]) => {
+            const z = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.14, 5.0), makeSettleMat(col, { transparent: true, opacity: 0.35 }));
+            z.position.set(x, gY+0.07, 0); modelGroup.add(z);
+          });
+          addTree(-5.4, gY+0.14, -1.0, 1.1); addHouse(-4.4, gY+0.14, 0.4, 0.72, 0xfef3c7, 0x16a34a);
+          addHouse(-2.1, gY+0.14, -0.8, 0.78); addHouse(-1.1, gY+0.14, 0.8, 0.82);
+          addTower(1.1, gY+0.14, -0.7, 0.85, 1.4*p+0.5, 0.85, 0x2563eb);
+          addTower(2.2, gY+0.14, 0.7, 0.9, 1.8*p+0.5, 0.9, 0x3b82f6);
+          addTower(4.4, gY+0.14, -0.5, 1.0, 3.2*p+0.7, 1.0, 0x7c3aed);
+          addTower(5.3, gY+0.14, 0.8, 0.95, 2.7*p+0.6, 0.95, 0x6366f1);
+          addFlowTube([[-5.4, gY+0.6, 2.0], [5.4, gY+2.6*p+0.8, 2.0]], 0xef4444, 0.08, 8, 0.26);
+        } else {
+          // Crossing Density vs Agrarian Share Gradient Curves
+          add3DCurve((u) => -1.8 + 3.8 * Math.pow(u, 1.5), -5.4, -5.4 + 10.8*p, 0x7c3aed, 0.5);
+          add3DCurve((u) => 1.9 - 3.6 * Math.pow(u, 1.2), -5.4, -5.4 + 10.8*p, 0x16a34a, -0.5);
+        }
+      } else if (id === '226') {
+        addBaseSlab(13.2, 0.6, 5.6, -2.3, 0xe7dec8);
+        if (s === 0) {
+          // Zipf's Rank-Size Towers (P1, P1/2, P1/3 ... P1/8) + Hyperbola
+          for (let n = 1; n <= 8; n++) {
+            const h = (3.9 / n) * (0.35 + 0.65*p) + 0.18;
+            addTower(-5.2 + (n-1)*1.48, gY+0.05, 0, 1.05, h, 1.2, n===1?0xef4444:0x2563eb);
+          }
+          add3DCurve((u) => gY + 0.25 + (3.9 / (1 + u*7)) * (0.35 + 0.65*p), -5.2, -5.2 + 10.36*p, 0x22c55e, 1.0, 0.09);
+        } else {
+          // Log-Log Linear Rank-Size Line vs Concave Primate Deviation
+          add3DCurve((u) => 2.1 - 3.8 * u, -5.2, -5.2 + 10.4*p, 0x2563eb, 0.4, 0.12);
+          add3DCurve((u) => 2.1 - 3.8 * Math.pow(u, 0.45), -5.2, -5.2 + 10.4*p, 0xef4444, -0.5, 0.09);
+        }
+      } else if (id === '227') {
+        addBaseSlab(13.2, 0.6, 5.8, -2.3, 0xe7dec8);
+        if (s === 0) {
+          // Primate City Tower (P1 >> 2x P2) towering over stunted secondary cities
+          addTower(-4.0, gY+0.05, 0, 1.9, 3.2*p + 1.2, 1.9, 0xef4444);
+          [0.72, 0.56, 0.44, 0.36, 0.28].forEach((h, i) => {
+            addTower(-0.8 + i*1.55, gY+0.05, 0, 1.0, h, 1.1, 0x64748b);
+          });
+          const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), makeSettleMat(0xf59e0b));
+          crown.position.set(-4.0, gY + 3.2*p + 1.7, 0); crown.userData = { spinY: 1.5, pulse: true }; processActorsGroup.add(crown);
+        } else {
+          // Core-Periphery Talent & Capital Inflow into Primate Capital
+          addTower(0, gY+0.05, 0, 1.8, 3.0*p + 1.0, 1.8, 0xef4444);
+          for (let i = 0; i < 6; i++) {
+            const a = i * Math.PI / 3;
+            const px = 4.5*Math.cos(a), pz = 2.4*Math.sin(a);
+            addTower(px, gY+0.05, pz, 0.7, 0.55, 0.7, 0x64748b);
+            addFlowTube([[px, gY+0.6, pz], [0, gY + 1.5*p + 0.8, 0]], 0xf59e0b, 0.07, 4, 0.28);
+          }
+        }
+      } else if (id === '228') {
+        addBaseSlab(13.6, 0.6, 6.4, -2.3, 0xfef9c3);
+        if (s === 0) {
+          // Christaller K=3 Nested Hexagonal Central Place Hierarchy
+          addHexRing(0, gY+0.04, 0, 2.8, 0xef4444, 0.16);
+          addTower(0, gY+0.05, 0, 0.9, 2.4*p + 0.6, 0.9, 0xef4444);
+          for (let i = 0; i < 6; i++) {
+            const a = i * Math.PI / 3;
+            const vx = 2.8*Math.cos(a), vz = 2.8*Math.sin(a);
+            addHexRing(vx, gY+0.04, vz, 1.35, 0x2563eb, 0.1);
+            addTower(vx, gY+0.05, vz, 0.55, 1.1*p + 0.35, 0.55, 0x2563eb);
+            addFlowTube([[vx, gY+0.6, vz], [0, gY+1.1, 0]], 0xf59e0b, 0.06, 3, 0.24);
+          }
+        } else {
+          // Side-by-Side K=3 (Marketing), K=4 (Transport), K=7 (Administrative) Hexagons
+          [[-4.3, 3, 0x22c55e], [0, 4, 0x2563eb], [4.3, 7, 0x9333ea]].forEach(([cx, k, col]) => {
+            addHexRing(cx, gY+0.05, 0, 1.85, col, 0.15);
+            addTower(cx, gY+0.05, 0, 0.65, 1.7*p + 0.4, 0.65, 0xef4444);
+            for (let i = 0; i < 6; i++) {
+              const a = i * Math.PI / 3 + (k===4 ? Math.PI/6 : 0);
+              const rad = k === 3 ? 1.85 : (k === 4 ? 1.6 : 0.95);
+              addTower(cx + rad*Math.cos(a), gY+0.05, rad*Math.sin(a), 0.36, 0.72, 0.36, col);
+            }
+          });
+        }
+      } else if (id === '229') {
+        addBaseSlab(13.2, 0.6, 5.8, -2.3, 0xe7dec8);
+        if (s === 0) {
+          // 6-Tier Stepped Settlement Hierarchy Pyramid (Hamlet -> Megacity)
+          const tiers = [
+            [9.6, 0x16a34a], [8.0, 0x22c55e], [6.4, 0x0284c7], [4.8, 0x2563eb], [3.2, 0xf59e0b], [1.6, 0xef4444]
+          ];
+          tiers.forEach(([w, col], i) => {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.52, 2.2), makeSettleMat(col));
+            m.position.set(0, gY + 0.3 + i*0.58*(0.55+0.45*p), 0); modelGroup.add(m);
+          });
+          const apex = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), makeSettleMat(0xf59e0b));
+          apex.position.set(0, gY + 0.5 + 6*0.58*(0.55+0.45*p), 0); apex.userData = { pulse: true }; processActorsGroup.add(apex);
+        } else {
+          // Inverse Settlement Count vs Functional Complexity Curves
+          add3DCurve((u) => -1.8 + 3.8 * Math.pow(u, 1.3), -5.2, -5.2 + 10.4*p, 0xef4444, 0.5);
+          add3DCurve((u) => 2.0 - 3.7 * Math.pow(u, 0.7), -5.2, -5.2 + 10.4*p, 0x16a34a, -0.5);
+        }
+      } else if (id === '230') {
+        addBaseSlab(13.4, 0.6, 6.2, -2.3, 0x22c55e);
+        if (s === 0) {
+          // Concentric Urban Core -> Inner Urban Fringe -> Outer Rural Fringe -> Green Belt
+          const rOut = 2.4 + 1.1*p;
+          const outer = new THREE.Mesh(new THREE.CylinderGeometry(rOut, rOut, 0.12, 28), makeSettleMat(0xf59e0b));
+          outer.position.set(0, gY+0.06, 0); modelGroup.add(outer);
+          const inner = new THREE.Mesh(new THREE.CylinderGeometry(rOut*0.68, rOut*0.68, 0.18, 28), makeSettleMat(0xef4444));
+          inner.position.set(0, gY+0.09, 0); modelGroup.add(inner);
+          const core = new THREE.Mesh(new THREE.CylinderGeometry(rOut*0.36, rOut*0.36, 0.24, 24), makeSettleMat(0x2563eb));
+          core.position.set(0, gY+0.12, 0); modelGroup.add(core);
+          addTower(0, gY+0.24, 0, 0.85, 2.5, 0.85, 0x1d4ed8);
+          for (let i = 0; i < 6; i++) {
+            const a = i * Math.PI / 3;
+            addTower(rOut*0.52*Math.cos(a), gY+0.18, rOut*0.52*Math.sin(a), 0.5, 1.0, 0.5, 0xdc2626);
+            addHouse(rOut*0.86*Math.cos(a+0.3), gY+0.12, rOut*0.86*Math.sin(a+0.3), 0.65);
+          }
+        } else {
+          // Land-Value Gradient & Speculative Conversion Wave
+          add3DCurve((u) => 2.1 - 3.8 * Math.pow(u, 0.65), -5.4, -5.4 + 10.8*p, 0xef4444, 0.4);
+          const fringeZone = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.2, 2.2), makeSettleMat(0xf59e0b, { transparent: true, opacity: 0.3 }));
+          fringeZone.position.set(0, gY + 1.65, 0); modelGroup.add(fringeZone);
+        }
+      } else if (id === '231') {
+        addBaseSlab(13.6, 0.6, 6.2, -2.3, 0x86efac);
+        if (s === 0) {
+          // Historic Core + Ribbon Highway Sprawl + Discontinuous Leapfrog Clusters
+          addTower(-4.8, gY+0.05, 0, 1.4, 2.6, 1.4, 0x2563eb);
+          addTower(-3.8, gY+0.05, 0.8, 0.9, 1.7, 0.9, 0x3b82f6);
+          // Ribbon along highway
+          const hwy = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.12, 0.5), makeSettleMat(0x334155));
+          hwy.position.set(0.8, gY+0.06, -1.6); modelGroup.add(hwy);
+          for (let i = 0; i < Math.max(3, Math.round(7*p)); i++) {
+            addHouse(-2.2 + i*1.15, gY+0.06, -2.25, 0.62, 0xfef3c7, 0xef4444);
+            addHouse(-2.2 + i*1.15, gY+0.06, -0.95, 0.62, 0xfef3c7, 0xef4444);
+          }
+          // Leapfrog isolated townships
+          [[1.6, 1.4], [4.6, 1.5]].forEach(([lx, lz]) => {
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 1.6), makeSettleMat(0xe9d5ff));
+            pad.position.set(lx, gY+0.05, lz); modelGroup.add(pad);
+            addHouse(lx-0.4, gY+0.1, lz-0.3, 0.6, 0xffffff, 0x9333ea);
+            addHouse(lx+0.4, gY+0.1, lz+0.3, 0.6, 0xffffff, 0x9333ea);
+          });
+          addFlowTube([[-4.2, gY+0.3, -1.6], [5.4, gY+0.3, -1.6]], 0xef4444, 0.07, 8, 0.32);
+        } else {
+          // Car Sprawl (Left) vs Compact Transit-Oriented Development (Right)
+          const spPad = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.12, 5.2), makeSettleMat(0xfde68a));
+          spPad.position.set(-3.3, gY+0.06, 0); modelGroup.add(spPad);
+          [[-5.2,-1.6],[-3.4,-0.8],[-1.6,-1.7],[-4.6,1.2],[-2.4,1.4],[-1.4,0.3]].forEach(([x,z]) => addHouse(x, gY+0.12, z, 0.65, 0xfef3c7, 0xef4444));
+          const todPad = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.12, 5.2), makeSettleMat(0x22c55e));
+          todPad.position.set(3.3, gY+0.06, 0); modelGroup.add(todPad);
+          addFlowTube([[1.0, gY+0.25, 0], [5.6, gY+0.25, 0]], 0x0284c7, 0.1, 8, 0.32);
+          [1.8, 3.3, 4.8].forEach((tx) => addTower(tx, gY+0.12, 0, 0.85, 2.2*p + 0.6, 0.85, 0x2563eb));
+        }
+      } else if (id === '232') {
+        addBaseSlab(13.6, 0.6, 6.2, -2.3, 0xe7dec8);
+        if (s === 0) {
+          // 4-Criteria Pillars: House Types, Spacing, Shape, Function
+          [[-4.5, 0xd97706], [-1.5, 0x2563eb], [1.5, 0x9333ea], [4.5, 0x16a34a]].forEach(([x, col], idx) => {
+            const h = (1.6 + idx*0.35) * (0.5 + 0.5*p);
+            addTower(x, gY+0.05, 0, 2.0, h, 2.2, col);
+            addHouse(x, gY+0.05 + h, 0, 0.82, 0xfef3c7, col);
+          });
+          addFlowTube([[-4.5, gY+2.6, 1.3], [4.5, gY+3.2, 1.3]], 0xf59e0b, 0.08, 8, 0.24);
+        } else {
+          // Indian 4-Fold Rural Typology (Clustered, Semi-Clustered, Hamleted, Dispersed)
+          const xs = [-4.8, -1.6, 1.6, 4.8];
+          xs.forEach((cx, idx) => {
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.14, 4.4), makeSettleMat(idx%2===0?0xdcfce7:0xfef9c3));
+            pad.position.set(cx, gY+0.07, 0); modelGroup.add(pad);
+            if (idx === 0) {
+              [[-0.4,-0.3],[0.4,-0.3],[0,0.3],[-0.4,0.4],[0.4,0.4]].forEach(([dx,dz])=>addHouse(cx+dx, gY+0.14, dz, 0.6));
+            } else if (idx === 1) {
+              [[-0.3,-0.4],[0.3,-0.4],[0,0.1],[0.8,1.2]].forEach(([dx,dz])=>addHouse(cx+dx, gY+0.14, dz, 0.6, 0xfef3c7, 0x2563eb));
+            } else if (idx === 2) {
+              [[-0.7,-1.2],[-0.3,-1.0],[0.6,0.1],[0.9,0.3],[-0.5,1.3],[-0.1,1.4]].forEach(([dx,dz])=>addHouse(cx+dx, gY+0.14, dz, 0.54, 0xfef3c7, 0x9333ea));
+            } else {
+              [[-0.9,-1.4],[0.8,-1.1],[-0.8,1.4],[0.9,1.2]].forEach(([dx,dz])=>addHouse(cx+dx, gY+0.14, dz, 0.62, 0xfef3c7, 0x16a34a));
+            }
+          });
+        }
+      }
+    }
+
+    function update3DProcess(t) {
+      processActorsGroup.children.forEach((obj) => {
+        const u = obj.userData || {};
+        if (u.flowCurve) {
+          const frac = (u.offset + t * u.speed) % 1;
+          obj.position.copy(u.flowCurve.getPointAt(frac));
+        }
+        if (u.pulse) {
+          const sc = 1 + Math.sin(t * 3.0) * 0.1;
+          obj.scale.set(sc, sc, sc);
+        }
+        if (u.spinY) obj.rotation.y = t * u.spinY;
+        if (u.spinZ) obj.rotation.z = t * u.spinZ;
+      });
+    }
+    
+
+    // Orbit + Pan + Pinch Camera State
+    let camTheta = 0.52, camPhi = 1.06, camDist = 17.5;
+    let targetX = 0, targetY = 0.1, targetZ = 0;
+    let isDragging = false, isRightDrag = false, prevX = 0, prevY = 0;
+    let autoRotate = false, showLabels = true, wireframeMode = false;
+    let activePinIdx = -1;
+
+    function updateCamera() {
+      camPhi = Math.max(0.18, Math.min(Math.PI / 2 - 0.04, camPhi));
+      camDist = Math.max(7.5, Math.min(34, camDist));
+      camera.position.set(
+        targetX + camDist * Math.sin(camPhi) * Math.sin(camTheta),
+        targetY + camDist * Math.cos(camPhi),
+        targetZ + camDist * Math.sin(camPhi) * Math.cos(camTheta)
+      );
+      camera.lookAt(targetX, targetY, targetZ);
+    }
+    updateCamera();
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      isRightDrag = (e.button === 2);
+      prevX = e.clientX; prevY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevX, dy = e.clientY - prevY;
+      prevX = e.clientX; prevY = e.clientY;
+      if (isRightDrag) {
+        targetX -= dx * 0.015;
+        targetY += dy * 0.015;
+      } else {
+        camTheta -= dx * 0.007;
+        camPhi -= dy * 0.007;
+      }
+      updateCamera();
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; isRightDrag = false; });
+    renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+    renderer.domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camDist += e.deltaY * 0.012;
+      updateCamera();
+    }, { passive: false });
+
+    // Pinch-to-zoom for mobile phones
+    let lastPinchDist = null;
+    renderer.domElement.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const d = Math.hypot(dx, dy);
+        if (lastPinchDist !== null) {
+          camDist -= (d - lastPinchDist) * 0.045;
+          updateCamera();
+        }
+        lastPinchDist = d;
+      }
+    }, { passive: false });
+    renderer.domElement.addEventListener('touchend', () => { lastPinchDist = null; });
+
+    // =========================================================================
+    // APP STATE & UI BINDINGS
+    // =========================================================================
+    let currentTopicIdx = 0;
+    let currentSubIdx = 0;
+    let sliderVal = 65;
+    let isPlaying = true;
+    let pinElements = [];
+    let worldAtlasTopo = null;
+
+    function clearGroup(g) {
+      while (g.children.length) {
+        const c = g.children[0];
+        g.remove(c);
+        if (c.geometry) c.geometry.dispose();
+        if (c.material) {
+          if (Array.isArray(c.material)) c.material.forEach(m => m.dispose());
+          else c.material.dispose();
+        }
+      }
+    }
+
+    function applyWireframe() {
+      modelGroup.traverse(obj => {
+        if (obj.isMesh && obj.material && !Array.isArray(obj.material)) {
+          obj.material.wireframe = wireframeMode;
+        }
+      });
+    }
+
+    function animateInkDiagram(svgEl) {
+      if (!svgEl) return;
+      const strokes = svgEl.querySelectorAll('path, line, polyline, polygon, circle, ellipse, rect');
+      strokes.forEach((el, idx) => {
+        try {
+          const len = el.getTotalLength ? el.getTotalLength() : 160;
+          if (!len || !isFinite(len)) return;
+          el.style.transition = 'none';
+          el.style.strokeDasharray = `${len}`;
+          el.style.strokeDashoffset = `${len}`;
+          requestAnimationFrame(() => {
+            el.style.transition = `stroke-dashoffset 0.75s ease ${Math.min(idx * 22, 650)}ms`;
+            el.style.strokeDashoffset = '0';
+          });
+        } catch (err) {}
+      });
+    }
+
+    function renderDiagram(replay = true) {
+      const topic = TOPICS[currentTopicIdx];
+      const svgHTML = getDiagramSVG(topic.id, currentSubIdx);
+      const box = document.getElementById('case-diagram-container');
+      box.innerHTML = svgHTML;
+      if (replay) animateInkDiagram(box.querySelector('svg'));
+    }
+
+    // D3 Natural Earth World Example Map
+    function renderExampleMap(topic) {
+      const ex = EXAMPLES_17[topic.id] || { lat: 0, lon: 0, place: topic.title, region: 'Global Settlements', note: topic.summary };
+      document.getElementById('example-place-tag').textContent = ex.place;
+      document.getElementById('example-note').textContent = ex.note;
+      const mapBox = document.getElementById('example-map-container');
+      mapBox.innerHTML = '';
+
+      const w = 290, h = 112;
+      const svg = d3.select(mapBox).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('class', 'w-full h-full');
+      svg.append('rect').attr('width', w).attr('height', h).attr('fill', '#d5ecff');
+
+      const projection = d3.geoNaturalEarth1().scale(52).translate([w / 2, h / 2 + 4]);
+      const path = d3.geoPath(projection);
+      svg.append('path').datum(d3.geoGraticule10()).attr('d', path).attr('fill', 'none').attr('stroke', '#b4d8f5').attr('stroke-width', 0.45);
+
+      const drawPin = () => {
+        const pt = projection([ex.lon, ex.lat]);
+        if (!pt) return;
+        svg.append('circle').attr('cx', pt[0]).attr('cy', pt[1]).attr('r', 4).attr('fill', 'none').attr('stroke', '#B57A4E').attr('stroke-width', 1.6).attr('class', 'map-pulse');
+        svg.append('circle').attr('cx', pt[0]).attr('cy', pt[1]).attr('r', 3.6).attr('fill', '#6BAF5D').attr('stroke', '#ffffff').attr('stroke-width', 1.2);
+      };
+
+      if (worldAtlasTopo) {
+        const land = topojson.feature(worldAtlasTopo, worldAtlasTopo.objects.land);
+        svg.append('path').datum(land).attr('d', path).attr('fill', '#e7d7bf').attr('stroke', '#b59a74').attr('stroke-width', 0.55);
+        drawPin();
+      } else {
+        drawPin();
+        fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json')
+          .then(r => r.json())
+          .then(topo => {
+            worldAtlasTopo = topo;
+            renderExampleMap(TOPICS[currentTopicIdx]);
+          }).catch(() => {});
+      }
+    }
+
+    function renderPins(topic) {
+      labelsLayer.innerHTML = '';
+      pinElements = [];
+      activePinIdx = -1;
+      beaconGroup.visible = false;
+      document.getElementById('feature-note-card').classList.add('hidden');
+
+      (topic.features || []).forEach((feat, idx) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'pin-label';
+        el.textContent = feat.title || feat.name;
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectFeature(idx);
+        });
+        labelsLayer.appendChild(el);
+        pinElements.push({ el, feat });
+      });
+
+      const termsEl = document.getElementById('info-terms');
+      termsEl.innerHTML = '';
+      (topic.features || []).forEach((feat, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'px-2 py-0.5 rounded-full bg-[#F5E6D3]/75 hover:bg-[#6BAF5D] hover:text-white text-[10.5px] font-medium text-slate-700 transition-colors';
+        b.textContent = feat.title || feat.name;
+        b.addEventListener('click', () => selectFeature(idx));
+        termsEl.appendChild(b);
+      });
+    }
+
+    function selectFeature(idx) {
+      const topic = TOPICS[currentTopicIdx];
+      const feat = (topic.features || [])[idx];
+      if (!feat) return;
+      activePinIdx = idx;
+      pinElements.forEach((p, i) => p.el.classList.toggle('active', i === idx));
+      beaconGroup.position.set(feat.pos[0], feat.pos[1], feat.pos[2]);
+      beaconGroup.visible = true;
+      document.getElementById('feature-note-title').textContent = feat.title || feat.name;
+      document.getElementById('feature-note-body').textContent = feat.note;
+      document.getElementById('feature-note-card').classList.remove('hidden');
+    }
+
+    function updateStageReadout() {
+      const topic = TOPICS[currentTopicIdx];
+      const stageIdx = sliderVal < 34 ? 0 : (sliderVal < 67 ? 1 : 2);
+      const stageName = `Stage ${stageIdx + 1}`;
+      document.getElementById('slider-label').textContent = topic.sliderLabel || 'Process Evolution';
+      document.getElementById('slider-value').textContent = `${Math.round(sliderVal)}${topic.sliderUnit || '%'} · ${stageName}`;
+      const procs = topic.processes || [];
+      document.getElementById('info-stage-note').textContent = procs[stageIdx] || '';
+    }
+
+    function rebuildCurrent3D() {
+      const topic = TOPICS[currentTopicIdx];
+      clearGroup(modelGroup);
+      clearGroup(processActorsGroup);
+      buildSettleScene(topic, currentSubIdx, sliderVal);
+      applyWireframe();
+    }
+
+    function renderSubtypePills(topic) {
+      const bar = document.getElementById('subtype-bar');
+      bar.innerHTML = '';
+      (topic.subtypes || []).forEach((label, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const active = idx === currentSubIdx;
+        btn.className = active
+          ? 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#6BAF5D] text-white shadow-md border border-[#5a9c4d] transition-colors'
+          : 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#A7D8FF]/75 hover:bg-white text-slate-800 shadow-sm border border-white/70 backdrop-blur transition-colors';
+        btn.textContent = label;
+        btn.addEventListener('click', () => {
+          currentSubIdx = idx;
+          renderSubtypePills(topic);
+          rebuildCurrent3D();
+          renderDiagram(true);
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    function renderLegend(topic) {
+      const box = document.getElementById('legend-items');
+      box.innerHTML = '';
+      (topic.legend || []).forEach((item) => {
+        const color = Array.isArray(item) ? item[0] : item.color;
+        const label = Array.isArray(item) ? item[1] : item.label;
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-1.5 min-w-0';
+        row.innerHTML = `<span class="w-2.5 h-2.5 rounded-sm shrink-0 border border-black/15" style="background:${color}"></span><span class="truncate">${label}</span>`;
+        box.appendChild(row);
+      });
+    }
+
+    function renderSidebar(filterText = '') {
+      const nav = document.getElementById('topic-list');
+      nav.innerHTML = '';
+      const q = filterText.trim().toLowerCase();
+      const cats = [];
+      const grouped = {};
+      TOPICS.forEach((t, idx) => {
+        if (q && !(t.title.toLowerCase().includes(q) || t.id.includes(q) || t.category.toLowerCase().includes(q) || t.summary.toLowerCase().includes(q))) return;
+        if (!grouped[t.category]) { grouped[t.category] = []; cats.push(t.category); }
+        grouped[t.category].push({ t, idx });
+      });
+      cats.forEach(cat => {
+        const sec = document.createElement('div');
+        sec.className = 'space-y-1';
+        sec.innerHTML = `<div class="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#B57A4E]">${cat}</div>`;
+        grouped[cat].forEach(({ t, idx }) => {
+          const active = idx === currentTopicIdx;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = active
+            ? 'w-full text-left px-2.5 py-2 rounded-xl bg-[#6BAF5D] text-white shadow-sm flex items-center gap-2 text-xs font-semibold transition-colors'
+            : 'w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F5E6D3]/70 text-slate-700 flex items-center gap-2 text-xs font-medium transition-colors';
+          btn.innerHTML = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${active ? 'bg-white/20 text-white' : 'bg-[#F5E6D3] text-[#8d5b34]'} shrink-0">${t.id}</span><span class="truncate">${t.title}</span>`;
+          btn.addEventListener('click', () => {
+            selectTopic(idx);
+            closeSidebar();
+          });
+          sec.appendChild(btn);
+        });
+        nav.appendChild(sec);
+      });
+    }
+
+    function selectTopic(idx) {
+      currentTopicIdx = (idx + TOPICS.length) % TOPICS.length;
+      currentSubIdx = 0;
+      const topic = TOPICS[currentTopicIdx];
+      sliderVal = topic.sliderDefault ?? 65;
+      document.getElementById('process-slider').value = sliderVal;
+
+      document.getElementById('topic-badge').textContent = `${topic.id} / 232`;
+      document.getElementById('topic-title').textContent = topic.title;
+      document.getElementById('topic-subtitle').textContent = topic.summary;
+      document.getElementById('info-heading').textContent = topic.title;
+      document.getElementById('info-category').textContent = topic.category;
+      document.getElementById('info-description').textContent = topic.summary;
+
+      renderSubtypePills(topic);
+      renderLegend(topic);
+      renderPins(topic);
+      updateStageReadout();
+      rebuildCurrent3D();
+      renderDiagram(true);
+      renderExampleMap(topic);
+      renderSidebar(document.getElementById('topic-search').value);
+    }
+
+    // Sidebar Mobile Drawer
+    function openSidebar() {
+      document.getElementById('sidebar').classList.remove('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.remove('hidden');
+    }
+    function closeSidebar() {
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.add('hidden');
+    }
+    document.getElementById('open-sidebar-btn').addEventListener('click', openSidebar);
+    document.getElementById('close-sidebar-btn').addEventListener('click', closeSidebar);
+    document.getElementById('sidebar-backdrop').addEventListener('click', closeSidebar);
+
+    // Header Controls
+    document.getElementById('prev-topic-btn').addEventListener('click', () => selectTopic(currentTopicIdx - 1));
+    document.getElementById('next-topic-btn').addEventListener('click', () => selectTopic(currentTopicIdx + 1));
+    document.getElementById('topic-search').addEventListener('input', (e) => renderSidebar(e.target.value));
+
+    document.getElementById('toggle-labels-btn').addEventListener('click', (e) => {
+      showLabels = !showLabels;
+      labelsLayer.style.display = showLabels ? 'block' : 'none';
+      const btn = e.currentTarget;
+      btn.className = showLabels
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('toggle-wireframe-btn').addEventListener('click', (e) => {
+      wireframeMode = !wireframeMode;
+      applyWireframe();
+      const btn = e.currentTarget;
+      btn.className = wireframeMode
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#6BAF5D]/40 text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('toggle-autorotate-btn').addEventListener('click', (e) => {
+      autoRotate = !autoRotate;
+      const btn = e.currentTarget;
+      btn.className = autoRotate
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('reset-camera-btn').addEventListener('click', () => {
+      camTheta = 0.52; camPhi = 1.06; camDist = 17.5; targetX = 0; targetY = 0.1; targetZ = 0;
+      updateCamera();
+    });
+
+    // Study Notes, Legend & Diagram Modals
+    document.getElementById('toggle-info-btn').addEventListener('click', () => {
+      document.getElementById('info-panel').classList.toggle('hidden');
+    });
+    document.getElementById('close-feature-note').addEventListener('click', () => {
+      document.getElementById('feature-note-card').classList.add('hidden');
+      beaconGroup.visible = false;
+      activePinIdx = -1;
+      pinElements.forEach(p => p.el.classList.remove('active'));
+    });
+    document.getElementById('toggle-legend-btn').addEventListener('click', () => {
+      document.getElementById('legend-panel').classList.add('hidden');
+      document.getElementById('show-legend-btn').classList.remove('hidden');
+    });
+    document.getElementById('show-legend-btn').addEventListener('click', () => {
+      document.getElementById('legend-panel').classList.remove('hidden');
+      document.getElementById('show-legend-btn').classList.add('hidden');
+    });
+    document.getElementById('replay-diagram-btn').addEventListener('click', () => renderDiagram(true));
+    document.getElementById('expand-diagram-btn').addEventListener('click', () => {
+      const topic = TOPICS[currentTopicIdx];
+      document.getElementById('diagram-modal-title').textContent = `${topic.id}. ${topic.title} — ${topic.subtypes[currentSubIdx] || ''}`;
+      const body = document.getElementById('diagram-modal-body');
+      body.innerHTML = getDiagramSVG(topic.id, currentSubIdx);
+      document.getElementById('diagram-modal').classList.remove('hidden');
+      animateInkDiagram(body.querySelector('svg'));
+    });
+    document.getElementById('close-diagram-modal').addEventListener('click', () => {
+      document.getElementById('diagram-modal').classList.add('hidden');
+    });
+
+    // Process Slider & Play/Pause
+    document.getElementById('process-slider').addEventListener('input', (e) => {
+      sliderVal = Number(e.target.value);
+      updateStageReadout();
+      rebuildCurrent3D();
+    });
+    document.getElementById('play-pause-btn').addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      document.getElementById('play-pause-btn').innerHTML = isPlaying
+        ? '<i data-lucide="pause" class="w-4 h-4 fill-current"></i>'
+        : '<i data-lucide="play" class="w-4 h-4 fill-current"></i>';
+      lucide.createIcons();
+    });
+
+    // =========================================================================
+    // UNIFIED CUET PG & UPSC MCQ MODAL (Identical to Unit 1 & Unit 2)
+    // =========================================================================
+    let mcqScope = 'all';
+    let mcqExam = 'ALL';
+    let mcqIdx = 0;
+    let mcqAnswers = {};
+
+    function getFilteredMcqs() {
+      const activeId = TOPICS[currentTopicIdx].id;
+      return MCQ_BANK.filter(item => {
+        if (mcqScope === 'topic' && item.topicId !== activeId) return false;
+        if (mcqExam === 'DATED_PYQ') { if (!item.year) return false; }
+        else if (mcqExam !== 'ALL' && item.exam !== mcqExam) return false;
+        return true;
+      });
+    }
+
+    function updateMcqScore() {
+      const attempted = Object.keys(mcqAnswers).length;
+      let correct = 0;
+      for (const [qid, chosen] of Object.entries(mcqAnswers)) {
+        const q = MCQ_BANK.find(x => x.id === qid);
+        if (q && q.ans === chosen) correct++;
+      }
+      document.getElementById('mcq-score-pill').textContent = `Score: ${correct} / ${attempted}`;
+    }
+
+    function renderMcq() {
+      const list = getFilteredMcqs();
+      updateMcqScore();
+      const optBox = document.getElementById('mcq-options');
+      const expBox = document.getElementById('mcq-explanation');
+      if (!list.length) {
+        document.getElementById('mcq-counter').textContent = '0 questions';
+        document.getElementById('mcq-question').textContent = 'No questions match this filter for the current model. Switch to "All 17 Models" or "All Exams".';
+        optBox.innerHTML = '';
+        expBox.classList.add('hidden');
+        return;
+      }
+      if (mcqIdx >= list.length) mcqIdx = 0;
+      if (mcqIdx < 0) mcqIdx = list.length - 1;
+      const item = list[mcqIdx];
+      const topicObj = TOPICS.find(t => t.id === item.topicId);
+
+      document.getElementById('mcq-exam-badge').textContent = item.tag || item.exam;
+      document.getElementById('mcq-topic-badge').textContent = topicObj ? `${topicObj.id}. ${topicObj.title}` : `Model ${item.topicId}`;
+      document.getElementById('mcq-counter').textContent = `Question ${mcqIdx + 1} of ${list.length}`;
+      document.getElementById('mcq-question').textContent = item.q;
+
+      const chosen = mcqAnswers[item.id];
+      const answered = chosen !== undefined;
+      optBox.innerHTML = '';
+      item.options.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        let cls = 'w-full text-left px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-medium transition-colors flex items-start gap-2.5 ';
+        if (!answered) {
+          cls += 'bg-white hover:bg-[#F5E6D3]/60 border-[#E2D6C3] text-slate-800';
+        } else if (i === item.ans) {
+          cls += 'bg-[#6BAF5D]/15 border-[#6BAF5D] text-[#2f6327] font-semibold';
+        } else if (i === chosen) {
+          cls += 'bg-rose-50 border-rose-400 text-rose-800';
+        } else {
+          cls += 'bg-white/60 border-[#E7DEC8] text-slate-500';
+        }
+        btn.className = cls;
+        btn.innerHTML = `<span class="w-5 h-5 rounded-full bg-[#F5E6D3] text-[#7c4d2b] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${String.fromCharCode(65 + i)}</span><span>${opt}</span>`;
+        btn.addEventListener('click', () => {
+          mcqAnswers[item.id] = i;
+          renderMcq();
+        });
+        optBox.appendChild(btn);
+      });
+
+      if (answered) {
+        expBox.classList.remove('hidden');
+        document.getElementById('mcq-result-heading').textContent = chosen === item.ans ? 'Correct! Explanation:' : 'Incorrect — Explanation:';
+        document.getElementById('mcq-explanation-text').textContent = item.exp;
+      } else {
+        expBox.classList.add('hidden');
+      }
+    }
+
+    function syncScopeButtons() {
+      document.getElementById('mcq-scope-topic').className = mcqScope === 'topic'
+        ? 'px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors'
+        : 'px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors';
+      document.getElementById('mcq-scope-all').className = mcqScope === 'all'
+        ? 'px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors'
+        : 'px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors';
+    }
+
+    document.getElementById('open-mcq-btn').addEventListener('click', () => {
+      document.getElementById('mcq-modal').classList.remove('hidden');
+      syncScopeButtons();
+      renderMcq();
+    });
+    document.getElementById('close-mcq-btn').addEventListener('click', () => {
+      document.getElementById('mcq-modal').classList.add('hidden');
+    });
+    document.getElementById('mcq-scope-topic').addEventListener('click', () => { mcqScope = 'topic'; mcqIdx = 0; syncScopeButtons(); renderMcq(); });
+    document.getElementById('mcq-scope-all').addEventListener('click', () => { mcqScope = 'all'; mcqIdx = 0; syncScopeButtons(); renderMcq(); });
+    document.getElementById('mcq-exam-filter').addEventListener('change', (e) => { mcqExam = e.target.value; mcqIdx = 0; renderMcq(); });
+    document.getElementById('mcq-reset-btn').addEventListener('click', () => { mcqAnswers = {}; renderMcq(); });
+    document.getElementById('mcq-prev-btn').addEventListener('click', () => { mcqIdx--; renderMcq(); });
+    document.getElementById('mcq-next-btn').addEventListener('click', () => { mcqIdx++; renderMcq(); });
+    document.getElementById('mcq-view-3d-btn').addEventListener('click', () => {
+      const list = getFilteredMcqs();
+      if (list[mcqIdx]) {
+        const tIdx = TOPICS.findIndex(t => t.id === list[mcqIdx].topicId);
+        if (tIdx >= 0) selectTopic(tIdx);
+      }
+      document.getElementById('mcq-modal').classList.add('hidden');
+    });
+
+    // =========================================================================
+    // ANIMATION LOOP & RESIZE
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let elapsed = 0;
+
+    function projectPins() {
+      if (!showLabels) return;
+      const w = container.clientWidth, h = container.clientHeight;
+      pinElements.forEach(({ el, feat }) => {
+        const v = new THREE.Vector3(feat.pos[0], feat.pos[1], feat.pos[2]).project(camera);
+        if (v.z > 1) { el.style.opacity = '0'; return; }
+        el.style.opacity = '1';
+        el.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+        el.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+      });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      if (isPlaying) {
+        elapsed += dt;
+        update3DProcess(elapsed);
+      }
+      if (autoRotate && !isDragging) {
+        camTheta += dt * 0.28;
+        updateCamera();
+      }
+      if (beaconGroup.visible) {
+        const pulse = 1 + Math.sin(performance.now() * 0.006) * 0.35;
+        beaconRing.scale.set(pulse, pulse, 1);
+      }
+      projectPins();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      const w = container.clientWidth, h = Math.max(container.clientHeight, 1);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+
+    // Initialize
+    lucide.createIcons();
+    selectTopic(0);
+    animate();
+  </script>
+</body>
+</html>

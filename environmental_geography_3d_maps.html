@@ -1,0 +1,1998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>3D Interactive Environmental Geography Atlas (21 Models · 146–166)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden;
+      font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+      background: #F9FAFB; color: #1E293B; user-select: none;
+    }
+    #canvas-container {
+      position: relative; width: 100%; height: 100%; overflow: hidden;
+      background: linear-gradient(180deg, #A7D8FF 0%, #D9EEFF 48%, #F5E6D3 100%);
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    #labels-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .pin-label {
+      position: absolute; transform: translate(-50%, -100%);
+      pointer-events: auto; cursor: pointer;
+      background: rgba(249, 250, 251, 0.95); backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(107, 175, 93, 0.72); color: #1E293B;
+      font-family: 'Poppins', sans-serif; font-size: 11px; font-weight: 600;
+      padding: 4px 10px; border-radius: 9999px; white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(30, 41, 59, 0.14);
+      transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+    }
+    .pin-label:hover { transform: translate(-50%, -108%) scale(1.06); border-color: #6BAF5D; background: #ffffff; }
+    .pin-label.active {
+      background: #6BAF5D; color: #ffffff; border-color: #46823b;
+      box-shadow: 0 8px 20px rgba(107, 175, 93, 0.45); z-index: 5;
+    }
+    .pin-label.active::after { border-color: #46823b transparent transparent transparent; }
+    .pin-label::after {
+      content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
+      border-width: 5px 4px 0 4px; border-style: solid;
+      border-color: rgba(107, 175, 93, 0.8) transparent transparent transparent;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(181, 122, 78, 0.28); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(181, 122, 78, 0.48); }
+    input[type="range"] { accent-color: #6BAF5D; }
+    #case-diagram-container svg, #diagram-modal-body svg { width: 100%; height: 100%; max-height: 100%; display: block; }
+    @keyframes mapPulse { 0% { r: 4; opacity: 0.9; } 100% { r: 12; opacity: 0; } }
+    .map-pulse { animation: mapPulse 1.8s ease-out infinite; }
+    /* Unified Mobile & Desktop Responsive Stylesheet for 3D Geography Atlases */
+/* =====================================================================
+       UNIFIED MOBILE & CROSS-DEVICE RESPONSIVE CSS (PHONES, TABLETS, DESKTOP)
+       ===================================================================== */
+    html, body {
+      height: 100dvh;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      height: 100dvh !important;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    #canvas-container, #canvas-container canvas {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    #info-panel, #topic-list, #mcq-modal .overflow-y-auto {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Tablet & Phone Drawer Adjustments */
+    @media (max-width: 1023px) {
+      #sidebar {
+        width: min(84vw, 310px);
+        max-width: 88vw;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+    }
+
+    /* Phone Portrait & Narrow Screens (< 768px) */
+    @media (max-width: 767px) {
+      header {
+        height: auto !important;
+        min-height: 3.25rem;
+        padding: 0.45rem 0.65rem !important;
+        gap: 0.4rem !important;
+      }
+      header > div:last-child {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        max-width: 58vw;
+        padding-bottom: 1px;
+      }
+      header > div:last-child::-webkit-scrollbar { display: none; }
+      header button {
+        min-height: 34px;
+        min-width: 34px;
+        flex-shrink: 0;
+      }
+      #topic-title {
+        font-size: 0.82rem !important;
+        max-width: 36vw;
+      }
+      #topic-badge {
+        font-size: 9px !important;
+        padding: 2px 7px !important;
+      }
+      /* Compact horizontally scrollable subtype pills */
+      #subtype-bar {
+        top: 0.5rem !important;
+        left: 0.5rem !important;
+        right: 6.8rem !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+      }
+      #subtype-bar::-webkit-scrollbar { display: none; }
+      #subtype-bar button {
+        white-space: nowrap;
+        font-size: 10.5px !important;
+        padding: 5px 10px !important;
+      }
+      /* Study Notes & Feature Note Card become clean mobile panels */
+      #info-panel, #feature-note-card {
+        width: calc(100vw - 1.25rem) !important;
+        max-width: calc(100vw - 1.25rem) !important;
+        max-height: 56dvh !important;
+        border-radius: 1rem !important;
+        padding: 0.75rem !important;
+      }
+      #case-diagram-container {
+        height: 7.5rem !important;
+      }
+      #example-map-container {
+        height: 6.25rem !important;
+      }
+      /* Compact 3D feature name tags for smaller screens */
+      .pin-label {
+        font-size: 9.5px !important;
+        padding: 3px 8px !important;
+        max-width: 44vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      /* Bottom process slider & legend bar with safe-area padding */
+      #canvas-container > div.absolute.bottom-3 {
+        bottom: max(0.5rem, env(safe-area-inset-bottom, 0.5rem)) !important;
+        left: 0.5rem !important;
+        right: 0.5rem !important;
+        gap: 0.4rem !important;
+      }
+      #canvas-container > div.absolute.bottom-3 > div:first-child {
+        padding: 0.5rem 0.75rem !important;
+        border-radius: 1rem !important;
+      }
+      #legend-panel {
+        max-width: calc(100vw - 1rem) !important;
+        width: 100%;
+        padding: 0.55rem 0.75rem !important;
+      }
+      /* Touch-friendly MCQ & Diagram Modals */
+      #mcq-modal, #diagram-modal {
+        padding: 0.5rem !important;
+        align-items: flex-end !important;
+      }
+      #mcq-modal > div, #diagram-modal > div {
+        max-height: 92dvh !important;
+        border-radius: 1.25rem 1.25rem 0.85rem 0.85rem !important;
+      }
+      #mcq-options button {
+        padding: 0.65rem 0.75rem !important;
+        min-height: 44px;
+      }
+    }
+
+  </style>
+</head>
+<body class="flex h-screen w-screen overflow-hidden bg-[#F9FAFB] text-slate-800">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 z-30 bg-slate-900/35 backdrop-blur-sm hidden lg:hidden"></div>
+
+  <!-- Sidebar Navigation -->
+  <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 sm:w-80 bg-[#F9FAFB] border-r border-[#E7DEC8] flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-sm">
+    <div class="p-4 border-b border-[#EFE6D5] flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-[#6BAF5D] text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="globe-2" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h1 class="text-sm font-bold tracking-tight text-slate-900 leading-tight">EnviroAtlas 3D</h1>
+          <p class="text-[11px] text-[#B57A4E] font-medium">21 Environmental Models (146–166)</p>
+        </div>
+      </div>
+      <button id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-full text-slate-500 hover:text-slate-900 hover:bg-[#F5E6D3]" aria-label="Close menu">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Search Filter -->
+    <div class="p-3 border-b border-[#EFE6D5]">
+      <div class="relative">
+        <i data-lucide="search" class="w-3.5 h-3.5 text-[#B57A4E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input id="topic-search" type="text" placeholder="Search 21 environmental models..." class="w-full bg-[#F5E6D3]/55 border border-[#E5D4BD] rounded-full pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-500 focus:outline-none focus:border-[#6BAF5D] focus:bg-white transition-colors" />
+      </div>
+    </div>
+
+    <!-- Topic List -->
+    <a href="index.html" style="display:block;margin:8px 12px 0;padding:8px 12px;border-radius:12px;background:#F5E6D3;color:#7c4d2b;text-decoration:none;flex:none;font:600 12px Poppins,system-ui,sans-serif">← All subjects</a>
+    <nav id="topic-list" class="flex-1 overflow-y-auto p-2.5 space-y-3"></nav>
+    <div class="px-4 py-2.5 border-t border-[#EFE6D5] bg-[#F5E6D3]/35 text-[10.5px] text-slate-600 flex items-center justify-between gap-2 shrink-0">
+      <span class="font-semibold text-[#7c4d2b] truncate">Founded by Ankush Singh Adhikari</span>
+      <span class="text-slate-500 shrink-0">&copy; 2026</span>
+    </div>
+  </aside>
+
+  <!-- Main 3D Viewport Area -->
+  <main class="flex-1 flex flex-col min-w-0 h-full relative">
+
+    <!-- Top Header Bar -->
+    <header class="h-14 shrink-0 px-3 sm:px-5 bg-[#F9FAFB]/95 backdrop-blur border-b border-[#E7DEC8] flex items-center justify-between gap-2 z-20">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="open-sidebar-btn" class="lg:hidden p-2 rounded-full bg-[#F5E6D3] text-slate-700 hover:bg-[#ead4b8] shrink-0" aria-label="Open menu">
+          <i data-lucide="menu" class="w-4 h-4"></i>
+        </button>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="topic-badge" class="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#6BAF5D]/15 text-[#46823b] border border-[#6BAF5D]/35 shrink-0">146 / 166</span>
+            <h2 id="topic-title" class="text-sm sm:text-base font-bold text-slate-900 truncate">Environment Components</h2>
+          </div>
+          <p id="topic-subtitle" class="text-[11px] text-slate-500 truncate hidden sm:block">Lithosphere, hydrosphere, atmosphere, biosphere</p>
+        </div>
+      </div>
+
+      <!-- Quick Controls -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="prev-topic-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 flex items-center justify-center shadow-sm transition-colors" title="Previous model">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i><span class="sr-only">Prev</span>
+        </button>
+        <button id="next-topic-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 flex items-center justify-center shadow-sm transition-colors" title="Next model">
+          <i data-lucide="arrow-right" class="w-4 h-4"></i><span class="sr-only">Next</span>
+        </button>
+        <div class="w-px h-5 bg-[#E7DEC8] mx-1 hidden sm:block"></div>
+        <button id="open-mcq-btn" class="px-3.5 py-1.5 rounded-full bg-[#B57A4E] hover:bg-[#9c663e] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors" title="Practice CUET PG & UPSC PYQs">
+          <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i>
+          <span>MCQs</span>
+        </button>
+        <button id="toggle-labels-btn" class="px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle 3D feature labels">
+          <i data-lucide="tag" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Labels</span>
+        </button>
+        <button id="toggle-wireframe-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#6BAF5D]/40 text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle wireframe">
+          <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Mesh</span>
+        </button>
+        <button id="toggle-autorotate-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle smooth auto-rotation">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Spin</span>
+        </button>
+        <button id="reset-camera-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Reset 3D camera">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Reset</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 3D Canvas & Overlays -->
+    <div id="canvas-container" class="flex-1">
+      <div id="labels-layer"></div>
+
+      <!-- Subtype / Stage Selector Pills -->
+      <div id="subtype-bar" class="absolute top-3 left-3 right-3 sm:right-auto z-10 flex flex-wrap gap-1.5 pointer-events-auto"></div>
+
+      <!-- Info Drawer Toggle & Panel -->
+      <div class="absolute top-3 right-3 z-10 flex flex-col items-end gap-2 max-w-xs sm:max-w-sm">
+        <button id="toggle-info-btn" class="px-3 py-1.5 rounded-full bg-[#F9FAFB]/95 backdrop-blur border border-[#E2D6C3] hover:border-[#6BAF5D] text-xs font-semibold text-slate-700 flex items-center gap-1.5 shadow-md transition-colors">
+          <i data-lucide="book-open" class="w-3.5 h-3.5 text-[#6BAF5D]"></i>
+          <span>Study Notes</span>
+        </button>
+        <div id="feature-note-card" class="hidden w-72 sm:w-80 bg-[#F5E6D3]/95 backdrop-blur-md border-2 border-[#6BAF5D] rounded-2xl p-3.5 shadow-xl text-xs space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#6BAF5D] animate-pulse"></span>
+              <h4 id="feature-note-title" class="font-bold text-slate-900 text-xs">Selected Feature</h4>
+            </div>
+            <button id="close-feature-note" class="p-1 rounded-full hover:bg-white/70 text-slate-600" title="Clear highlight">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <p id="feature-note-body" class="text-slate-700 leading-relaxed"></p>
+        </div>
+        <div id="info-panel" class="hidden w-72 sm:w-80 max-h-[72vh] overflow-y-auto bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl p-3.5 shadow-xl text-xs space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <h3 id="info-heading" class="font-bold text-slate-900 text-sm">Environment Components</h3>
+            <span id="info-category" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F5E6D3] text-[#8d5b34] shrink-0">Systems & Geographical Thought</span>
+          </div>
+          <!-- 2D Classic B&W Textbook Ink Diagram -->
+          <div class="rounded-xl bg-white border border-[#E7DEC8] overflow-hidden shadow-xs">
+            <div class="px-2.5 py-1 bg-[#F5E6D3]/55 border-b border-[#EFE6D5] flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34]">2D Textbook Ink Diagram</span>
+              <div class="flex items-center gap-2">
+                <button id="replay-diagram-btn" class="text-[10px] font-semibold text-[#B57A4E] hover:text-[#8d5b34] flex items-center gap-1" title="Replay step-by-step ink drawing">
+                  <i data-lucide="pen-tool" class="w-3 h-3"></i>
+                  <span>Draw</span>
+                </button>
+                <button id="expand-diagram-btn" class="text-[10px] font-semibold text-[#6BAF5D] hover:text-[#46823b] flex items-center gap-1" title="Enlarge diagram">
+                  <i data-lucide="maximize-2" class="w-3 h-3"></i>
+                  <span>Zoom</span>
+                </button>
+              </div>
+            </div>
+            <div id="case-diagram-container" class="w-full h-40 flex items-center justify-center p-1.5 bg-white"></div>
+          </div>
+          <!-- Real-World Example + Vector Location Map -->
+          <div class="rounded-xl bg-white border border-[#E7DEC8] overflow-hidden shadow-xs">
+            <div class="px-2.5 py-1 bg-[#F5E6D3]/55 border-b border-[#EFE6D5] flex items-center justify-between gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34] flex items-center gap-1">
+                <i data-lucide="map-pin" class="w-3 h-3 text-[#6BAF5D]"></i>
+                World Example
+              </span>
+              <span id="example-place-tag" class="text-[10px] font-semibold text-slate-700 truncate"></span>
+            </div>
+            <div id="example-map-container" class="w-full h-28 bg-[#dbeefe] relative flex items-center justify-center overflow-hidden"></div>
+            <p id="example-note" class="px-2.5 py-1.5 text-[10.5px] text-slate-600 bg-[#F9FAFB] border-t border-[#EFE6D5] leading-snug"></p>
+          </div>
+          <p id="info-description" class="text-slate-600 leading-relaxed"></p>
+          <div id="info-stage-note" class="rounded-xl px-2.5 py-2 bg-[#F5E6D3]/50 border border-[#E7DEC8] text-[10.5px] text-slate-700 leading-snug"></div>
+          <div id="info-terms" class="pt-2 border-t border-[#EFE6D5] flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Control Bar -->
+      <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pointer-events-none">
+        <div class="pointer-events-auto bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl px-4 py-2.5 flex items-center gap-3 shadow-lg max-w-md w-full sm:w-auto flex-1">
+          <button id="play-pause-btn" class="w-9 h-9 rounded-full bg-[#6BAF5D] hover:bg-[#5ca04f] text-white flex items-center justify-center shrink-0 shadow-sm transition-colors" title="Play / Pause live environmental process">
+            <i data-lucide="pause" class="w-4 h-4 fill-current"></i>
+          </button>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between text-[11px] mb-1 gap-2">
+              <span id="slider-label" class="font-semibold text-slate-700 truncate">Process Evolution</span>
+              <span id="slider-value" class="font-semibold text-[#6BAF5D] shrink-0">65% · Stage 2</span>
+            </div>
+            <input id="process-slider" type="range" min="0" max="100" value="65" class="w-full h-1.5 bg-[#E7DEC8] rounded-lg cursor-pointer" />
+          </div>
+        </div>
+
+        <div class="pointer-events-auto flex flex-col items-end gap-2">
+          <!-- Interactive Map Legend -->
+          <div id="legend-wrapper" class="flex flex-col items-end gap-1.5">
+            <div id="legend-panel" class="hidden bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl px-3.5 py-2.5 shadow-lg max-w-[260px] sm:max-w-xs">
+              <div class="flex items-center justify-between gap-3 mb-1.5 pb-1 border-b border-[#EFE6D5]">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34] flex items-center gap-1.5">
+                  <i data-lucide="layers" class="w-3 h-3 text-[#6BAF5D]"></i>
+                  Map Legend
+                </span>
+                <button id="toggle-legend-btn" class="text-[10px] font-semibold text-slate-500 hover:text-slate-900">Hide</button>
+              </div>
+              <div id="legend-items" class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] text-slate-700"></div>
+            </div>
+            <button id="show-legend-btn" class="px-3 py-1 rounded-full bg-[#F9FAFB]/95 border border-[#E7DEC8] hover:border-[#6BAF5D] text-[11px] font-semibold text-slate-700 shadow-md flex items-center gap-1.5">
+              <i data-lucide="layers" class="w-3 h-3 text-[#6BAF5D]"></i>
+              <span>Legend</span>
+            </button>
+          </div>
+
+          <div class="hidden md:flex items-center gap-2 bg-[#F9FAFB]/90 backdrop-blur border border-[#E7DEC8] rounded-full px-3.5 py-1.5 text-[11px] font-medium text-slate-600 shadow-md">
+            <i data-lucide="mouse" class="w-3.5 h-3.5 text-[#B57A4E]"></i>
+            <span>Drag to orbit · Scroll to zoom · Right-drag to pan</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CUET PG & UPSC MCQ Practice Modal -->
+    <div id="mcq-modal" class="fixed inset-0 z-50 hidden bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+      <div class="bg-[#F9FAFB] border border-[#E7DEC8] rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="px-5 py-4 bg-[#F5E6D3]/60 border-b border-[#E7DEC8] flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-[#B57A4E] text-white flex items-center justify-center shrink-0 shadow-sm">
+              <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-sm sm:text-base font-bold text-slate-900 truncate">CUET PG &amp; UPSC Environmental Geography PYQs</h3>
+              <p class="text-[11px] text-[#8d5b34] font-medium truncate">Verified CUET PG &amp; UPSC CSE PYQs &amp; practice across all 21 models (146–166)</p>
+            </div>
+          </div>
+          <button id="close-mcq-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-600 flex items-center justify-center shrink-0" aria-label="Close MCQs">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="px-5 py-3 bg-white border-b border-[#EFE6D5] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="mcq-scope-topic" class="px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors">Current Model</button>
+            <button id="mcq-scope-all" class="px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors">All 21 Models</button>
+            <span class="w-px h-4 bg-[#E7DEC8] mx-0.5"></span>
+            <select id="mcq-exam-filter" class="bg-[#F9FAFB] border border-[#E2D6C3] rounded-full px-3 py-1 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#6BAF5D]">
+              <option value="ALL">All Exams</option>
+              <option value="CUET PG">CUET PG Geography</option>
+              <option value="UPSC">UPSC CSE</option>
+              <option value="DATED_PYQ">Verified Dated PYQs Only</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="mcq-score-pill" class="px-2.5 py-1 rounded-full bg-[#6BAF5D]/15 text-[#46823b] font-semibold">Score: 0 / 0</span>
+            <button id="mcq-reset-btn" class="text-[11px] font-medium text-[#B57A4E] hover:underline">Reset</button>
+          </div>
+        </div>
+
+        <div class="p-5 overflow-y-auto flex-1 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span id="mcq-exam-badge" class="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#B57A4E]/15 text-[#8d5b34] border border-[#B57A4E]/30">CUET PG PYQ</span>
+              <span id="mcq-topic-badge" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#A7D8FF]/40 text-sky-900">Environment Components</span>
+            </div>
+            <span id="mcq-counter" class="text-xs font-semibold text-slate-500">Question 1 of 3</span>
+          </div>
+
+          <p id="mcq-question" class="text-sm sm:text-[15px] font-semibold text-slate-900 leading-relaxed whitespace-pre-line"></p>
+          <div id="mcq-options" class="space-y-2.5"></div>
+
+          <div id="mcq-explanation" class="hidden rounded-2xl p-4 bg-[#F5E6D3]/55 border border-[#E5D4BD] text-xs space-y-1.5">
+            <div id="mcq-result-heading" class="font-bold text-slate-900">Explanation</div>
+            <p id="mcq-explanation-text" class="text-slate-700 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <div class="px-5 py-3.5 bg-white border-t border-[#EFE6D5] flex items-center justify-between gap-2">
+          <button id="mcq-view-3d-btn" class="px-3.5 py-1.5 rounded-full bg-[#F5E6D3] hover:bg-[#ebd4b7] text-[#7c4d2b] text-xs font-semibold flex items-center gap-1.5 transition-colors">
+            <i data-lucide="box" class="w-3.5 h-3.5"></i>
+            <span>View 3D Model</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <button id="mcq-prev-btn" class="px-3.5 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-semibold transition-colors">Previous</button>
+            <button id="mcq-next-btn" class="px-4 py-1.5 rounded-full bg-[#6BAF5D] hover:bg-[#5b9b4e] text-white text-xs font-semibold transition-colors">Next Question</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Enlarged 2D Diagram Modal -->
+    <div id="diagram-modal" class="fixed inset-0 z-50 hidden bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-[#F9FAFB] border border-[#E7DEC8] rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden">
+        <div class="px-5 py-3.5 bg-[#F5E6D3]/60 border-b border-[#E7DEC8] flex items-center justify-between">
+          <div>
+            <h3 id="diagram-modal-title" class="text-sm sm:text-base font-bold text-slate-900">2D Textbook Ink Diagram</h3>
+            <p class="text-[11px] text-[#8d5b34] font-medium">Classic B&amp;W environmental geography diagram</p>
+          </div>
+          <button id="close-diagram-modal" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-600 flex items-center justify-center" aria-label="Close diagram">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div id="diagram-modal-body" class="p-4 sm:p-6 bg-white flex items-center justify-center min-h-[280px]"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const TOPICS = [{"id": "146", "num": "146", "title": "Environment Components", "category": "Systems & Geographical Thought", "subtypes": ["Four Earth Spheres", "Biosphere Intersection & Flux"], "sliderLabel": "Sphere Coupling Intensity", "sliderUnit": "%", "sliderDefault": 70, "summary": "Earth's total environment comprises four interacting open spheres: Lithosphere (solid crust/soil), Hydrosphere (water), Atmosphere (gases), and Biosphere (living organisms at their overlap).", "processes": ["Stage 1 (Abiotic Spheres): Lithosphere provides minerals, Hydrosphere supplies water, and Atmosphere delivers oxygen, CO₂, and climate.", "Stage 2 (Biosphere Interface): Life thrives in the narrow ~20 km zone where air, water, and land overlap.", "Stage 3 (Continuous Matter-Energy Exchange): Weathering, photosynthesis, and evaporation continuously couple all four spheres."], "legend": [{"color": "#B57A4E", "label": "Lithosphere (Crust & Soil)"}, {"color": "#0284C7", "label": "Hydrosphere (Oceans/Rivers)"}, {"color": "#38BDF8", "label": "Atmosphere (Air Envelope)"}, {"color": "#6BAF5D", "label": "Biosphere (Living Zone)"}], "features": [{"pos": [-3.2, -1.2, 0.3], "title": "Lithosphere", "note": "Solid outer crust and soils supplying mineral nutrients and landforms."}, {"pos": [3.2, -1.2, 0.3], "title": "Hydrosphere", "note": "Oceans, glaciers, rivers, lakes, and groundwater covering ~71% of Earth."}, {"pos": [0.0, 2.6, 0.3], "title": "Atmosphere", "note": "Gaseous envelope (N₂, O₂, CO₂, O₃) shielding life from UV and driving weather."}, {"pos": [0.0, 0.0, 0.5], "title": "Biosphere", "note": "Living realm emerging at the dynamic intersection of lithosphere, hydrosphere, and atmosphere."}]}, {"id": "147", "num": "147", "title": "Human-Environment Relationship", "category": "Systems & Geographical Thought", "subtypes": ["Dependency, Adaptation & Modification", "Historical Paradigm Shift"], "sliderLabel": "Technological Mediation", "sliderUnit": "%", "sliderDefault": 68, "summary": "Human societies interact with nature through three core modes — Dependency (relying on natural resources), Adaptation (adjusting livelihoods/clothing/housing to climate), and Modification (dams, agriculture, cities).", "processes": ["Stage 1 (Dependency): Early foraging societies depended directly on seasonal wild flora, fauna, and water.", "Stage 2 (Adaptation): Pastoralism, terrace farming, and vernacular architecture adapted to harsh mountain, desert, and Arctic environments.", "Stage 3 (Modification): Industrial technology reshapes rivers, land cover, and even global climate."], "legend": [{"color": "#6BAF5D", "label": "Natural Environment"}, {"color": "#38BDF8", "label": "Adaptation Feedback"}, {"color": "#B57A4E", "label": "Human Modification"}, {"color": "#F59E0B", "label": "Resource Dependency"}], "features": [{"pos": [-4.0, 0.8, 0.3], "title": "Dependency", "note": "Direct reliance on air, freshwater, soil fertility, timber, and ecosystem services."}, {"pos": [0.0, 1.8, 0.3], "title": "Adaptation", "note": "Cultural/biological adjustments (igloos, stilt houses, transhumance) to physical constraints."}, {"pos": [4.0, 0.8, 0.3], "title": "Modification", "note": "Deliberate transformation via irrigation canals, dams, greenhouses, and urbanization."}, {"pos": [0.0, -1.4, 0.3], "title": "Feedback Loop", "note": "Environmental modification triggers ecological feedbacks (floods, warming) requiring new adaptation."}]}, {"id": "148", "num": "148", "title": "Environmental Determinism", "category": "Systems & Geographical Thought", "subtypes": ["One-Way Physical Control", "Climatic & Terrain Constraints"], "sliderLabel": "Environmental Dominance", "sliderUnit": "%", "sliderDefault": 74, "summary": "Environmental Determinism (Friedrich Ratzel, Ellen Churchill Semple, Ellsworth Huntington) argued that physical geography (climate, relief, soil) unilaterally controls human culture, economy, and behavior.", "processes": ["Stage 1 (Physical Primacy): Climate, topography, and soils are treated as active, supreme determinants.", "Stage 2 (Unidirectional Arrow): Nature dictates settlement, diet, architecture, and economic activity.", "Stage 3 (Critique): Overlooks human agency, innovation, and why similar environments yield vastly different cultures."], "legend": [{"color": "#15803D", "label": "Physical Environment (Active)"}, {"color": "#EF4444", "label": "One-Way Causal Control"}, {"color": "#B57A4E", "label": "Human Society (Passive)"}, {"color": "#38BDF8", "label": "Climate & Relief Drivers"}], "features": [{"pos": [-4.2, 0.8, 0.3], "title": "Physical Environment", "note": "Treated as the primary active driver shaping human traits and economies."}, {"pos": [0.0, 0.8, 0.3], "title": "Unidirectional Control", "note": "One-way causal flow: Nature -> Human Culture (little room for human agency)."}, {"pos": [4.2, 0.8, 0.3], "title": "Passive Human Response", "note": "Semple (1911) famously wrote 'Man is a product of the Earth's surface'."}, {"pos": [0.0, -1.4, 0.3], "title": "Key Proponents", "note": "Humboldt, Ritter, Friedrich Ratzel (Anthropogeographie), E.C. Semple, E. Huntington."}]}, {"id": "149", "num": "149", "title": "Possibilism", "category": "Systems & Geographical Thought", "subtypes": ["Human Choice & Opportunities", "Cultural Landscape Creation"], "sliderLabel": "Human Innovation Level", "sliderUnit": "%", "sliderDefault": 72, "summary": "Possibilism (Paul Vidal de la Blache, Lucien Febvre) holds that 'there are no necessities, but everywhere possibilities; and man, as master of these possibilities, is the judge of their use.'", "processes": ["Stage 1 (Environmental Menu): Physical landscape offers a range of latent opportunities rather than rigid commands.", "Stage 2 (Cultural & Tech Selection): Societies choose among options using technology, institutions, and traditions (genre de vie).", "Stage 3 (Humanized Landscape): Polders in the Netherlands, desert cities, and alpine tunnels exemplify possibilism."], "legend": [{"color": "#6BAF5D", "label": "Environmental Possibilities"}, {"color": "#2563EB", "label": "Human Choice & Tech"}, {"color": "#F59E0B", "label": "Multiple Pathways"}, {"color": "#B57A4E", "label": "Cultural Landscape"}], "features": [{"pos": [-4.2, 0.6, 0.3], "title": "Natural Opportunities", "note": "Environment acts as an advisor offering multiple possibilities, not a dictator."}, {"pos": [0.0, 1.4, 0.3], "title": "Active Human Agent", "note": "Vidal de la Blache emphasized 'genre de vie' (way of life) and cultural choice."}, {"pos": [4.2, 0.8, 0.3], "title": "Diverse Outcomes", "note": "Identical environments can support agriculture, tourism, industry, or conservation."}, {"pos": [0.0, -1.5, 0.3], "title": "Lucien Febvre (1922)", "note": "Coined the term 'Possibilism' in contrast to strict German determinism."}]}, {"id": "150", "num": "150", "title": "Neo-Determinism", "category": "Systems & Geographical Thought", "subtypes": ["Griffith Taylor Stop-and-Go", "Carrying Capacity Corridor"], "sliderLabel": "Traffic Signal Pace", "sliderUnit": "%", "sliderDefault": 66, "summary": "Griffith Taylor's Neo-Determinism ('Stop-and-Go Determinism', 1920s) bridges determinism and possibilism: humanity acts like a traffic controller who can speed up, slow down, or pause development — but cannot permanently defy nature's direction.", "processes": ["Stage 1 (Red — Stop): Ecological limits warn against reckless exploitation (e.g., over-pumping dryland aquifers).", "Stage 2 (Amber — Caution): Societies pause to assess carrying capacity and adjust technology.", "Stage 3 (Green — Go Within Limits): Sustainable development advances safely along nature's broad pathways."], "legend": [{"color": "#EF4444", "label": "Red: Ecological Limit (Stop)"}, {"color": "#F59E0B", "label": "Amber: Caution / Assess"}, {"color": "#22C55E", "label": "Green: Sustainable Go"}, {"color": "#64748B", "label": "Human Traffic Controller"}], "features": [{"pos": [0.0, 2.2, 0.3], "title": "Red Signal (Limits)", "note": "Nature sets overarching ecological boundaries that cannot be ignored without crisis."}, {"pos": [0.0, 1.0, 0.3], "title": "Amber Signal (Planning)", "note": "Middle path balancing environmental conservation with economic needs."}, {"pos": [0.0, -0.2, 0.3], "title": "Green Signal (Agency)", "note": "Humans regulate the pace and timing of development within safe limits."}, {"pos": [-4.2, -1.2, 0.3], "title": "Griffith Taylor", "note": "Formulated Stop-and-Go Determinism studying Australia's arid settlement limits."}]}, {"id": "151", "num": "151", "title": "DPSIR Framework", "category": "Assessment, Waste & Sustainability", "subtypes": ["Causal Chain (D→P→S→I→R)", "Policy Response Feedbacks"], "sliderLabel": "Assessment Cycle Flow", "sliderUnit": "%", "sliderDefault": 70, "summary": "Adopted by the European Environment Agency (EEA) and UNEP, the DPSIR causal framework links socio-economic Drivers → environmental Pressures → State of environment → Impacts → societal Responses.", "processes": ["Stage 1 (Drivers → Pressures): Population growth, transport, and industry (D) generate emissions, waste, and land clearing (P).", "Stage 2 (State → Impacts): Air/water quality degrades (S), causing health burdens, crop loss, and biodiversity decline (I).", "Stage 3 (Responses): Laws, green tech, and restoration (R) feed back to modify Drivers, Pressures, State, and Impacts."], "legend": [{"color": "#3B82F6", "label": "Drivers (D)"}, {"color": "#F59E0B", "label": "Pressures (P)"}, {"color": "#8B5CF6", "label": "State (S)"}, {"color": "#EF4444", "label": "Impact (I) & Response (R)"}], "features": [{"pos": [-4.4, 1.4, 0.3], "title": "Drivers (D)", "note": "Underlying socio-economic forces: energy demand, urbanization, agriculture, transport."}, {"pos": [0.0, 2.4, 0.3], "title": "Pressures (P)", "note": "Direct stresses: GHG emissions, wastewater discharge, deforestation, overfishing."}, {"pos": [4.4, 1.2, 0.3], "title": "State (S) & Impact (I)", "note": "Measurable physical/ecological condition (PM2.5, BOD) and its damage to health/ecosystems."}, {"pos": [0.0, -1.8, 0.3], "title": "Responses (R)", "note": "Policy, regulation, carbon pricing, or restoration feeding back across the loop."}]}, {"id": "152", "num": "152", "title": "Environmental Impact Assessment", "category": "Assessment, Waste & Sustainability", "subtypes": ["6-Step EIA Pipeline", "Mitigation & EMP Monitoring"], "sliderLabel": "EIA Stage Progress", "sliderUnit": "%", "sliderDefault": 70, "summary": "Environmental Impact Assessment (EIA) systematically evaluates likely ecological, social, and health impacts of a proposed project BEFORE approval — from Screening and Scoping to Mitigation and Post-Project Monitoring.", "processes": ["Stage 1 (Screening & Scoping): Determine if EIA is required (Category A/B in India's 2006 Notification) and define Terms of Reference.", "Stage 2 (Baseline & Impact Prediction): Measure existing air/water/flora/fauna and model construction/operation impacts.", "Stage 3 (Mitigation, Public Hearing & Monitoring): Prepare Environmental Management Plan (EMP), hold public consultation, and audit compliance."], "legend": [{"color": "#38BDF8", "label": "Screening & Scoping"}, {"color": "#6BAF5D", "label": "Baseline & Prediction"}, {"color": "#F59E0B", "label": "Mitigation & Public Hearing"}, {"color": "#8B5CF6", "label": "Decision & Monitoring"}], "features": [{"pos": [-5.0, 0.4, 0.3], "title": "Screening & Scoping", "note": "Filters projects requiring full EIA and sets key environmental boundaries/ToR."}, {"pos": [-1.6, 0.6, 0.3], "title": "Baseline & Prediction", "note": "Establishes pre-project air, water, noise, soil, and biodiversity data to forecast impacts."}, {"pos": [1.8, 0.8, 0.3], "title": "Mitigation & EMP", "note": "Avoid -> Minimize -> Restore -> Offset hierarchy plus mandatory public consultation."}, {"pos": [5.0, 0.6, 0.3], "title": "Monitoring & Audit", "note": "Ongoing post-clearance compliance checks verifying predicted vs. actual impacts."}]}, {"id": "153", "num": "153", "title": "Waste Management Hierarchy", "category": "Assessment, Waste & Sustainability", "subtypes": ["Inverted 6-Tier Pyramid", "Diversion from Landfill"], "sliderLabel": "Circular Preference", "sliderUnit": "%", "sliderDefault": 72, "summary": "The Waste Management Hierarchy ranks strategies from most to least environmentally preferred: Prevention (top) → Reduction → Reuse → Recycling → Energy Recovery → Safe Disposal/Landfill (last resort).", "processes": ["Stage 1 (Top Priority — Prevention & Reduction): Avoid generating waste at source through eco-design and minimal packaging.", "Stage 2 (Middle Tiers — Reuse & Recycling): Extend product life and reprocess paper, metals, glass, and plastics into new inputs.", "Stage 3 (Bottom Resort — Recovery & Disposal): Extract energy (biogas/WtE) from residuals; landfill only inert, non-recoverable waste."], "legend": [{"color": "#15803D", "label": "Prevention & Reduction"}, {"color": "#6BAF5D", "label": "Reuse"}, {"color": "#38BDF8", "label": "Recycling"}, {"color": "#EF4444", "label": "Recovery & Landfill Disposal"}], "features": [{"pos": [0.0, 2.2, 0.4], "title": "1. Prevention & Reduction", "note": "Most favoured option: eliminating waste before it is ever created."}, {"pos": [0.0, 0.9, 0.4], "title": "2. Reuse & Repair", "note": "Reusing containers, textiles, and components without reprocessing energy."}, {"pos": [0.0, -0.4, 0.4], "title": "3. Recycling & Composting", "note": "Converting sorted dry recyclables and wet organics into secondary materials."}, {"pos": [0.0, -1.8, 0.4], "title": "4. Recovery & Disposal", "note": "Least favoured: waste-to-energy incineration and engineered sanitary landfilling."}]}, {"id": "154", "num": "154", "title": "Solid Waste Management", "category": "Assessment, Waste & Sustainability", "subtypes": ["Collection, Segregation & Processing", "Sanitary Landfill Engineering"], "sliderLabel": "Segregation & Recovery", "sliderUnit": "%", "sliderDefault": 70, "summary": "Integrated Municipal Solid Waste Management (MSWM) links source segregation (wet, dry, domestic hazardous) with door-to-door collection, composting/MRF recycling, and lined sanitary landfills with leachate and methane capture.", "processes": ["Stage 1 (Source Segregation & Collection): Separating biodegradable wet waste (green), recyclables (blue), and hazardous waste at households.", "Stage 2 (Processing — Composting & MRF): Wet organics become compost/biogas; Material Recovery Facilities bale dry recyclables.", "Stage 3 (Engineered Sanitary Landfill): Impermeable HDPE/clay liners, leachate treatment, and methane gas capture protect groundwater."], "legend": [{"color": "#22C55E", "label": "Wet Organic -> Compost/Biogas"}, {"color": "#2563EB", "label": "Dry Recyclables -> MRF"}, {"color": "#EF4444", "label": "Hazardous / Rejects"}, {"color": "#64748B", "label": "Lined Sanitary Landfill"}], "features": [{"pos": [-4.8, 0.4, 0.3], "title": "Source Segregation", "note": "Separating wet, dry, and hazardous streams at home boosts recycling >3x."}, {"pos": [-1.4, 0.6, 0.3], "title": "Composting & Biomethanation", "note": "Converts organic food/garden waste (~50% of Indian MSW) into fertilizer and bio-CNG."}, {"pos": [1.8, 0.6, 0.3], "title": "Material Recovery (MRF)", "note": "Sorts plastics, paper, glass, and metals for industrial recycling."}, {"pos": [4.8, -0.6, 0.3], "title": "Sanitary Landfill", "note": "Multi-layer liner + leachate collection + methane capture preventing soil/water pollution."}]}, {"id": "155", "num": "155", "title": "Circular Economy", "category": "Assessment, Waste & Sustainability", "subtypes": ["Reduce–Reuse–Recycle–Regenerate", "Linear vs Circular Loop"], "sliderLabel": "Circularity Loop Rate", "sliderUnit": "%", "sliderDefault": 72, "summary": "Unlike the linear 'take–make–dispose' economy, a Circular Economy designs out waste and pollution, keeps products/materials in use (technical loop), and regenerates natural systems (biological loop).", "processes": ["Stage 1 (Eco-Design & Reduce): Modular, repairable products powered by renewable energy minimize virgin extraction.", "Stage 2 (Technical Loop): Share, maintain, reuse, remanufacture, and recycle metals/polymers continuously.", "Stage 3 (Biological Regeneration): Biodegradable nutrients return safely to soils, regenerating natural capital."], "legend": [{"color": "#2563EB", "label": "Technical Loop (Reuse/Recycle)"}, {"color": "#22C55E", "label": "Biological Loop (Regenerate)"}, {"color": "#F59E0B", "label": "Renewable Energy Input"}, {"color": "#EF4444", "label": "Minimized Leakage / Waste"}], "features": [{"pos": [-3.4, 0.4, 0.3], "title": "Biological Cycle", "note": "Organic nutrients composted and anaerobically digested to regenerate soil fertility."}, {"pos": [3.4, 0.4, 0.3], "title": "Technical Cycle", "note": "Finite materials kept circulating via repair, refurbishment, remanufacture, and recycling."}, {"pos": [0.0, 2.2, 0.3], "title": "Design Out Waste", "note": "Circularity begins at product design — durability, modularity, and non-toxic materials."}, {"pos": [0.0, -1.8, 0.3], "title": "Zero-Waste Goal", "note": "Decouples economic prosperity from finite virgin resource depletion."}]}, {"id": "156", "num": "156", "title": "Sustainable Development Model", "category": "Assessment, Waste & Sustainability", "subtypes": ["Three-Pillar Venn Model", "Nested Strong Sustainability"], "sliderLabel": "Pillar Balance", "sliderUnit": "%", "sliderDefault": 72, "summary": "Defined by the 1987 Brundtland Report ('Our Common Future'), Sustainable Development meets present needs without compromising future generations by harmonizing Environmental, Social, and Economic pillars.", "processes": ["Stage 1 (Three Interlocking Pillars): Environment + Economy = Viable; Environment + Society = Bearable; Economy + Society = Equitable.", "Stage 2 (Triple-Bottom-Line Sweet Spot): True sustainability lies at the central intersection of all three pillars.", "Stage 3 (Strong Sustainability): Nested model recognizes that the Economy operates within Society, and both depend wholly on the Biosphere."], "legend": [{"color": "#22C55E", "label": "Environmental Integrity"}, {"color": "#2563EB", "label": "Social Equity"}, {"color": "#F59E0B", "label": "Economic Viability"}, {"color": "#7C3AED", "label": "Sustainable Intersection"}], "features": [{"pos": [0.0, 1.8, 0.3], "title": "Environmental Pillar", "note": "Conserving biodiversity, climate stability, clean air/water, and carrying capacity."}, {"pos": [-2.2, -0.8, 0.3], "title": "Social Pillar", "note": "Equity, education, health, human rights, and intergenerational justice."}, {"pos": [2.2, -0.8, 0.3], "title": "Economic Pillar", "note": "Green jobs, inclusive livelihoods, and circular resource efficiency."}, {"pos": [0.0, 0.0, 0.5], "title": "Brundtland Core (1987)", "note": "Balanced zone achieving viable, bearable, and equitable development (17 UN SDGs)."}]}, {"id": "157", "num": "157", "title": "Climate Change Mechanism", "category": "Climate Change & Disasters", "subtypes": ["Enhanced Greenhouse Energy Balance", "Ice-Albedo Positive Feedback"], "sliderLabel": "Radiative Forcing (CO₂)", "sliderUnit": "%", "sliderDefault": 72, "summary": "Incoming shortwave solar radiation warms Earth's surface, which re-emits longwave infrared heat; rising greenhouse gases (CO₂, CH₄, N₂O, F-gases) trap extra outgoing infrared, creating positive radiative forcing and global warming.", "processes": ["Stage 1 (Shortwave Incoming): Solar UV/visible light passes freely through greenhouse gases to warm land and oceans.", "Stage 2 (Longwave Trapping): GHG molecules absorb and re-radiate outgoing terrestrial infrared heat back downward.", "Stage 3 (Amplifying Feedbacks): Melting bright sea ice lowers surface albedo, absorbing even more solar heat."], "legend": [{"color": "#F59E0B", "label": "Shortwave Solar Input"}, {"color": "#EF4444", "label": "Trapped Longwave IR"}, {"color": "#94A3B8", "label": "GHG Blanket (CO₂/CH₄/N₂O)"}, {"color": "#38BDF8", "label": "Ice-Albedo Feedback"}], "features": [{"pos": [-3.8, 2.4, 0.3], "title": "Incoming Shortwave Solar", "note": "Solar radiation (~340 W/m² global mean) penetrates the atmosphere largely unimpeded."}, {"pos": [0.0, 1.4, 0.3], "title": "Greenhouse Gas Layer", "note": "CO₂, CH₄, N₂O, and water vapour absorb thermal IR (4–100 µm) and re-radiate heat downward."}, {"pos": [3.2, -0.4, 0.3], "title": "Energy Imbalance", "note": "Positive radiative forcing heats oceans (>90% of excess heat), land, and air."}, {"pos": [0.0, -1.8, 0.3], "title": "Albedo Feedback", "note": "Retreating snow/ice exposes dark ocean/land, accelerating warming."}]}, {"id": "158", "num": "158", "title": "Carbon Footprint", "category": "Climate Change & Disasters", "subtypes": ["Sectoral Emissions Breakdown", "Scope 1, 2 & 3 Accounting"], "sliderLabel": "Mitigation / Net-Zero Shift", "sliderUnit": "%", "sliderDefault": 68, "summary": "A Carbon Footprint quantifies total greenhouse gas emissions (in tonnes of CO₂ equivalent, tCO₂e) generated directly and indirectly by energy generation, transport, industry, agriculture, and household consumption.", "processes": ["Stage 1 (Direct — Scope 1): Fuel burned in vehicles, boilers, and industrial kilns.", "Stage 2 (Electricity — Scope 2): Indirect emissions from purchased coal/gas grid electricity.", "Stage 3 (Value Chain — Scope 3 & Offsets): Embodied supply-chain emissions reduced via renewables, transit, and reforestation."], "legend": [{"color": "#EF4444", "label": "Power & Energy (~35%)"}, {"color": "#F59E0B", "label": "Transport (~20%)"}, {"color": "#64748B", "label": "Industry & Buildings"}, {"color": "#22C55E", "label": "Clean Tech & Carbon Sinks"}], "features": [{"pos": [-4.2, 1.4, 0.3], "title": "Energy & Power", "note": "Coal and gas power plants form the largest global source of CO₂e emissions."}, {"pos": [-1.4, 0.8, 0.3], "title": "Transport", "note": "Road vehicles, aviation, and shipping burning petroleum fuels."}, {"pos": [1.4, 0.6, 0.3], "title": "Industry & Food", "note": "Cement, steel, livestock methane, and consumer goods supply chains (Scope 3)."}, {"pos": [4.2, 0.6, 0.3], "title": "Net-Zero Mitigation", "note": "Solar/wind electrification, efficiency, and natural carbon sinks balancing residual emissions."}]}, {"id": "159", "num": "159", "title": "Disaster Management Cycle", "category": "Climate Change & Disasters", "subtypes": ["Pre- & Post-Disaster 4-Phase Cycle", "Build Back Better Loop"], "sliderLabel": "Cycle Phase Progression", "sliderUnit": "%", "sliderDefault": 70, "summary": "Modern disaster management is a continuous proactive cycle: Prevention & Mitigation → Preparedness (pre-disaster) → Emergency Response → Recovery & Reconstruction ('Build Back Better', post-disaster).", "processes": ["Stage 1 (Pre-Disaster — Prevention & Mitigation): Seismic building codes, embankments, mangrove restoration, and zoning.", "Stage 2 (Preparedness): Early warning sirens, cyclone shelters, mock drills, and NDMA/NDRF readiness.", "Stage 3 (Response & Recovery): Search-and-rescue, relief camps, followed by resilient reconstruction ('Build Back Better')."], "legend": [{"color": "#22C55E", "label": "Prevention & Mitigation"}, {"color": "#38BDF8", "label": "Preparedness & Early Warning"}, {"color": "#EF4444", "label": "Emergency Response"}, {"color": "#F59E0B", "label": "Recovery & Build Back Better"}], "features": [{"pos": [-3.0, 1.6, 0.3], "title": "Mitigation & Prevention", "note": "Long-term structural (codes, levees) and non-structural (land-use zoning) risk reduction."}, {"pos": [3.0, 1.6, 0.3], "title": "Preparedness", "note": "Forecasting, early warning systems, evacuation plans, and stockpiled relief supplies."}, {"pos": [3.0, -1.4, 0.3], "title": "Response", "note": "Immediate post-impact search, rescue, medical aid, and emergency shelter."}, {"pos": [-3.0, -1.4, 0.3], "title": "Recovery & Reconstruction", "note": "Restoring lifelines and rebuilding stronger to break the vulnerability cycle."}]}, {"id": "160", "num": "160", "title": "Disaster Risk Framework", "category": "Climate Change & Disasters", "subtypes": ["Risk = (H × E × V) / Capacity", "Sendai Framework Priorities"], "sliderLabel": "Capacity vs Vulnerability", "sliderUnit": "%", "sliderDefault": 66, "summary": "UNDRR defines Disaster Risk as a function of Hazard × Exposure × Vulnerability divided by Coping Capacity — a natural hazard becomes a disaster only when it strikes an exposed, vulnerable community.", "processes": ["Stage 1 (Hazard & Exposure): A physical trigger (cyclone, quake, flood) overlaps with exposed people, homes, and infrastructure.", "Stage 2 (Vulnerability Amplification): Poverty, weak housing, and lack of warnings multiply potential losses.", "Stage 3 (Capacity Reduction): Strong governance, early warning, insurance, and resilient design slash net disaster risk."], "legend": [{"color": "#EF4444", "label": "Hazard (H)"}, {"color": "#F59E0B", "label": "Exposure (E)"}, {"color": "#8B5CF6", "label": "Vulnerability (V)"}, {"color": "#22C55E", "label": "Coping Capacity (C)"}], "features": [{"pos": [-4.4, 1.2, 0.3], "title": "Hazard (H)", "note": "Potentially damaging natural or anthropogenic event (earthquake, cyclone, drought)."}, {"pos": [-1.4, 1.2, 0.3], "title": "Exposure (E)", "note": "People, buildings, crops, and infrastructure located in hazard-prone zones."}, {"pos": [1.6, 1.2, 0.3], "title": "Vulnerability (V)", "note": "Physical, social, and economic susceptibility to harm when a hazard strikes."}, {"pos": [4.4, -0.6, 0.3], "title": "Capacity (C)", "note": "Community resources, warnings, and resilience dividing and reducing overall Risk."}]}, {"id": "161", "num": "161", "title": "Flood Hydrograph", "category": "Climate Change & Disasters", "subtypes": ["Storm Hydrograph Anatomy", "Urban (Flashy) vs Rural (Subdued)"], "sliderLabel": "Storm Runoff Progression", "sliderUnit": "%", "sliderDefault": 70, "summary": "A Storm Flood Hydrograph plots river discharge (m³/s) over time following a rainfall event — showing Rising Limb, Peak Discharge, Basin Lag Time, Bankfull Stage, Recession Limb, and Baseflow.", "processes": ["Stage 1 (Peak Rainfall & Lag Time): Time delay between peak storm rainfall and peak river discharge.", "Stage 2 (Rising Limb & Peak Discharge): Rapid surface runoff swells discharge above bankfull capacity, causing flooding.", "Stage 3 (Recession Limb & Baseflow): Discharge subsides gradually as throughflow and groundwater baseflow drain the basin."], "legend": [{"color": "#38BDF8", "label": "Rainfall Hyetograph"}, {"color": "#EF4444", "label": "Flashy Urban Hydrograph"}, {"color": "#22C55E", "label": "Subdued Forested Hydrograph"}, {"color": "#B57A4E", "label": "Groundwater Baseflow"}], "features": [{"pos": [-3.4, 1.8, 0.3], "title": "Peak Rainfall", "note": "Hyetograph bar peak marking maximum storm intensity in the catchment."}, {"pos": [-1.2, 1.4, 0.3], "title": "Basin Lag Time", "note": "Interval between peak rainfall and peak discharge — much shorter in paved cities."}, {"pos": [0.4, 2.2, 0.3], "title": "Peak Discharge", "note": "Maximum river flow (cumecs); flooding occurs whenever discharge exceeds bankfull level."}, {"pos": [3.4, 0.2, 0.3], "title": "Recession Limb & Baseflow", "note": "Gradual return to steady groundwater-fed baseflow after storm runoff passes."}]}, {"id": "162", "num": "162", "title": "Landslide Types", "category": "Climate Change & Disasters", "subtypes": ["Rockfall & Rotational/Translational Slide", "Debris Flow & Slow Soil Creep"], "sliderLabel": "Slope Instability", "sliderUnit": "%", "sliderDefault": 68, "summary": "Varnes' Landslide Classification groups gravity-driven slope hazards by material and movement mechanics: Rockfall (free fall), Slide (rotational slump or planar), Flow (saturated mud/debris flow), and Creep (imperceptible slow movement).", "processes": ["Stage 1 (Trigger Factors): Heavy monsoon rain, earthquakes, toe undercutting by roads/rivers reduce shear strength below shear stress.", "Stage 2 (Failure Mode): Fractured cliffs produce rockfalls; curved clay planes produce rotational slumps; saturated regolith turns into fast debris flows.", "Stage 3 (Slow Creep & Mitigation): Freeze-thaw/wet-dry cycles tilt trees/poles downhill; retaining walls, drainage, and afforestation stabilize slopes."], "legend": [{"color": "#64748B", "label": "Bedrock & Cliff Face"}, {"color": "#B57A4E", "label": "Sliding Block / Talus"}, {"color": "#EF4444", "label": "Shear Failure Plane"}, {"color": "#0284C7", "label": "Pore Water / Debris Flow"}], "features": [{"pos": [-4.4, 1.6, 0.3], "title": "Rockfall", "note": "Sudden free-fall and bouncing of detached boulders down steep cliff faces."}, {"pos": [-1.4, 0.8, 0.3], "title": "Rotational / Planar Slide", "note": "Coherent rock or soil mass sliding along a curved (slump) or flat bedding plane."}, {"pos": [1.8, 0.0, 0.3], "title": "Debris / Mud Flow", "note": "Water-saturated slurry surging rapidly down valleys after cloudbursts."}, {"pos": [4.4, -0.8, 0.3], "title": "Soil Creep", "note": "Ultra-slow (mm/yr) downslope movement revealed by curved tree trunks and tilted fences."}]}, {"id": "163", "num": "163", "title": "Watershed Management", "category": "Watershed & Land Degradation", "subtypes": ["Ridge-to-Valley Treatment", "Groundwater Recharge & Storage"], "sliderLabel": "Runoff Capture & Recharge", "sliderUnit": "%", "sliderDefault": 70, "summary": "Integrated Watershed Management treats a drainage basin from ridge to valley — combining afforestation, contour bunding, gully plugs, check dams, and percolation tanks to slow runoff, halt erosion, and recharge aquifers.", "processes": ["Stage 1 (Upper Ridge): Afforestation and contour trenches intercept raindrop impact and slow hillslope runoff.", "Stage 2 (Mid-Slope): Contour bunds and vegetative strips trap fertile topsoil and encourage infiltration.", "Stage 3 (Valley Floor): Check dams and percolation ponds store monsoon water and raise downstream village water tables."], "legend": [{"color": "#15803D", "label": "Ridge Afforestation"}, {"color": "#B57A4E", "label": "Contour Bunds & Terraces"}, {"color": "#0284C7", "label": "Check Dams & Recharge"}, {"color": "#38BDF8", "label": "Aquifer Water Table"}], "features": [{"pos": [-4.6, 2.0, 0.3], "title": "Watershed Divide (Ridge)", "note": "Topographic crest separating adjacent catchments; treated with trees and contour trenches."}, {"pos": [-1.4, 0.6, 0.3], "title": "Contour Bunds", "note": "Earthen ridges built along equal-elevation lines to break slope length and trap silt."}, {"pos": [2.0, -0.6, 0.3], "title": "Check Dams", "note": "Small stone/concrete barriers across seasonal streams reducing flow velocity and impounding water."}, {"pos": [4.6, -1.6, 0.3], "title": "Aquifer Recharge", "note": "Impounded monsoon runoff percolates downward, reviving dry wells and baseflow."}]}, {"id": "164", "num": "164", "title": "Soil Erosion Processes", "category": "Watershed & Land Degradation", "subtypes": ["Splash → Sheet → Rill → Gully", "USLE Erosion Controls"], "sliderLabel": "Erosion Severity", "sliderUnit": "%", "sliderDefault": 70, "summary": "Water-driven soil erosion escalates sequentially from Raindrop Splash → uniform Sheet erosion → shallow Rills → deep impassable Gullies (badlands/ravines), modeled by the Universal Soil Loss Equation (A = R·K·L·S·C·P).", "processes": ["Stage 1 (Splash & Sheet Erosion): Falling raindrops dislodge soil crumbs; thin overland flow strips nutrient-rich topsoil invisibly.", "Stage 2 (Rill Erosion): Concentrated runoff carves finger-like channels (<30 cm deep) that tillage can still smooth.", "Stage 3 (Gully / Ravine Erosion): Unchecked rills deepen into steep canyons (e.g., Chambal Badlands) permanently destroying farmland."], "legend": [{"color": "#38BDF8", "label": "Raindrop Splash Impact"}, {"color": "#D97706", "label": "Sheet Erosion Topsoil"}, {"color": "#B57A4E", "label": "Rill Channels"}, {"color": "#7F1D1D", "label": "Deep Gully / Badlands"}], "features": [{"pos": [-4.8, 1.4, 0.3], "title": "1. Splash Erosion", "note": "Kinetic energy of raindrops detaches fine soil aggregates on bare ground."}, {"pos": [-1.6, 0.6, 0.3], "title": "2. Sheet Erosion", "note": "Uniform laminar removal of fertile topsoil — often called the 'silent killer' of soils."}, {"pos": [1.6, -0.2, 0.3], "title": "3. Rill Erosion", "note": "Micro-channels formed as overland flow concentrates downslope."}, {"pos": [4.8, -1.2, 0.3], "title": "4. Gully Erosion", "note": "Deep, steep-walled trenches (ravines) that cannot be crossed by normal farm machinery."}]}, {"id": "165", "num": "165", "title": "Desertification Process", "category": "Watershed & Land Degradation", "subtypes": ["Dryland Degradation Feedback", "Shelterbelt & Restoration"], "sliderLabel": "Aridification Advance", "sliderUnit": "%", "sliderDefault": 68, "summary": "UNCCD defines Desertification as land degradation in arid, semi-arid, and dry sub-humid areas driven by overgrazing, deforestation, poor irrigation salinization, and recurrent drought.", "processes": ["Stage 1 (Vegetation Stripping): Overgrazing and fuelwood clearing expose dryland topsoil to wind and sun.", "Stage 2 (Wind Erosion & Crusting): Fine silt blows away, soil organic matter collapses, and crusting blocks rainfall infiltration.", "Stage 3 (Albedo Feedback & Restoration): Bright bare sand reduces local rainfall; shelterbelts (Great Green Wall) and drip irrigation halt advance."], "legend": [{"color": "#6BAF5D", "label": "Healthy Dryland Steppe"}, {"color": "#EAB308", "label": "Degraded / Overgrazed Zone"}, {"color": "#D97706", "label": "Advancing Sand & Dust"}, {"color": "#15803D", "label": "Green Shelterbelt Barrier"}], "features": [{"pos": [-4.6, 0.4, 0.3], "title": "Vegetation Loss", "note": "Overgrazing and deforestation strip protective dryland grasses and shrubs."}, {"pos": [-1.2, 0.2, 0.3], "title": "Soil Crusting & Erosion", "note": "Exposed soil loses humus, crusts over, and suffers severe wind deflation."}, {"pos": [2.4, 0.0, 0.3], "title": "Salinization & Sand Drift", "note": "Evaporation in poorly drained dryland farms leaves toxic surface salt crusts."}, {"pos": [4.6, 0.8, 0.3], "title": "UNCCD & Shelterbelts", "note": "Windbreaks, sand-dune stabilization, and drought-tolerant native species reverse spread."}]}, {"id": "166", "num": "166", "title": "Land Degradation Cycle", "category": "Watershed & Land Degradation", "subtypes": ["Vicious Degradation Spiral", "Land Degradation Neutrality (LDN)"], "sliderLabel": "Degradation Feedback", "sliderUnit": "%", "sliderDefault": 70, "summary": "The Land Degradation Cycle forms a self-reinforcing spiral: Deforestation & Intensive Cropping → Soil Erosion & Nutrient Depletion → Declining Crop Productivity → Expansion onto Fragile Slopes — broken by Land Degradation Neutrality (SDG 15.3).", "processes": ["Stage 1 (Land Clearing & Overuse): Deforestation and monoculture strip organic cover and soil structure.", "Stage 2 (Erosion & Fertility Crash): Water/wind erosion and nutrient mining reduce water-holding capacity and yields.", "Stage 3 (Poverty-Clearing Feedback vs LDN): Falling yields push clearing of marginal lands unless agroforestry and conservation tillage achieve LDN."], "legend": [{"color": "#EF4444", "label": "Deforestation & Clearing"}, {"color": "#D97706", "label": "Soil Erosion & Compaction"}, {"color": "#8B5CF6", "label": "Declining Productivity"}, {"color": "#22C55E", "label": "LDN Restoration (Avoid/Restore)"}], "features": [{"pos": [-3.6, 1.4, 0.3], "title": "Deforestation & Over-Cultivation", "note": "Removes canopy interception and root binding, initiating soil exposure."}, {"pos": [3.6, 1.4, 0.3], "title": "Accelerated Erosion", "note": "Strips organic topsoil, nitrogen, phosphorus, and soil moisture retention."}, {"pos": [3.6, -1.4, 0.3], "title": "Declining Productivity", "note": "Lower crop yields and biomass drive economic stress and further land clearing."}, {"pos": [-3.6, -1.4, 0.3], "title": "LDN Target (SDG 15.3)", "note": "Avoid -> Reduce -> Reverse degradation to achieve zero net land degradation by 2030."}]}];
+    const EXAMPLES_21 = {"146": {"lat": 0.0, "lon": -78.5, "place": "Andes–Amazon Ecosphere (Ecuador)", "region": "South America", "note": "Vivid coupling of Andean lithosphere, Amazonian hydrosphere, tropical atmosphere, and hyper-diverse biosphere."}, "147": {"lat": 16.9, "lon": 121.1, "place": "Banaue Rice Terraces (Philippines)", "region": "Southeast Asia", "note": "2,000-year-old mountain terrace engineering balancing human adaptation with sustainable landscape modification."}, "148": {"lat": 64.2, "lon": -51.7, "place": "Greenland Arctic Coast", "region": "Arctic", "note": "Classic textbook case cited by early determinists where extreme polar cold constrained traditional settlements."}, "149": {"lat": 52.3, "lon": 5.3, "place": "Dutch Polders (Netherlands)", "region": "Europe", "note": "Iconic possibilist triumph reclaiming fertile farmland and cities below sea level using dikes and pumps."}, "150": {"lat": -25.3, "lon": 131.0, "place": "Central Australian Arid Interior", "region": "Oceania", "note": "Inspired Griffith Taylor's Neo-Determinism ('Stop-and-Go') warning against over-populating arid heartlands."}, "151": {"lat": 55.7, "lon": 12.6, "place": "European Environment Agency (Copenhagen)", "region": "Europe", "note": "Developed and standardized the DPSIR framework for national and basin-scale environmental state reporting."}, "152": {"lat": 28.6, "lon": 77.2, "place": "MoEFCC EIA Framework (India)", "region": "South Asia", "note": "India's EIA Notification (1994, revised 2006) mandates screening, scoping, public hearing, and EMP clearance."}, "153": {"lat": 35.7, "lon": 139.7, "place": "Kamikatsu Zero-Waste Town (Japan)", "region": "East Asia", "note": "Achieved >80% waste diversion by sorting into 45 categories following the top tiers of the waste hierarchy."}, "154": {"lat": 22.7, "lon": 75.9, "place": "Indore Municipal SWM Model (India)", "region": "South Asia", "note": "India's benchmark 6-bin source segregation, bio-CNG plants, and zero-landfill urban solid waste system."}, "155": {"lat": 55.7, "lon": 11.1, "place": "Kalundborg Industrial Symbiosis (Denmark)", "region": "Europe", "note": "World's first industrial circular ecosystem where one plant's waste steam, gypsum, and water feed neighboring plants."}, "156": {"lat": 59.9, "lon": 10.7, "place": "Brundtland Commission (Oslo / UN)", "region": "Global", "note": "1987 report 'Our Common Future' established the global 3-pillar Sustainable Development paradigm."}, "157": {"lat": 48.9, "lon": 2.3, "place": "Paris Climate Agreement (UNFCCC)", "region": "Global", "note": "Global framework limiting warming well below 2°C (pursuing 1.5°C) by curbing greenhouse radiative forcing."}, "158": {"lat": 35.0, "lon": 135.8, "place": "Kyoto Protocol & Carbon Accounting", "region": "East Asia / Global", "note": "Catalyzed standardized Scope 1–3 GHG inventories, carbon footprints, and net-zero pledges worldwide."}, "159": {"lat": 20.3, "lon": 85.8, "place": "Odisha Cyclone Management Model (India)", "region": "South Asia", "note": "Global benchmark in early warning, cyclone shelters, and rapid evacuation cutting cyclone fatalities by >99%."}, "160": {"lat": 38.3, "lon": 140.9, "place": "Sendai Framework for DRR (Japan)", "region": "East Asia", "note": "UNDRR 2015–2030 blueprint shifting focus from managing disasters to reducing underlying risk and vulnerability."}, "161": {"lat": 26.2, "lon": 91.7, "place": "Brahmaputra Valley & Kaziranga (Assam)", "region": "South Asia", "note": "Steep monsoon hydrograph peaks driven by intense Himalayan catchment rainfall and rapid runoff."}, "162": {"lat": 30.6, "lon": 79.6, "place": "Joshimath & Garhwal Himalaya (India)", "region": "South Asia", "note": "Active tectonic slopes experiencing rockfalls, rotational slumps, debris flows, and slow creep during monsoons."}, "163": {"lat": 18.9, "lon": 74.4, "place": "Ralegan Siddhi & Hiware Bazar (Maharashtra)", "region": "South Asia", "note": "Landmark ridge-to-valley watershed restoration using contour bunds and check dams to revive drought-prone villages."}, "164": {"lat": 26.5, "lon": 78.0, "place": "Chambal Ravines (Madhya Pradesh / UP)", "region": "South Asia", "note": "Textbook badland topography illustrating uncontrolled progression from sheet and rill erosion to deep gullies."}, "165": {"lat": 14.5, "lon": 2.0, "place": "Sahel Region & Great Green Wall (Africa)", "region": "West Africa", "note": "8,000 km dryland restoration belt combating overgrazing, drought, and encroaching Sahara desertification."}, "166": {"lat": 26.9, "lon": 75.8, "place": "Aravalli Green Wall & India LDN 2030", "region": "South Asia", "note": "India's UNCCD COP14 commitment to restore 26 million hectares of degraded land by 2030 (SDG 15.3)."}};
+    const MCQ_BANK = [{"id": "cuet_env_neo", "topicId": "150", "exam": "CUET PG", "year": "2022", "tag": "CUET PG Geography PYQ", "q": "The concept of 'Neo-Determinism' (Stop-and-Go Determinism) was propounded by:", "options": ["Friedrich Ratzel", "Vidal de la Blache", "Griffith Taylor", "Ellen Churchill Semple"], "ans": 2, "exp": "Griffith Taylor introduced Neo-Determinism ('Stop-and-Go Determinism') as a middle path between strict environmental determinism and unlimited possibilism."}, {"id": "cuet_env_poss", "topicId": "149", "exam": "CUET PG", "year": "2023", "tag": "CUET PG Geography PYQ", "q": "Who famously stated: 'There are no necessities, but everywhere possibilities; and man, as master of these possibilities, is the judge of their use'?", "options": ["Lucien Febvre", "Friedrich Ratzel", "Ellsworth Huntington", "Carl Ritter"], "ans": 0, "exp": "French historian Lucien Febvre coined the term 'Possibilism' (1922) building on Vidal de la Blache's school of French human geography."}, {"id": "upsc_env_2014_sd", "topicId": "156", "exam": "UPSC", "year": "2014", "tag": "UPSC 2014 PYQ", "q": "The classic definition of Sustainable Development ('development that meets the needs of the present without compromising the ability of future generations to meet their own needs') comes from:", "options": ["Rio Earth Summit 1992", "Brundtland Commission Report (1987)", "Stockholm Conference 1972", "Kyoto Protocol 1997"], "ans": 1, "exp": "Verified PYQ: The World Commission on Environment and Development (Brundtland Commission) published 'Our Common Future' in 1987."}, {"id": "upsc_env_2018_unccd", "topicId": "165", "exam": "UPSC", "year": "2016", "tag": "UPSC 2016 PYQ", "q": "Which of the following is the sole legally binding international agreement linking environment and development to sustainable land management and combating desertification?", "options": ["UNFCCC", "CBD", "UNCCD", "Ramsar Convention"], "ans": 2, "exp": "Verified PYQ (UPSC CSE Prelims 2016): The United Nations Convention to Combat Desertification (UNCCD, 1994) is the sole legally binding international agreement on dryland degradation and desertification."}, {"id": "upsc_env_2015_ghg", "topicId": "157", "exam": "UPSC", "year": "2015", "tag": "UPSC 2015 PYQ", "q": "Which mechanism directly causes the Greenhouse Effect in Earth's lower atmosphere?", "options": ["Absorption of incoming shortwave UV by CO₂", "Absorption and re-radiation of outgoing terrestrial longwave infrared radiation by greenhouse gases", "Reflection of sunlight by ocean water", "Conduction of geothermal heat from Earth's core"], "ans": 1, "exp": "Verified PYQ: Greenhouse gases (CO₂, CH₄, N₂O, H₂O) are transparent to incoming shortwave solar radiation but absorb and re-emit outgoing longwave infrared heat."}, {"id": "env_p_146", "topicId": "146", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "The narrow life-supporting zone where the lithosphere, hydrosphere, and atmosphere intersect is called the:", "options": ["Stratosphere", "Asthenosphere", "Biosphere", "Cryosphere"], "ans": 2, "exp": "The Biosphere integrates all living organisms within the overlapping interface of land, water, and air."}, {"id": "env_p_147", "topicId": "147", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Building terraced rice fields on steep mountain slopes primarily exemplifies which mode of human-environment interaction?", "options": ["Pure dependency", "Combined adaptation and landscape modification", "Environmental determinism", "Complete decoupling from nature"], "ans": 1, "exp": "Terracing adapts to steep topography while actively modifying slopes to retain water and prevent soil erosion."}, {"id": "env_p_148", "topicId": "148", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Who authored 'Influences of Geographic Environment' (1911), stating that 'Man is a product of the Earth's surface'?", "options": ["Vidal de la Blache", "Ellen Churchill Semple", "Griffith Taylor", "David Harvey"], "ans": 1, "exp": "American geographer Ellen Churchill Semple (a student of Friedrich Ratzel) was the leading proponent of Environmental Determinism."}, {"id": "env_p_151", "topicId": "151", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In the European Environment Agency's DPSIR environmental assessment framework, what does the letter 'S' stand for?", "options": ["Sustainability", "State of the environment", "Society", "Standards"], "ans": 1, "exp": "DPSIR = Drivers -> Pressures -> State (measurable quality of air, water, soil, biota) -> Impact -> Response."}, {"id": "env_p_152", "topicId": "152", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which step in an Environmental Impact Assessment (EIA) determines the key issues, spatial boundaries, and Terms of Reference (ToR) to be studied?", "options": ["Screening", "Scoping", "Post-project audit", "Decommissioning"], "ans": 1, "exp": "Screening decides whether EIA is required; Scoping identifies the critical impacts and sets the Terms of Reference (ToR)."}, {"id": "env_p_153", "topicId": "153", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In the standard Waste Management Hierarchy, which option occupies the MOST environmentally preferred top tier?", "options": ["Recycling", "Energy recovery", "Waste prevention / source reduction", "Sanitary landfilling"], "ans": 2, "exp": "Prevention (not generating waste at all) is always the highest priority, followed by Reduction, Reuse, Recycling, Recovery, and Disposal."}, {"id": "env_p_154", "topicId": "154", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Why are modern engineered sanitary landfills lined with compacted clay and HDPE geomembranes?", "options": ["To speed up open burning", "To prevent toxic leachate from contaminating underlying soil and groundwater", "To increase methane escape into air", "To eliminate waste segregation"], "ans": 1, "exp": "Impermeable bottom liners and leachate collection pipes protect aquifers from landfill leachate pollution."}, {"id": "env_p_155", "topicId": "155", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which principle best distinguishes a Circular Economy from a traditional linear economy?", "options": ["Maximizing single-use extraction", "Designing out waste, keeping materials in use, and regenerating natural systems", "Relying solely on landfills", "Eliminating renewable energy"], "ans": 1, "exp": "A Circular Economy replaces 'take-make-dispose' with closed technical (reuse/remanufacture/recycle) and regenerative biological loops."}, {"id": "env_p_158", "topicId": "158", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Under GHG Protocol carbon footprint accounting, indirect emissions from purchased grid electricity are classified as:", "options": ["Scope 1", "Scope 2", "Scope 3", "Biogenic offsets"], "ans": 1, "exp": "Scope 1 = direct on-site fuel combustion; Scope 2 = purchased electricity/heat/steam; Scope 3 = upstream/downstream value chain."}, {"id": "env_p_159", "topicId": "159", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In the Disaster Management Cycle, enforcing earthquake-resistant building codes and restoring coastal mangroves belong to:", "options": ["Emergency Response", "Mitigation / Prevention", "Post-disaster relief", "Triage"], "ans": 1, "exp": "Mitigation consists of long-term pre-disaster structural and ecological measures that reduce the severity of future impacts."}, {"id": "env_p_160", "topicId": "160", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "According to the UNDRR Disaster Risk equation, Disaster Risk decreases when which factor INCREASES?", "options": ["Hazard frequency", "Exposure", "Vulnerability", "Coping Capacity"], "ans": 3, "exp": "Risk = (Hazard x Exposure x Vulnerability) / Coping Capacity — strengthening capacity (warnings, resilience, institutions) lowers risk."}, {"id": "env_p_161", "topicId": "161", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "How does rapid urbanization (impermeable concrete & storm drains) alter a river's storm Flood Hydrograph?", "options": ["Increases lag time and lowers peak discharge", "Shortens lag time and produces a steeper, higher peak discharge ('flashy')", "Eliminates the rising limb", "Raises groundwater baseflow permanently"], "ans": 1, "exp": "Impervious surfaces prevent infiltration, rushing stormwater into channels — creating a shorter lag time and a sharp, high flood peak."}, {"id": "env_p_162", "topicId": "162", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which landslide type is characterized by ultra-slow downslope soil movement (mm/yr) evidenced by curved tree trunks and tilted utility poles?", "options": ["Rockfall", "Debris flow", "Soil creep", "Translational rockslide"], "ans": 2, "exp": "Soil creep is imperceptibly slow gravity movement driven by seasonal wetting/drying or freeze-thaw cycles."}, {"id": "env_p_163", "topicId": "163", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In ridge-to-valley Watershed Management, earthen embankments built along lines of equal elevation across a hillslope are called:", "options": ["Levees", "Contour bunds", "Groynes", "Spillways"], "ans": 1, "exp": "Contour bunds intercept surface runoff along the contour, trapping eroded silt and boosting soil moisture infiltration."}, {"id": "env_p_164", "topicId": "164", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "What is the correct progressive sequence of water-driven soil erosion from initial raindrop impact to badland formation?", "options": ["Gully -> Rill -> Sheet -> Splash", "Splash -> Sheet -> Rill -> Gully", "Sheet -> Splash -> Gully -> Rill", "Rill -> Splash -> Sheet -> Gully"], "ans": 1, "exp": "Water erosion escalates from Raindrop Splash -> uniform Sheet erosion -> shallow Rills -> deep, irreversible Gullies (ravines)."}, {"id": "env_p_166", "topicId": "166", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "UN Sustainable Development Goal Target 15.3 aims to achieve what milestone by 2030?", "options": ["100% fossil fuel expansion", "Land Degradation Neutrality (LDN)", "Elimination of all wetlands", "Doubling global soil erosion"], "ans": 1, "exp": "SDG Target 15.3 commits nations to achieve a Land Degradation-Neutral world by avoiding, reducing, and reversing land degradation."}];
+
+    
+    // =========================================================================
+    // 42 UNIQUE TEXTBOOK INK 2D DIAGRAMS (Classic B&W Line Art · Models 146-166)
+    // =========================================================================
+    function getDiagramSVG(topicId, sub) {
+      const s = sub || 0;
+      const defs = `
+        <defs>
+          <marker id="inkArr" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M 1 2 L 8.5 5 L 1 8" fill="none" stroke="#111827" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <pattern id="inkHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#111827" stroke-width="0.7" opacity="0.45"/>
+          </pattern>
+          <pattern id="inkDots" width="6" height="6" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="0.75" fill="#111827" opacity="0.45"/>
+          </pattern>
+        </defs>`;
+      const wrap = (inner) => `<svg viewBox="0 0 340 200" xmlns="http://www.w3.org/2000/svg" style="background:#ffffff">${defs}${inner}</svg>`;
+      const lbl = (x, y, txt, anchor='middle', sz=7.1) =>
+        `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Poppins,sans-serif" font-size="${sz}" font-weight="600" fill="#111827">${txt}</text>`;
+      const box = (x, y, w, h, t1, t2='', fill='#ffffff') =>
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${fill}" stroke="#111827" stroke-width="1.2"/>` +
+        lbl(x + w/2, t2 ? y + h/2 - 1.5 : y + h/2 + 2.5, t1, 'middle', 6.9) +
+        (t2 ? lbl(x + w/2, y + h/2 + 7.5, t2, 'middle', 5.9) : '');
+      const arr = (x1, y1, x2, y2, dash='') =>
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#111827" stroke-width="1.2" ${dash ? `stroke-dasharray="${dash}"` : ''} marker-end="url(#inkArr)"/>`;
+      const curveArr = (d, dash='') =>
+        `<path d="${d}" fill="none" stroke="#111827" stroke-width="1.2" ${dash ? `stroke-dasharray="${dash}"` : ''} marker-end="url(#inkArr)"/>`;
+      const axes = (x0=42, y0=158, x1=312, y1=24, xl='', yl='') =>
+        `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="#111827" stroke-width="1.3" marker-end="url(#inkArr)"/>` +
+        `<line x1="${x0}" y1="${y0}" x2="${x0}" y2="${y1}" stroke="#111827" stroke-width="1.3" marker-end="url(#inkArr)"/>` +
+        (xl ? lbl((x0+x1)/2, y0+15, xl, 'middle', 6.8) : '') +
+        (yl ? `<text x="14" y="${(y0+y1)/2}" text-anchor="middle" font-family="Poppins,sans-serif" font-size="6.8" font-weight="600" fill="#111827" transform="rotate(-90 14 ${(y0+y1)/2})">${yl}</text>` : '');
+
+      switch (topicId) {
+        case '146': return s === 0 ? wrap(`
+          <circle cx="170" cy="64" r="42" fill="none" stroke="#111827" stroke-width="1.3"/>
+          <circle cx="128" cy="118" r="42" fill="url(#inkHatch)" fill-opacity="0.45" stroke="#111827" stroke-width="1.3"/>
+          <circle cx="212" cy="118" r="42" fill="url(#inkDots)" fill-opacity="0.6" stroke="#111827" stroke-width="1.3"/>
+          <circle cx="170" cy="99" r="18" fill="#ffffff" stroke="#111827" stroke-width="1.6"/>
+          ${lbl(170, 44, 'ATMOSPHERE', 'middle', 6.8)}
+          ${lbl(106, 130, 'LITHOSPHERE', 'middle', 6.6)}
+          ${lbl(234, 130, 'HYDROSPHERE', 'middle', 6.6)}
+          ${lbl(170, 102, 'BIOSPHERE', 'middle', 6.3)}
+          ${lbl(170, 189, 'FIG 146A: FOUR INTERACTING SPHERES OF ENVIRONMENT', 'middle', 6.6)}
+        `) : wrap(`
+          ${box(24, 28, 126, 40, 'ATMOSPHERE', 'Gases · Climate · O₃')}
+          ${box(190, 28, 126, 40, 'HYDROSPHERE', 'Oceans · Rivers · Ice', 'url(#inkDots)')}
+          ${box(24, 114, 126, 40, 'LITHOSPHERE', 'Crust · Soils · Minerals', 'url(#inkHatch)')}
+          ${box(190, 114, 126, 40, 'BIOSPHERE', 'Flora · Fauna · Microbes')}
+          ${arr(150, 48, 190, 48)} ${arr(190, 56, 150, 56)}
+          ${arr(86, 68, 86, 114)} ${arr(252, 68, 252, 114)}
+          ${arr(150, 134, 190, 134)} ${arr(190, 142, 150, 142)}
+          ${lbl(170, 96, 'MATTER & ENERGY FLUX', 'middle', 6.6)}
+          ${lbl(170, 189, 'FIG 146B: OPEN-SYSTEM INTER-SPHERE COUPLING', 'middle', 6.6)}
+        `);
+
+        case '147': return s === 0 ? wrap(`
+          ${box(24, 68, 92, 54, 'PHYSICAL', 'ENVIRONMENT', 'url(#inkDots)')}
+          ${box(224, 68, 92, 54, 'HUMAN', 'SOCIETY', 'url(#inkHatch)')}
+          ${curveArr('M 116 74 Q 170 36 224 74')} ${lbl(170, 42, '1. DEPENDENCY', 'middle', 6.6)}
+          ${arr(224, 95, 116, 95)} ${lbl(170, 90, '2. ADAPTATION', 'middle', 6.5)}
+          ${curveArr('M 224 116 Q 170 156 116 116')} ${lbl(170, 154, '3. MODIFICATION', 'middle', 6.6)}
+          ${lbl(170, 189, 'FIG 147A: HUMAN-ENVIRONMENT RELATIONSHIP TRIAD', 'middle', 6.6)}
+        `) : wrap(`
+          ${box(18, 46, 86, 86, 'DETERMINISM', 'Nature Rules\n(Ratzel/Semple)', 'url(#inkHatch)')}
+          ${box(127, 46, 86, 86, 'POSSIBILISM', 'Human Choice\n(Vidal/Febvre)')}
+          ${box(236, 46, 86, 86, 'NEO-DETERM.', 'Stop & Go\n(G. Taylor)', 'url(#inkDots)')}
+          ${arr(104, 89, 127, 89)} ${arr(213, 89, 236, 89)}
+          ${lbl(170, 156, 'EVOLUTION OF GEOGRAPHICAL THOUGHT PARADIGMS', 'middle', 6.6)}
+          ${lbl(170, 189, 'FIG 147B: PARADIGM SHIFT IN HUMAN-ENVIRONMENT THOUGHT', 'middle', 6.6)}
+        `);
+
+        case '148': return s === 0 ? wrap(`
+          ${box(24, 52, 108, 76, 'PHYSICAL', 'ENVIRONMENT\n(Climate · Relief · Soil)', 'url(#inkHatch)')}
+          ${box(212, 52, 104, 76, 'HUMAN CULTURE', '& ECONOMY\n(Passive Receiver)')}
+          <line x1="132" y1="90" x2="208" y2="90" stroke="#111827" stroke-width="2.4" marker-end="url(#inkArr)"/>
+          ${lbl(170, 80, 'ONE-WAY CONTROL', 'middle', 6.6)}
+          ${lbl(170, 154, 'RATZEL · SEMPLE · HUNTINGTON (ENVIRONMENTAL DETERMINISM)', 'middle', 6.4)}
+          ${lbl(170, 189, 'FIG 148A: CLASSICAL ENVIRONMENTAL DETERMINISM MODEL', 'middle', 6.6)}
+        `) : wrap(`
+          ${box(22, 30, 88, 32, 'CLIMATE', 'Temp & Rain', 'url(#inkDots)')}
+          ${box(22, 76, 88, 32, 'TOPOGRAPHY', 'Slope & Relief', 'url(#inkDots)')}
+          ${box(22, 122, 88, 32, 'SOILS/WATER', 'Fertility', 'url(#inkDots)')}
+          ${box(196, 60, 120, 62, 'HUMAN OUTCOME', 'Settlement · Diet\nClothing · Livelihood', 'url(#inkHatch)')}
+          ${arr(110, 46, 196, 76)} ${arr(110, 92, 196, 92)} ${arr(110, 138, 196, 108)}
+          ${lbl(170, 189, 'FIG 148B: PHYSICAL CONSTRAINTS DICTATING HUMAN ACTIVITY', 'middle', 6.6)}
+        `);
+
+        case '149': return s === 0 ? wrap(`
+          ${box(22, 58, 92, 62, 'ENVIRONMENT', 'Offers Multiple\nPossibilities', 'url(#inkDots)')}
+          ${box(134, 58, 76, 62, 'HUMAN', 'CHOICE &\nTECH', 'url(#inkHatch)')}
+          ${box(234, 24, 86, 30, 'PATHWAY A', 'Agriculture')}
+          ${box(234, 74, 86, 30, 'PATHWAY B', 'Industry/Urban')}
+          ${box(234, 124, 86, 30, 'PATHWAY C', 'Conservation')}
+          ${arr(114, 89, 134, 89)} ${arr(210, 74, 234, 39)} ${arr(210, 89, 234, 89)} ${arr(210, 104, 234, 139)}
+          ${lbl(170, 189, 'FIG 149A: POSSIBILISM — HUMAN CHOICE AMONG OPPORTUNITIES', 'middle', 6.6)}
+        `) : wrap(`
+          ${box(24, 52, 86, 68, 'NATURAL', 'LANDSCAPE\n(Marsh / Arid)', 'url(#inkDots)')}
+          ${box(130, 52, 82, 68, 'GENRE DE VIE', 'Culture & Tech\n(Vidal)', 'url(#inkHatch)')}
+          ${box(232, 52, 86, 68, 'CULTURAL', 'LANDSCAPE\n(Polders/Cities)')}
+          ${arr(110, 86, 130, 86)} ${arr(212, 86, 232, 86)}
+          ${lbl(170, 152, 'LUCIEN FEBVRE (1922) & VIDAL DE LA BLACHE', 'middle', 6.6)}
+          ${lbl(170, 189, 'FIG 149B: CULTURAL LANDSCAPE TRANSFORMATION', 'middle', 6.6)}
+        `);
+
+        case '150': return s === 0 ? wrap(`
+          <rect x="142" y="22" width="56" height="124" rx="10" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.5"/>
+          <circle cx="170" cy="48" r="14" fill="#ffffff" stroke="#111827" stroke-width="1.5"/>
+          <circle cx="170" cy="84" r="14" fill="url(#inkDots)" stroke="#111827" stroke-width="1.5"/>
+          <circle cx="170" cy="120" r="14" fill="#ffffff" stroke="#111827" stroke-width="1.5"/>
+          ${lbl(170, 51, 'STOP', 'middle', 6.2)} ${lbl(170, 87, 'WAIT', 'middle', 6.2)} ${lbl(170, 123, 'GO', 'middle', 6.4)}
+          ${arr(200, 48, 224, 48)} ${lbl(276, 51, 'NATURE LIMITS', 'middle', 6.4)}
+          ${arr(200, 84, 224, 84)} ${lbl(276, 87, 'ASSESS CAPACITY', 'middle', 6.4)}
+          ${arr(200, 120, 224, 120)} ${lbl(276, 123, 'SUSTAINABLE PACE', 'middle', 6.4)}
+          ${lbl(74, 86, 'HUMAN = TRAFFIC', 'middle', 6.4)} ${lbl(74, 96, 'CONTROLLER', 'middle', 6.4)}
+          ${lbl(170, 189, 'FIG 150A: GRIFFITH TAYLOR STOP-AND-GO NEO-DETERMINISM', 'middle', 6.6)}
+        `) : wrap(`
+          <line x1="24" y1="44" x2="316" y2="44" stroke="#111827" stroke-width="1.4" stroke-dasharray="5,3"/>
+          <line x1="24" y1="140" x2="316" y2="140" stroke="#111827" stroke-width="1.4" stroke-dasharray="5,3"/>
+          <path d="M 32 102 Q 96 62 162 96 T 302 82" fill="none" stroke="#111827" stroke-width="2" marker-end="url(#inkArr)"/>
+          ${lbl(170, 36, 'UPPER ECOLOGICAL CARRYING CAPACITY LIMIT', 'middle', 6.5)}
+          ${lbl(170, 92, 'SAFE HUMAN DEVELOPMENT CORRIDOR', 'middle', 6.8)}
+          ${lbl(170, 154, 'LOWER SUBSISTENCE / RESOURCE THRESHOLD', 'middle', 6.5)}
+          ${lbl(170, 189, 'FIG 150B: HUMAN AGENCY OPERATING WITHIN NATURE LIMITS', 'middle', 6.6)}
+        `);
+
+        case '151': return s === 0 ? wrap(`
+          ${box(14, 34, 62, 38, 'DRIVERS', 'Pop / Econ', 'url(#inkDots)')}
+          ${box(94, 34, 66, 38, 'PRESSURES', 'Emissions')}
+          ${box(178, 34, 62, 38, 'STATE', 'Air / Water', 'url(#inkHatch)')}
+          ${box(258, 34, 66, 38, 'IMPACT', 'Health/Eco')}
+          ${arr(76, 53, 94, 53)} ${arr(160, 53, 178, 53)} ${arr(240, 53, 258, 53)}
+          ${box(116, 120, 108, 36, 'RESPONSES (R)', 'Policy · Laws · Tech', 'url(#inkDots)')}
+          ${curveArr('M 291 72 Q 291 138 224 138')}
+          ${curveArr('M 116 138 Q 45 138 45 72')}
+          ${arr(148, 120, 128, 72, '3,2')} ${arr(192, 120, 208, 72, '3,2')}
+          ${lbl(170, 189, 'FIG 151A: EEA DPSIR CAUSAL FRAMEWORK & POLICY FEEDBACK', 'middle', 6.6)}
+        `) : wrap(`
+          ${box(24, 28, 134, 32, 'DRIVER: Urban Transport', '')}
+          ${box(182, 28, 134, 32, 'PRESSURE: Exhaust PM2.5', '', 'url(#inkDots)')}
+          ${box(182, 82, 134, 32, 'STATE: AQI > 300', '', 'url(#inkHatch)')}
+          ${box(24, 82, 134, 32, 'IMPACT: Respiratory Risk', '')}
+          ${box(74, 134, 192, 28, 'RESPONSE: EVs, Metro & Emission Norms', '', 'url(#inkDots)')}
+          ${arr(158, 44, 182, 44)} ${arr(249, 60, 249, 82)} ${arr(182, 98, 158, 98)} ${arr(91, 114, 120, 134)}
+          ${lbl(170, 189, 'FIG 151B: APPLIED URBAN AIR-QUALITY DPSIR EXAMPLE', 'middle', 6.6)}
+        `);
+
+        case '152': return s === 0 ? wrap(`
+          ${box(18, 32, 92, 34, '1. SCREENING', 'Need EIA?', 'url(#inkDots)')}
+          ${box(124, 32, 92, 34, '2. SCOPING', 'Set ToR')}
+          ${box(230, 32, 92, 34, '3. BASELINE', 'Existing Data', 'url(#inkHatch)')}
+          ${box(230, 108, 92, 34, '4. PREDICTION', 'Impact Model')}
+          ${box(124, 108, 92, 34, '5. MITIGATION', 'EMP & Hearing', 'url(#inkDots)')}
+          ${box(18, 108, 92, 34, '6. MONITORING', 'Audit & Review')}
+          ${arr(110, 49, 124, 49)} ${arr(216, 49, 230, 49)} ${arr(276, 66, 276, 108)} ${arr(230, 125, 216, 125)} ${arr(124, 125, 110, 125)}
+          ${lbl(170, 189, 'FIG 152A: SIX-STAGE ENVIRONMENTAL IMPACT ASSESSMENT (EIA)', 'middle', 6.6)}
+        `) : wrap(`
+          ${box(24, 34, 68, 116, 'AVOID', 'Site/Design\nChange', 'url(#inkDots)')}
+          ${box(102, 54, 68, 96, 'MINIMIZE', 'Pollution\nControls')}
+          ${box(180, 74, 68, 76, 'RESTORE', 'Reclaim\nHabitat', 'url(#inkHatch)')}
+          ${box(258, 96, 62, 54, 'OFFSET', 'Compens.\nForest')}
+          ${arr(92, 92, 102, 92)} ${arr(170, 102, 180, 102)} ${arr(248, 112, 258, 112)}
+          ${lbl(170, 22, 'EIA MITIGATION HIERARCHY (EMP PRIORITY ORDER)', 'middle', 6.8)}
+          ${lbl(170, 189, 'FIG 152B: AVOID → MINIMIZE → RESTORE → OFFSET HIERARCHY', 'middle', 6.6)}
+        `);
+
+        case '153': return s === 0 ? wrap(`
+          <polygon points="36,24 304,24 170,164" fill="none" stroke="#111827" stroke-width="1.5"/>
+          <line x1="60" y1="48" x2="280" y2="48" stroke="#111827" stroke-width="1.1"/>
+          <line x1="84" y1="72" x2="256" y2="72" stroke="#111827" stroke-width="1.1"/>
+          <line x1="108" y1="96" x2="232" y2="96" stroke="#111827" stroke-width="1.1"/>
+          <line x1="130" y1="120" x2="210" y2="120" stroke="#111827" stroke-width="1.1"/>
+          <line x1="150" y1="142" x2="190" y2="142" stroke="#111827" stroke-width="1.1"/>
+          ${lbl(170, 39, '1. PREVENTION (MOST FAVOURED)', 'middle', 6.7)}
+          ${lbl(170, 63, '2. REDUCTION / MINIMIZATION', 'middle', 6.5)}
+          ${lbl(170, 87, '3. REUSE & REPAIR', 'middle', 6.5)}
+          ${lbl(170, 111, '4. RECYCLING', 'middle', 6.3)}
+          ${lbl(170, 134, '5. RECOVERY', 'middle', 5.8)}
+          ${lbl(170, 155, '6. LANDFILL', 'middle', 5.4)}
+          ${lbl(170, 189, 'FIG 153A: INVERTED WASTE MANAGEMENT HIERARCHY', 'middle', 6.6)}
+        `) : wrap(`
+          ${box(18, 66, 68, 44, 'MUNICIPAL', '100% Waste')}
+          ${arr(86, 80, 128, 44)} ${arr(86, 88, 128, 88)} ${arr(86, 98, 128, 132)}
+          ${box(128, 24, 190, 32, 'COMPOST & BIO-CNG (~50% Wet)', '', 'url(#inkDots)')}
+          ${box(128, 72, 190, 32, 'MRF RECYCLING (~35% Dry)', '')}
+          ${box(128, 120, 190, 32, 'SANITARY LANDFILL (<15% Inert)', '', 'url(#inkHatch)')}
+          ${lbl(170, 189, 'FIG 153B: ZERO-WASTE LANDFILL DIVERSION PATHWAYS', 'middle', 6.6)}
+        `);
+
+        case '154': return s === 0 ? wrap(`
+          ${box(14, 62, 66, 46, 'SEGREGATE', 'Wet/Dry/Haz', 'url(#inkDots)')}
+          ${box(98, 62, 66, 46, 'COLLECT', 'Door-to-Door')}
+          ${box(182, 62, 66, 46, 'PROCESS', 'Compost/MRF', 'url(#inkHatch)')}
+          ${box(266, 62, 60, 46, 'DISPOSE', 'Landfill')}
+          ${arr(80, 85, 98, 85)} ${arr(164, 85, 182, 85)} ${arr(248, 85, 266, 85)}
+          ${lbl(170, 140, 'SOLID WASTE MANAGEMENT RULES: SOURCE SEGREGATION IS KEY', 'middle', 6.4)}
+          ${lbl(170, 189, 'FIG 154A: INTEGRATED SOLID WASTE MANAGEMENT CHAIN', 'middle', 6.6)}
+        `) : wrap(`
+          <path d="M 38 66 L 78 148 L 262 148 L 302 66 Z" fill="url(#inkDots)" stroke="#111827" stroke-width="1.4"/>
+          <line x1="78" y1="142" x2="262" y2="142" stroke="#111827" stroke-width="2.2"/>
+          <line x1="170" y1="138" x2="170" y2="30" stroke="#111827" stroke-width="1.5" marker-end="url(#inkArr)"/>
+          ${lbl(170, 24, 'METHANE (CH₄) GAS CAPTURE', 'middle', 6.5)}
+          ${lbl(170, 102, 'COMPACTED WASTE CELLS + DAILY SOIL COVER', 'middle', 6.4)}
+          ${lbl(170, 162, 'HDPE + CLAY LINER & LEACHATE COLLECTION PIPE', 'middle', 6.4)}
+          ${lbl(170, 189, 'FIG 154B: ENGINEERED SANITARY LANDFILL CROSS-SECTION', 'middle', 6.6)}
+        `);
+
+        case '155': return s === 0 ? wrap(`
+          <circle cx="114" cy="94" r="52" fill="none" stroke="#111827" stroke-width="1.4" stroke-dasharray="4,2"/>
+          <circle cx="226" cy="94" r="52" fill="none" stroke="#111827" stroke-width="1.5"/>
+          ${box(144, 78, 52, 32, 'USE', 'Design', 'url(#inkDots)')}
+          ${lbl(86, 92, 'BIOLOGICAL', 'middle', 6.5)} ${lbl(86, 102, 'REGENERATE', 'middle', 6.2)}
+          ${lbl(254, 92, 'TECHNICAL', 'middle', 6.5)} ${lbl(254, 102, 'REUSE/RECYC.', 'middle', 6.2)}
+          ${lbl(170, 26, 'ELLEN MACARTHUR BUTTERFLY CIRCULAR MODEL', 'middle', 6.6)}
+          ${lbl(170, 189, 'FIG 155A: CIRCULAR ECONOMY — BIOLOGICAL & TECHNICAL LOOPS', 'middle', 6.6)}
+        `) : wrap(`
+          ${box(20, 34, 64, 30, 'TAKE', 'Mine')} ${box(106, 34, 64, 30, 'MAKE', 'Factory')} ${box(192, 34, 58, 30, 'USE', '')} ${box(268, 34, 54, 30, 'WASTE', 'Dump', 'url(#inkHatch)')}
+          ${arr(84, 49, 106, 49)} ${arr(170, 49, 192, 49)} ${arr(250, 49, 268, 49)}
+          ${lbl(170, 24, 'LINEAR ECONOMY (DEGENERATIVE)', 'middle', 6.5)}
+          ${box(40, 114, 72, 32, 'REDUCE', '', 'url(#inkDots)')} ${box(134, 114, 72, 32, 'REUSE', '')} ${box(228, 114, 72, 32, 'RECYCLE', '', 'url(#inkDots)')}
+          ${arr(112, 130, 134, 130)} ${arr(206, 130, 228, 130)} ${curveArr('M 264 146 Q 170 168 76 146')}
+          ${lbl(170, 104, 'CIRCULAR ECONOMY (CLOSED LOOP)', 'middle', 6.6)}
+          ${lbl(170, 189, 'FIG 155B: LINEAR TAKE-MAKE-WASTE VS CIRCULAR MODEL', 'middle', 6.6)}
+        `);
+
+        case '156': return s === 0 ? wrap(`
+          <circle cx="170" cy="64" r="40" fill="none" stroke="#111827" stroke-width="1.4"/>
+          <circle cx="132" cy="118" r="40" fill="url(#inkDots)" fill-opacity="0.55" stroke="#111827" stroke-width="1.4"/>
+          <circle cx="208" cy="118" r="40" fill="url(#inkHatch)" fill-opacity="0.45" stroke="#111827" stroke-width="1.4"/>
+          ${lbl(170, 44, 'ENVIRONMENT', 'middle', 6.6)}
+          ${lbl(112, 130, 'SOCIAL', 'middle', 6.6)}
+          ${lbl(228, 130, 'ECONOMIC', 'middle', 6.6)}
+          ${lbl(170, 101, 'SUSTAIN.', 'middle', 6.4)}
+          ${lbl(170, 189, 'FIG 156A: THREE-PILLAR SUSTAINABLE DEVELOPMENT VENN', 'middle', 6.6)}
+        `) : wrap(`
+          <ellipse cx="170" cy="96" rx="134" ry="64" fill="none" stroke="#111827" stroke-width="1.4"/>
+          <ellipse cx="170" cy="106" rx="94" ry="44" fill="url(#inkDots)" stroke="#111827" stroke-width="1.3"/>
+          <ellipse cx="170" cy="116" rx="54" ry="24" fill="#ffffff" stroke="#111827" stroke-width="1.4"/>
+          ${lbl(170, 48, 'BIOSPHERE / ENVIRONMENT (OUTER LIMIT)', 'middle', 6.8)}
+          ${lbl(170, 80, 'HUMAN SOCIETY (EQUITY)', 'middle', 6.8)}
+          ${lbl(170, 119, 'ECONOMY', 'middle', 7.0)}
+          ${lbl(170, 189, 'FIG 156B: NESTED STRONG SUSTAINABILITY MODEL', 'middle', 6.6)}
+        `);
+
+        case '157': return s === 0 ? wrap(`
+          <rect x="20" y="142" width="300" height="22" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          <rect x="20" y="64" width="300" height="24" fill="url(#inkDots)" stroke="#111827" stroke-width="1.1" stroke-dasharray="4,2"/>
+          ${arr(76, 22, 108, 142)} ${lbl(52, 46, 'SHORTWAVE', 'middle', 6.4)}
+          ${arr(164, 142, 164, 88, '3,2')} ${arr(164, 88, 212, 142)} ${arr(236, 142, 236, 24, '3,2')}
+          ${lbl(170, 79, 'GREENHOUSE GAS BLANKET (CO₂ · CH₄ · N₂O)', 'middle', 6.5)}
+          ${lbl(202, 118, 'TRAPPED IR', 'middle', 6.3)} ${lbl(276, 44, 'ESCAPING IR', 'middle', 6.3)}
+          ${lbl(170, 189, 'FIG 157A: ENHANCED GREENHOUSE RADIATIVE ENERGY BALANCE', 'middle', 6.6)}
+        `) : wrap(`
+          ${box(106, 24, 128, 30, 'GLOBAL WARMING (+ΔT)', '', 'url(#inkHatch)')}
+          ${box(212, 86, 106, 34, 'ICE / SNOW MELT', 'Lower Albedo')}
+          ${box(22, 86, 114, 34, 'MORE SOLAR HEAT', 'Absorbed by Ocean', 'url(#inkDots)')}
+          ${curveArr('M 234 54 Q 270 66 265 86')}
+          ${arr(212, 103, 136, 103)}
+          ${curveArr('M 78 86 Q 78 52 106 42')}
+          ${lbl(170, 148, 'SELF-REINFORCING POSITIVE CLIMATE FEEDBACK LOOP', 'middle', 6.6)}
+          ${lbl(170, 189, 'FIG 157B: ICE-ALBEDO POSITIVE FEEDBACK MECHANISM', 'middle', 6.6)}
+        `);
+
+        case '158': return s === 0 ? wrap(`
+          ${axes(46, 152, 308, 26, 'EMISSION SECTORS', 'tCO₂e SHARE')}
+          <rect x="64" y="42" width="46" height="110" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.3"/>
+          <rect x="128" y="84" width="46" height="68" fill="url(#inkDots)" stroke="#111827" stroke-width="1.3"/>
+          <rect x="192" y="96" width="46" height="56" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          <rect x="256" y="114" width="46" height="38" fill="url(#inkDots)" stroke="#111827" stroke-width="1.3"/>
+          ${lbl(87, 165, 'POWER', 'middle', 6.3)} ${lbl(151, 165, 'INDUSTRY', 'middle', 6.2)} ${lbl(215, 165, 'TRANSP.', 'middle', 6.2)} ${lbl(279, 165, 'AGRI/HOME', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 158A: CARBON FOOTPRINT BY ECONOMIC SECTOR', 'middle', 6.6)}
+        `) : wrap(`
+          ${box(22, 34, 92, 112, 'SCOPE 1', 'Direct Fuel\nVehicles · Boilers', 'url(#inkHatch)')}
+          ${box(124, 34, 92, 112, 'SCOPE 2', 'Purchased Grid\nElectricity & Heat', 'url(#inkDots)')}
+          ${box(226, 34, 92, 112, 'SCOPE 3', 'Supply Chain\nGoods · Flights')}
+          ${lbl(170, 189, 'FIG 158B: GHG PROTOCOL SCOPE 1, 2 & 3 CARBON ACCOUNTING', 'middle', 6.6)}
+        `);
+
+        case '159': return s === 0 ? wrap(`
+          ${box(28, 30, 122, 42, '1. MITIGATION', 'Codes · Zoning', 'url(#inkDots)')}
+          ${box(190, 30, 122, 42, '2. PREPAREDNESS', 'Early Warning')}
+          ${box(190, 112, 122, 42, '3. RESPONSE', 'Rescue · Relief', 'url(#inkHatch)')}
+          ${box(28, 112, 122, 42, '4. RECOVERY', 'Build Back Better')}
+          ${arr(150, 51, 190, 51)} ${arr(251, 72, 251, 112)} ${arr(190, 133, 150, 133)} ${arr(89, 112, 89, 72)}
+          ${lbl(170, 95, 'DISASTER EVENT', 'middle', 6.5)}
+          ${lbl(170, 189, 'FIG 159A: FOUR-PHASE DISASTER MANAGEMENT CYCLE', 'middle', 6.6)}
+        `) : wrap(`
+          ${box(20, 42, 138, 104, 'PRE-DISASTER', '• Risk Mapping\n• Prevention\n• Structural Codes\n• Early Warning\n• Mock Drills', 'url(#inkDots)')}
+          ${box(182, 42, 138, 104, 'POST-DISASTER', '• Search & Rescue\n• Emergency Relief\n• Rehabilitation\n• Resilient Rebuild', 'url(#inkHatch)')}
+          ${arr(158, 94, 182, 94)} ${curveArr('M 250 146 Q 170 172 90 146')}
+          ${lbl(170, 189, 'FIG 159B: PRE-DISASTER REDUCTION VS POST-DISASTER RECOVERY', 'middle', 6.6)}
+        `);
+
+        case '160': return s === 0 ? wrap(`
+          ${box(26, 36, 78, 38, 'HAZARD', '(H)', 'url(#inkHatch)')}
+          ${lbl(116, 58, '×', 'middle', 11)}
+          ${box(128, 36, 84, 38, 'EXPOSURE', '(E)', 'url(#inkDots)')}
+          ${lbl(224, 58, '×', 'middle', 11)}
+          ${box(236, 36, 82, 38, 'VULNERAB.', '(V)', 'url(#inkHatch)')}
+          <line x1="26" y1="92" x2="318" y2="92" stroke="#111827" stroke-width="1.8"/>
+          ${box(98, 104, 144, 38, 'COPING CAPACITY (C)', 'Early Warning · Governance', 'url(#inkDots)')}
+          ${lbl(170, 162, 'DISASTER RISK = (H × E × V) / C', 'middle', 7.8)}
+          ${lbl(170, 189, 'FIG 160A: UNDRR DISASTER RISK EQUATION FRAMEWORK', 'middle', 6.6)}
+        `) : wrap(`
+          ${box(22, 28, 140, 52, 'PRIORITY 1', 'Understanding\nDisaster Risk', 'url(#inkDots)')}
+          ${box(178, 28, 140, 52, 'PRIORITY 2', 'Strengthening Risk\nGovernance')}
+          ${box(22, 98, 140, 52, 'PRIORITY 3', 'Investing in DRR\nfor Resilience')}
+          ${box(178, 98, 140, 52, 'PRIORITY 4', 'Preparedness &\nBuild Back Better', 'url(#inkHatch)')}
+          ${lbl(170, 189, 'FIG 160B: FOUR PRIORITIES OF SENDAI FRAMEWORK (2015–2030)', 'middle', 6.6)}
+        `);
+
+        case '161': return s === 0 ? wrap(`
+          ${axes(44, 158, 312, 24, 'TIME (HOURS)', 'DISCHARGE (m³/s)')}
+          <rect x="64" y="128" width="16" height="30" fill="url(#inkHatch)" stroke="#111827" stroke-width="1"/>
+          <rect x="82" y="108" width="16" height="50" fill="url(#inkHatch)" stroke="#111827" stroke-width="1"/>
+          <rect x="100" y="136" width="16" height="22" fill="url(#inkHatch)" stroke="#111827" stroke-width="1"/>
+          <path d="M 46 146 Q 112 142 152 44 Q 198 118 304 142" fill="none" stroke="#111827" stroke-width="1.9"/>
+          <line x1="46" y1="146" x2="304" y2="142" stroke="#111827" stroke-width="1" stroke-dasharray="4,3"/>
+          <line x1="90" y1="36" x2="152" y2="36" stroke="#111827" stroke-width="1.1" marker-end="url(#inkArr)" marker-start="url(#inkArr)"/>
+          ${lbl(121, 30, 'LAG TIME', 'middle', 6.4)}
+          ${lbl(188, 46, 'PEAK DISCHARGE', 'start', 6.4)}
+          ${lbl(244, 108, 'RECESSION LIMB', 'middle', 6.3)}
+          ${lbl(244, 153, 'BASEFLOW', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 161A: STORM FLOOD HYDROGRAPH ANATOMY', 'middle', 6.6)}
+        `) : wrap(`
+          ${axes(44, 158, 312, 24, 'TIME (HOURS)', 'DISCHARGE')}
+          <path d="M 46 146 Q 102 138 134 36 Q 168 128 300 144" fill="none" stroke="#111827" stroke-width="1.9"/>
+          <path d="M 46 146 Q 146 138 202 88 Q 254 128 304 144" fill="none" stroke="#111827" stroke-width="1.4" stroke-dasharray="5,3"/>
+          ${lbl(134, 28, 'URBAN (FLASHY)', 'middle', 6.6)}
+          ${lbl(222, 80, 'FORESTED / RURAL (SUBDUED)', 'middle', 6.4)}
+          ${lbl(170, 189, 'FIG 161B: URBAN FLASHY VS RURAL SUBDUED HYDROGRAPH', 'middle', 6.6)}
+        `);
+
+        case '162': return s === 0 ? wrap(`
+          <path d="M 22 44 L 84 44 L 96 144 L 154 144 L 154 162 L 22 162 Z" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          <circle cx="104" cy="92" r="7" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <circle cx="122" cy="134" r="8" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          ${arr(92, 54, 118, 122, '3,2')} ${lbl(86, 36, 'ROCKFALL', 'middle', 6.8)}
+          <path d="M 184 54 L 244 54 Q 260 110 318 144 L 318 162 L 184 162 Z" fill="url(#inkDots)" stroke="#111827" stroke-width="1.2"/>
+          <path d="M 224 54 Q 240 124 298 134" fill="none" stroke="#111827" stroke-width="1.6" stroke-dasharray="4,2"/>
+          ${lbl(254, 38, 'ROTATIONAL SLIDE (SLUMP)', 'middle', 6.6)}
+          ${lbl(170, 189, 'FIG 162A: ROCKFALL & ROTATIONAL SLIDE MECHANICS', 'middle', 6.6)}
+        `) : wrap(`
+          <path d="M 22 52 L 152 146 L 152 162 L 22 162 Z" fill="url(#inkDots)" stroke="#111827" stroke-width="1.2"/>
+          ${curveArr('M 36 52 Q 86 92 142 138')} ${lbl(88, 42, 'DEBRIS / MUD FLOW (FAST)', 'middle', 6.5)}
+          <path d="M 186 78 L 316 144 L 316 162 L 186 162 Z" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          <path d="M 226 98 Q 232 76 232 62 M 266 118 Q 272 96 272 82" fill="none" stroke="#111827" stroke-width="1.6"/>
+          ${lbl(256, 44, 'SOIL CREEP (CURVED TRUNKS)', 'middle', 6.5)}
+          ${lbl(170, 189, 'FIG 162B: SATURATED DEBRIS FLOW VS SLOW SOIL CREEP', 'middle', 6.6)}
+        `);
+
+        case '163': return s === 0 ? wrap(`
+          <path d="M 20 56 Q 112 108 214 134 L 320 144 L 320 166 L 20 166 Z" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.3"/>
+          <rect x="92" y="92" width="12" height="10" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <rect x="148" y="112" width="12" height="10" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <rect x="234" y="122" width="16" height="22" fill="url(#inkDots)" stroke="#111827" stroke-width="1.4"/>
+          ${lbl(54, 46, 'RIDGE FOREST', 'middle', 6.4)}
+          ${lbl(128, 84, 'CONTOUR BUNDS', 'middle', 6.4)}
+          ${lbl(242, 114, 'CHECK DAM', 'middle', 6.5)}
+          ${arr(200, 134, 200, 158, '3,2')} ${lbl(290, 158, 'RECHARGE', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 163A: RIDGE-TO-VALLEY WATERSHED MANAGEMENT', 'middle', 6.6)}
+        `) : wrap(`
+          ${box(22, 34, 90, 42, 'RAINFALL', 'Intercepted', 'url(#inkDots)')}
+          ${box(128, 34, 88, 42, 'BUNDS / DAMS', 'Slow Runoff')}
+          ${box(232, 34, 88, 42, 'INFILTRATION', 'Soil Moisture')}
+          ${box(112, 114, 120, 38, 'AQUIFER RECHARGE', 'Rising Well Water Table', 'url(#inkHatch)')}
+          ${arr(112, 55, 128, 55)} ${arr(216, 55, 232, 55)} ${curveArr('M 276 76 Q 276 133 232 133')}
+          ${lbl(170, 189, 'FIG 163B: RUNOFF CAPTURE & GROUNDWATER RECHARGE LOOP', 'middle', 6.6)}
+        `);
+
+        case '164': return s === 0 ? wrap(`
+          ${box(14, 52, 68, 72, '1. SPLASH', 'Raindrop\nDetachment', 'url(#inkDots)')}
+          ${box(98, 52, 68, 72, '2. SHEET', 'Uniform\nTopsoil Loss')}
+          ${box(182, 52, 68, 72, '3. RILL', 'Shallow\nChannels', 'url(#inkHatch)')}
+          ${box(266, 52, 60, 72, '4. GULLY', 'Deep\nRavines', 'url(#inkHatch)')}
+          ${arr(82, 88, 98, 88)} ${arr(166, 88, 182, 88)} ${arr(250, 88, 266, 88)}
+          ${lbl(170, 148, 'ESCALATING SEVERITY: TOPSOIL → BADLAND RAVINES', 'middle', 6.5)}
+          ${lbl(170, 189, 'FIG 164A: SEQUENTIAL WATER-DRIVEN SOIL EROSION STAGES', 'middle', 6.6)}
+        `) : wrap(`
+          ${box(34, 34, 272, 34, 'UNIVERSAL SOIL LOSS EQUATION (USLE)', 'A = R × K × L × S × C × P', 'url(#inkDots)')}
+          ${box(22, 86, 92, 56, 'R & K', 'Rainfall Erosivity\nSoil Erodibility')}
+          ${box(124, 86, 92, 56, 'L & S', 'Slope Length\nSlope Steepness', 'url(#inkHatch)')}
+          ${box(226, 86, 92, 56, 'C & P', 'Crop Cover\nConservation Prac.')}
+          ${lbl(170, 189, 'FIG 164B: USLE SOIL EROSION CONTROLLING FACTORS', 'middle', 6.6)}
+        `);
+
+        case '165': return s === 0 ? wrap(`
+          ${box(22, 32, 94, 36, 'OVERGRAZING', '& Fuelwood', 'url(#inkHatch)')}
+          ${box(134, 32, 86, 36, 'BARE SOIL', 'Veg. Loss')}
+          ${box(238, 32, 84, 36, 'WIND/CRUST', 'Erosion', 'url(#inkDots)')}
+          ${box(112, 114, 126, 38, 'DESERTIFICATION', 'High Albedo · Drought', 'url(#inkHatch)')}
+          ${arr(116, 50, 134, 50)} ${arr(220, 50, 238, 50)} ${curveArr('M 280 68 Q 280 133 238 133')}
+          ${curveArr('M 112 133 Q 68 133 68 68', '3,2')}
+          ${lbl(170, 189, 'FIG 165A: DRYLAND DESERTIFICATION POSITIVE FEEDBACK', 'middle', 6.6)}
+        `) : wrap(`
+          <rect x="20" y="132" width="300" height="28" fill="url(#inkDots)" stroke="#111827" stroke-width="1.2"/>
+          ${arr(24, 62, 118, 62)} ${lbl(70, 52, 'DESERT WIND', 'middle', 6.5)}
+          <path d="M 136 132 L 136 66 M 120 72 Q 136 44 152 72 Z" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.3"/>
+          <path d="M 164 132 L 164 56 M 148 64 Q 164 36 180 64 Z" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.3"/>
+          ${curveArr('M 122 62 Q 156 26 244 46')}
+          ${lbl(244, 96, 'PROTECTED CROPLAND', 'middle', 6.6)} ${lbl(244, 108, '(SHELTERBELT LEE)', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 165B: GREEN SHELTERBELT WIND-REDUCTION BARRIER', 'middle', 6.6)}
+        `);
+
+        case '166': return s === 0 ? wrap(`
+          ${box(24, 30, 122, 40, '1. DEFORESTATION', 'Over-Cultivation', 'url(#inkHatch)')}
+          ${box(194, 30, 122, 40, '2. SOIL EROSION', 'Nutrient Mining')}
+          ${box(194, 112, 122, 40, '3. YIELD DROP', 'Low Productivity', 'url(#inkDots)')}
+          ${box(24, 112, 122, 40, '4. EXPANSION', 'Marginal Slopes')}
+          ${arr(146, 50, 194, 50)} ${arr(255, 70, 255, 112)} ${arr(194, 132, 146, 132)} ${arr(85, 112, 85, 70)}
+          ${lbl(170, 94, 'VICIOUS SPIRAL', 'middle', 6.6)}
+          ${lbl(170, 189, 'FIG 166A: SELF-REINFORCING LAND DEGRADATION CYCLE', 'middle', 6.6)}
+        `) : wrap(`
+          ${box(22, 46, 88, 86, '1. AVOID', 'Protect Intact\nForests & Soils', 'url(#inkDots)')}
+          ${box(126, 46, 88, 86, '2. REDUCE', 'Agroforestry &\nNo-Till Farms')}
+          ${box(230, 46, 88, 86, '3. REVERSE', 'Restore Degraded\nLand (26M ha)', 'url(#inkHatch)')}
+          ${arr(110, 89, 126, 89)} ${arr(214, 89, 230, 89)}
+          ${lbl(170, 28, 'UNCCD LAND DEGRADATION NEUTRALITY (SDG 15.3)', 'middle', 6.7)}
+          ${lbl(170, 189, 'FIG 166B: LDN RESPONSE HIERARCHY (AVOID → REDUCE → REVERSE)', 'middle', 6.6)}
+        `);
+
+        default: return wrap(`${lbl(170, 100, 'ENVIRONMENTAL GEOGRAPHY DIAGRAM')}`);
+      }
+    }
+    
+
+    // =========================================================================
+    // THREE.JS SCENE, CAMERA, ORBIT CONTROLS & BEACON
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const labelsLayer = document.getElementById('labels-layer');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(44, container.clientWidth / Math.max(container.clientHeight, 1), 0.1, 200);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.insertBefore(renderer.domElement, container.firstChild);
+
+    // Lighting
+    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+    const sunLight = new THREE.DirectionalLight(0xfff7e6, 0.92);
+    sunLight.position.set(12, 18, 14);
+    sunLight.castShadow = true;
+    scene.add(sunLight);
+    const fillLight = new THREE.DirectionalLight(0x90caf9, 0.42);
+    fillLight.position.set(-12, 8, -10);
+    scene.add(fillLight);
+
+    // Ground grid (subtle warm grid matching Unit 1 & 2)
+    const gridHelper = new THREE.GridHelper(24, 24, 0xcabca6, 0xe3d8c6);
+    gridHelper.position.y = -3.22;
+    scene.add(gridHelper);
+
+    const modelGroup = new THREE.Group();
+    const processActorsGroup = new THREE.Group();
+    scene.add(modelGroup);
+    scene.add(processActorsGroup);
+
+    // Pulsing 3D Beacon for clicked feature pins
+    const beaconGroup = new THREE.Group();
+    beaconGroup.visible = false;
+    const beaconSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0x6BAF5D })
+    );
+    const beaconRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.24, 0.34, 28),
+      new THREE.MeshBasicMaterial({ color: 0x6BAF5D, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+    );
+    beaconRing.rotation.x = -Math.PI / 2;
+    beaconGroup.add(beaconSphere, beaconRing);
+    scene.add(beaconGroup);
+
+    
+    // =========================================================================
+    // 21 DEDICATED ANIMATED 3D ENVIRONMENTAL GEOGRAPHY BUILDERS (42 VIEWS)
+    // =========================================================================
+    function makeEnvMat(color, opts={}) {
+      return new THREE.MeshStandardMaterial({
+        color, roughness: opts.roughness ?? 0.52, metalness: opts.metalness ?? 0.08,
+        transparent: !!opts.transparent, opacity: opts.opacity ?? 1, side: opts.double ? THREE.DoubleSide : THREE.FrontSide
+      });
+    }
+
+    function addBaseSlab(w=13, h=0.7, d=5.8, y=-2.4, col=0x8d6e63) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), makeEnvMat(col, { roughness: 0.8 }));
+      m.position.y = y; modelGroup.add(m); return m;
+    }
+
+    function addTree(x, y, z, scale=1, col=0x2e7d32) {
+      const g = new THREE.Group();
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.1*scale, 0.14*scale, 1.0*scale, 8), makeEnvMat(0x795548));
+      t.position.y = 0.5*scale; g.add(t);
+      const c = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62*scale, 1), makeEnvMat(col));
+      c.position.y = 1.25*scale; g.add(c);
+      g.position.set(x, y, z); modelGroup.add(g); return g;
+    }
+
+    function addFlowTube(pts, color=0x6baf5d, radius=0.09, count=6, speed=0.26) {
+      const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, radius, 8, false), makeEnvMat(color, { transparent: true, opacity: 0.65 }));
+      modelGroup.add(tube);
+      for (let i = 0; i < count; i++) {
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.75, 10, 10), new THREE.MeshBasicMaterial({ color }));
+        bead.userData = { flowCurve: curve, offset: i / count, speed };
+        processActorsGroup.add(bead);
+      }
+      return curve;
+    }
+
+    function add3DCurve(fnY, xMin, xMax, color=0x2563eb, zPos=0) {
+      const pts = [];
+      for (let i = 0; i <= 40; i++) {
+        const u = i / 40;
+        pts.push(new THREE.Vector3(xMin + u * (xMax - xMin), fnY(u), zPos));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      modelGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 44, 0.12, 8, false), makeEnvMat(color)));
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), new THREE.MeshBasicMaterial({ color }));
+      bead.userData = { flowCurve: curve, offset: 0, speed: 0.24 };
+      processActorsGroup.add(bead);
+    }
+
+    function buildEnvScene(topic, sub, val) {
+      const p = Math.max(0.05, Math.min(1, val / 100));
+      const id = topic.id;
+      const s = sub || 0;
+
+      if (id === '146') {
+        if (s === 0) {
+          const spData = [[-2.6,-1.0,0,0xb57a4e,1.7],[2.6,-1.0,0,0x0284c7,1.7],[0,2.1,0,0x38bdf8,1.7],[0,0.0,0.4,0x6baf5d,1.05*(0.7+0.35*p)]];
+          spData.forEach(([x, y, z, c, r], i) => {
+            const sp = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 24), makeEnvMat(c, { transparent: i < 3, opacity: i < 3 ? 0.55 : 0.92 }));
+            sp.position.set(x, y, z);
+            if (i === 3) { sp.userData = { pulse: true }; processActorsGroup.add(sp); } else modelGroup.add(sp);
+          });
+          addFlowTube([[-2.4,-0.8,0.4],[0,2.0,0.4],[2.4,-0.8,0.4],[-2.4,-0.8,0.4]], 0x22c55e, 0.08, 12, 0.24);
+        } else {
+          // 4-Corner Coupled Open-System Flux Lattice
+          const corners = [[-3.4,1.6,0,0x38bdf8],[3.4,1.6,0,0x0284c7],[-3.4,-1.4,0,0xb57a4e],[3.4,-1.4,0,0x22c55e]];
+          corners.forEach(([x,y,z,c]) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.3, 1.6), makeEnvMat(c));
+            b.position.set(x,y,z); modelGroup.add(b);
+          });
+          addFlowTube([[-3.4,1.6,0],[3.4,1.6,0],[3.4,-1.4,0],[-3.4,-1.4,0],[-3.4,1.6,0]], 0xf59e0b, 0.09, 14, 0.28 * (0.5+p));
+          addFlowTube([[-3.4,1.6,0.4],[3.4,-1.4,0.4]], 0x6baf5d, 0.07, 6, 0.25);
+        }
+      } else if (id === '147') {
+        addBaseSlab(13, 0.6, 5.4, -2.3, 0xe7dec8);
+        if (s === 0) {
+          const nat = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6, 1), makeEnvMat(0x6baf5d));
+          nat.position.set(-4.0, 0.3, 0); modelGroup.add(nat);
+          const soc = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 2.2), makeEnvMat(0xb57a4e));
+          soc.position.set(4.0, 0.2, 0); modelGroup.add(soc);
+          addFlowTube([[-2.6,1.2,0],[0,2.4,0],[2.6,1.2,0]], 0xf59e0b, 0.1, 6, 0.26);
+          addFlowTube([[2.6,0.2,0.4],[0,0.2,0.6],[-2.6,0.2,0.4]], 0x38bdf8, 0.09, 6, 0.26);
+          addFlowTube([[2.6,-0.8,0],[0,-1.8,0],[-2.6,-0.8,0]], 0xef4444, 0.1*(0.6+0.5*p), 6, 0.28);
+        } else {
+          // Historical 3-Stage Paradigm Shift Pillars (Determinism -> Possibilism -> Neo-Determinism)
+          [[-4.2, 1.8, 0xef4444], [0, 2.6, 0x2563eb], [4.2, 3.2 * (0.6 + 0.4*p), 0x22c55e]].forEach(([x, h, c]) => {
+            const pMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, h, 16), makeEnvMat(c));
+            pMesh.position.set(x, -2.0 + h/2, 0); modelGroup.add(pMesh);
+          });
+          addFlowTube([[-4.2, 0.4, 1.0], [0, 1.0, 1.0], [4.2, 1.4, 1.0]], 0xf59e0b, 0.09, 10, 0.26);
+        }
+      } else if (id === '148') {
+        addBaseSlab(13, 0.6, 5.4, -2.3, 0xd6c4a8);
+        if (s === 0) {
+          const mtn = new THREE.Mesh(new THREE.ConeGeometry(2.3, 3.8, 12), makeEnvMat(0x15803d));
+          mtn.position.set(-4.0, -0.1, 0); modelGroup.add(mtn);
+          const hum = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.8, 16), makeEnvMat(0xb57a4e));
+          hum.position.set(4.0, -1.1, 0); modelGroup.add(hum);
+          addFlowTube([[-2.0, 0.4, 0], [2.8, 0.4, 0]], 0xef4444, 0.16 * (0.7 + 0.4*p), 8, 0.32);
+        } else {
+          // 3 Physical Constraint Drivers converging on Human Settlement
+          [[-4.4, 1.8, 0x38bdf8], [-4.4, 0.0, 0x64748b], [-4.4, -1.5, 0xb57a4e]].forEach(([x, y, c]) => {
+            const sp = new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 16), makeEnvMat(c));
+            sp.position.set(x, y, 0); modelGroup.add(sp);
+            addFlowTube([[x+0.8, y, 0], [3.2, 0.0, 0]], 0xef4444, 0.09, 5, 0.28);
+          });
+          const town = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 2.2), makeEnvMat(0xd97706));
+          town.position.set(4.2, 0.0, 0); modelGroup.add(town);
+        }
+      } else if (id === '149') {
+        addBaseSlab(13, 0.6, 5.4, -2.3, 0xe7dec8);
+        if (s === 0) {
+          const env = new THREE.Mesh(new THREE.SphereGeometry(1.4, 18, 18), makeEnvMat(0x6baf5d));
+          env.position.set(-4.4, 0.2, 0); modelGroup.add(env);
+          const hub = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), makeEnvMat(0x2563eb));
+          hub.position.set(-0.4, 0.2, 0); hub.userData = { spinY: 0.9 }; processActorsGroup.add(hub);
+          addFlowTube([[-3.0, 0.2, 0], [-1.4, 0.2, 0]], 0x6baf5d, 0.09, 4, 0.26);
+          [[4.2, 1.8, 0, 0x22c55e], [4.2, 0.2, 0, 0xf59e0b], [4.2, -1.4, 0, 0xb57a4e]].forEach(([x, y, z, c]) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 1.2), makeEnvMat(c));
+            b.position.set(x, y, z); modelGroup.add(b);
+            addFlowTube([[0.6, 0.2, 0], [3.3, y, z]], c, 0.08, 4, 0.25 * (0.6 + p));
+          });
+        } else {
+          // Dutch Polder Dike & Cultural Landscape Engineering
+          const sea = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.2, 5.2), makeEnvMat(0x0284c7, { transparent: true, opacity: 0.72 }));
+          sea.position.set(-4.0, -1.0, 0); modelGroup.add(sea);
+          const dike = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.2, 3.0, 4), makeEnvMat(0x64748b));
+          dike.rotation.y = Math.PI/4; dike.position.set(-1.2, -0.7, 0); modelGroup.add(dike);
+          const polder = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.6, 5.2), makeEnvMat(0x22c55e));
+          polder.position.set(2.8, -1.8, 0); modelGroup.add(polder);
+          for (let i = 0; i < 3; i++) {
+            const bldg = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.0 + i*0.6*p, 0.9), makeEnvMat(0xf59e0b));
+            bldg.position.set(1.2 + i*1.8, -1.5 + (1.0+i*0.6*p)/2, 0); modelGroup.add(bldg);
+          }
+        }
+      } else if (id === '150') {
+        addBaseSlab(12, 0.5, 5.2, -2.4, 0xe7dec8);
+        if (s === 0) {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 4.8, 12), makeEnvMat(0x475569));
+          modelGroup.add(pole);
+          const housing = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3.6, 1.1), makeEnvMat(0x1e293b));
+          housing.position.set(0, 1.1, 0); modelGroup.add(housing);
+          const activeLight = p < 0.34 ? 0 : (p < 0.67 ? 1 : 2);
+          const lCols = [0xef4444, 0xf59e0b, 0x22c55e];
+          lCols.forEach((c, i) => {
+            const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: i === activeLight ? 1 : 0.25 }));
+            lamp.position.set(0, 2.2 - i * 1.1, 0.52);
+            if (i === activeLight) { lamp.userData = { pulse: true }; processActorsGroup.add(lamp); } else modelGroup.add(lamp);
+          });
+          addFlowTube([[-5.0, -1.6, 1.2], [5.0, -1.6, 1.2]], lCols[activeLight], 0.1, 8, activeLight === 0 ? 0.04 : (activeLight === 1 ? 0.16 : 0.34));
+        } else {
+          // Carrying Capacity Safe Corridor between Upper & Lower Red Bounds
+          const upper = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.15, 3.8), makeEnvMat(0xef4444, { transparent: true, opacity: 0.65 }));
+          upper.position.set(0, 2.0, 0); modelGroup.add(upper);
+          const lower = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.15, 3.8), makeEnvMat(0xf59e0b, { transparent: true, opacity: 0.65 }));
+          lower.position.set(0, -1.2, 0); modelGroup.add(lower);
+          add3DCurve(u => 0.4 + 0.9 * Math.sin(u * Math.PI * 3), -5.4, -5.4 + 10.8 * p, 0x22c55e, 0);
+        }
+      } else if (id === '151') {
+        if (s === 0) {
+          const nodes = [[-4.2,1.2,0,0x3b82f6],[-1.4,2.2,0,0xf59e0b],[1.8,2.0,0,0x8b5cf6],[4.2,0.4,0,0xef4444],[0.0,-1.6,0,0x22c55e]];
+          nodes.forEach(([x,y,z,c]) => {
+            const n = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.65, 20), makeEnvMat(c));
+            n.position.set(x,y,z); modelGroup.add(n);
+          });
+          addFlowTube([...nodes.map(n=>[n[0],n[1],n[2]]), [nodes[0][0],nodes[0][1],nodes[0][2]]], 0x6baf5d, 0.09, 14, 0.22*(0.6+p));
+        } else {
+          // Policy Response Feedbacks cutting across Drivers/Pressures/State
+          addBaseSlab(13, 0.5, 5.2, -2.4, 0xe7dec8);
+          const xs = [-4.5, -1.5, 1.5, 4.5];
+          const cols = [0x3b82f6, 0xf59e0b, 0x8b5cf6, 0xef4444];
+          xs.forEach((x, i) => {
+            const h = (2.8 - i*0.2) * (1.1 - 0.5*p);
+            const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, Math.max(h, 0.6), 1.4), makeEnvMat(cols[i]));
+            b.position.set(x, -2.15 + Math.max(h, 0.6)/2, 0); modelGroup.add(b);
+          });
+          const pol = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.45, 1.2), makeEnvMat(0x22c55e));
+          pol.position.set(0, 1.9, 0); modelGroup.add(pol);
+          addFlowTube([[4.5, 1.6, 0], [-4.5, 1.6, 0]], 0x22c55e, 0.1, 10, 0.28);
+        }
+      } else if (id === '152') {
+        addBaseSlab(13.5, 0.5, 4.8, -2.3, 0xe7dec8);
+        if (s === 0) {
+          const cols = [0x38bdf8, 0x0284c7, 0x6baf5d, 0xf59e0b, 0xef4444, 0x8b5cf6];
+          const pts = [];
+          cols.forEach((c, i) => {
+            const x = -5.0 + i * 2.0;
+            const h = (1.2 + i * 0.28) * (0.6 + 0.4 * p);
+            const b = new THREE.Mesh(new THREE.BoxGeometry(1.35, h, 1.6), makeEnvMat(c));
+            b.position.set(x, -2.05 + h/2, 0); modelGroup.add(b);
+            pts.push([x, -1.4 + h, 0]);
+          });
+          addFlowTube(pts, 0x6baf5d, 0.09, 10, 0.26);
+        } else {
+          // Mitigation Hierarchy Staircase: Avoid -> Minimize -> Restore -> Offset
+          const hs = [3.6, 2.7, 1.8, 1.0];
+          const cs = [0x15803d, 0x6baf5d, 0xf59e0b, 0x38bdf8];
+          hs.forEach((h, i) => {
+            const st = new THREE.Mesh(new THREE.BoxGeometry(2.2, h*(0.6+0.4*p), 2.2), makeEnvMat(cs[i]));
+            st.position.set(-4.2 + i*2.8, -2.05 + h*(0.6+0.4*p)/2, 0); modelGroup.add(st);
+          });
+        }
+      } else if (id === '153') {
+        addBaseSlab(11, 0.4, 5.2, -2.6, 0xe7dec8);
+        if (s === 0) {
+          const widths = [1.6, 2.8, 4.2, 5.8, 7.4, 9.0];
+          const cols = [0xef4444, 0xf97316, 0xf59e0b, 0x38bdf8, 0x6baf5d, 0x15803d];
+          widths.forEach((w, i) => {
+            const tier = new THREE.Mesh(new THREE.BoxGeometry(w * (0.7 + 0.3*p), 0.72, Math.min(w * 0.48, 3.6)), makeEnvMat(cols[i]));
+            tier.position.y = -2.0 + i * 0.84; modelGroup.add(tier);
+          });
+        } else {
+          // 3-Stream Diversion from Landfill (50% Compost, 35% Recycling, 15% Landfill)
+          const src = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.4, 2.0), makeEnvMat(0x64748b));
+          src.position.set(-4.6, -1.2, 0); modelGroup.add(src);
+          [[3.8, 1.8, 0x22c55e, 1.4], [3.8, 0.0, 0x2563eb, 1.1], [3.8, -1.6, 0xef4444, 0.65]].forEach(([x, y, c, r]) => {
+            const dst = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.9, 16), makeEnvMat(c));
+            dst.position.set(x, y, 0); modelGroup.add(dst);
+            addFlowTube([[-3.6, -1.0, 0], [0, y, 0], [x-r, y, 0]], c, 0.09, 6, 0.28);
+          });
+        }
+      } else if (id === '154') {
+        addBaseSlab(13.5, 0.6, 5.6, -2.3, 0xd6c4a8);
+        if (s === 0) {
+          [[-4.8, 0x22c55e, 1.8], [-3.2, 0x2563eb, 1.8], [-1.6, 0xef4444, 1.4]].forEach(([x, c, h]) => {
+            const b = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.5, h, 14), makeEnvMat(c));
+            b.position.set(x, -2.0 + h/2, 0); modelGroup.add(b);
+          });
+          const mrf = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.8, 2.2), makeEnvMat(0xf59e0b));
+          mrf.position.set(1.2, -1.1, 0); modelGroup.add(mrf);
+          const lf = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.6, 4), makeEnvMat(0x64748b));
+          lf.position.set(4.6, -1.2, 0); lf.rotation.y = Math.PI/4; modelGroup.add(lf);
+          addFlowTube([[-3.2, -0.4, 0], [1.2, 0.2, 0], [4.6, -0.4, 0]], 0x6baf5d, 0.09, 8, 0.26 * (0.6 + p));
+        } else {
+          // Cross-Section Engineered Sanitary Landfill with Clay/HDPE Liner + Methane Gas Pipe
+          const liner = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.35, 4.6), makeEnvMat(0x1e293b));
+          liner.position.set(0, -1.9, 0); modelGroup.add(liner);
+          const cells = new THREE.Mesh(new THREE.BoxGeometry(8.2, 1.8 * (0.5 + 0.5*p), 4.0), makeEnvMat(0x9ca3af));
+          cells.position.set(0, -1.7 + 0.9*(0.5+0.5*p), 0); modelGroup.add(cells);
+          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 4.2, 12), makeEnvMat(0xf59e0b));
+          pipe.position.set(0, 0.4, 0); modelGroup.add(pipe);
+          addFlowTube([[0, -1.2, 0.3], [0, 2.7, 0.3]], 0xf59e0b, 0.1, 8, 0.34);
+        }
+      } else if (id === '155') {
+        if (s === 0) {
+          const bioRing = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.22, 14, 48), makeEnvMat(0x22c55e));
+          bioRing.position.set(-2.3, 0.0, 0); bioRing.userData = { spinZ: -0.45 * p };
+          const techRing = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.22, 14, 48), makeEnvMat(0x2563eb));
+          techRing.position.set(2.3, 0.0, 0); techRing.userData = { spinZ: 0.45 * p };
+          processActorsGroup.add(bioRing, techRing);
+          const core = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.2, 18), makeEnvMat(0xf59e0b));
+          core.rotation.x = Math.PI / 2; modelGroup.add(core);
+        } else {
+          // Linear Take-Make-Waste (Top) vs Closed Circular Loop (Bottom)
+          [[-4.5, 1.5, 0x64748b], [-1.5, 1.5, 0xf59e0b], [1.5, 1.5, 0x3b82f6], [4.5, 1.5, 0xef4444]].forEach(([x, y, c]) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 1.2), makeEnvMat(c));
+            b.position.set(x, y, 0); modelGroup.add(b);
+          });
+          addFlowTube([[-4.5, 1.5, 0.7], [4.5, 1.5, 0.7]], 0xef4444, 0.09, 8, 0.3);
+          const loop = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.22, 12, 40), makeEnvMat(0x22c55e));
+          loop.rotation.x = Math.PI/2; loop.position.set(0, -1.2, 0); loop.userData = { spinZ: 0.6*p }; processActorsGroup.add(loop);
+        }
+      } else if (id === '156') {
+        if (s === 0) {
+          [[0, 1.4, 0, 0x22c55e], [-1.7, -0.8, 0, 0x2563eb], [1.7, -0.8, 0, 0xf59e0b]].forEach(([x, y, z, c]) => {
+            const sp = new THREE.Mesh(new THREE.SphereGeometry(2.0 * (0.75 + 0.25*p), 24, 24), makeEnvMat(c, { transparent: true, opacity: 0.58 }));
+            sp.position.set(x, y, z); modelGroup.add(sp);
+          });
+          const mid = new THREE.Mesh(new THREE.SphereGeometry(0.65, 16, 16), makeEnvMat(0x7c3aed));
+          mid.userData = { pulse: true }; processActorsGroup.add(mid);
+        } else {
+          const r1 = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, 0.5, 32), makeEnvMat(0x22c55e, { transparent: true, opacity: 0.72 }));
+          const r2 = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.9, 32), makeEnvMat(0x2563eb, { transparent: true, opacity: 0.82 }));
+          const r3 = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 1.35, 32), makeEnvMat(0xf59e0b));
+          r1.position.y = -1.2; r2.position.y = -1.0; r3.position.y = -0.8;
+          modelGroup.add(r1, r2, r3);
+        }
+      } else if (id === '157') {
+        if (s === 0) {
+          addBaseSlab(13, 0.8, 6.0, -2.3, 0x2e7d32);
+          const ghg = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.65, 5.8), makeEnvMat(0x94a3b8, { transparent: true, opacity: 0.32 + 0.3*p }));
+          ghg.position.y = 1.6; modelGroup.add(ghg);
+          addFlowTube([[-4.2, 3.6, 0], [-2.0, -1.8, 0]], 0xf59e0b, 0.1, 6, 0.34);
+          addFlowTube([[-1.0, -1.8, 0], [0.5, 1.4, 0], [2.4, -1.8, 0]], 0xef4444, 0.11, 10, 0.3 * (0.6 + p));
+          addFlowTube([[3.0, -1.8, 0], [4.2, 3.6, 0]], 0xf97316, 0.07, 4, 0.25);
+        } else {
+          // Ice-Albedo Positive Feedback: Shrinking White Ice Cap over Dark Ocean
+          const ocean = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.9, 5.6), makeEnvMat(0x0f172a));
+          ocean.position.y = -2.2; modelGroup.add(ocean);
+          const iceW = Math.max(1.8, 10.5 * (1 - 0.72 * p));
+          const ice = new THREE.Mesh(new THREE.BoxGeometry(iceW, 0.55, 4.8), makeEnvMat(0xf8fafc));
+          ice.position.set(-5.2 + iceW/2, -1.5, 0); modelGroup.add(ice);
+          addFlowTube([[-3.5, 2.8, 0], [-3.5, -1.1, 0], [-1.5, 2.8, 0]], 0x38bdf8, 0.09, 6, 0.3);
+          addFlowTube([[2.5, 2.8, 0], [2.5, -1.7, 0]], 0xef4444, 0.13, 8, 0.35);
+        }
+      } else if (id === '158') {
+        addBaseSlab(13, 0.5, 5.2, -2.4, 0xe7dec8);
+        if (s === 0) {
+          const bars = [[-4.2, 3.8*(1.15-0.5*p), 0xef4444], [-1.4, 2.6*(1.1-0.4*p), 0xf59e0b], [1.4, 2.2, 0x64748b], [4.2, 1.2+2.4*p, 0x22c55e]];
+          bars.forEach(([x, h, c]) => {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, Math.max(h, 0.5), 1.6), makeEnvMat(c));
+            m.position.set(x, -2.15 + Math.max(h, 0.5)/2, 0); modelGroup.add(m);
+          });
+        } else {
+          // Scope 1, 2, 3 Concentric Value-Chain Rings
+          const s3 = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.22, 12, 48), makeEnvMat(0x64748b));
+          const s2 = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.24, 12, 48), makeEnvMat(0xf59e0b));
+          const s1 = new THREE.Mesh(new THREE.SphereGeometry(1.0, 20, 20), makeEnvMat(0xef4444));
+          s3.rotation.x = Math.PI/2; s2.rotation.x = Math.PI/2;
+          s3.userData = { spinZ: 0.25 }; s2.userData = { spinZ: -0.45 }; s1.userData = { pulse: true };
+          processActorsGroup.add(s3, s2, s1);
+        }
+      } else if (id === '159') {
+        if (s === 0) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.18, 12, 48), makeEnvMat(0x64748b, { transparent: true, opacity: 0.45 }));
+          modelGroup.add(ring);
+          [[-2.8,1.4,0x22c55e],[2.8,1.4,0x38bdf8],[2.8,-1.4,0xef4444],[-2.8,-1.4,0xf59e0b]].forEach(([x,y,c]) => {
+            const sp = new THREE.Mesh(new THREE.SphereGeometry(0.82, 18, 18), makeEnvMat(c));
+            sp.position.set(x,y,0); modelGroup.add(sp);
+          });
+          addFlowTube([[-2.8,1.4,0],[2.8,1.4,0],[2.8,-1.4,0],[-2.8,-1.4,0],[-2.8,1.4,0]], 0x6baf5d, 0.09, 12, 0.24*(0.6+p));
+        } else {
+          // Build Back Better Ascending Resilience Spiral
+          addBaseSlab(12.6, 0.5, 5.2, -2.5, 0xe7dec8);
+          const steps = [[-4.5, 1.4, 0xef4444], [-1.5, 1.8, 0xf59e0b], [1.5, 2.5, 0x38bdf8], [4.5, 3.6 * (0.65 + 0.35*p), 0x22c55e]];
+          steps.forEach(([x, h, c]) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(2.0, h, 2.0), makeEnvMat(c));
+            b.position.set(x, -2.2 + h/2, 0); modelGroup.add(b);
+          });
+          addFlowTube([[-4.5, -0.4, 1.1], [-1.5, 0.2, 1.1], [1.5, 0.9, 1.1], [4.5, 1.9, 1.1]], 0x22c55e, 0.1, 10, 0.28);
+        }
+      } else if (id === '160') {
+        addBaseSlab(13, 0.5, 5.2, -2.4, 0xe7dec8);
+        if (s === 0) {
+          const cols = [[-4.4, 2.8, 0xef4444], [-1.6, 2.4, 0xf59e0b], [1.2, 3.0*(1.2-0.6*p), 0x8b5cf6], [4.4, 1.0+2.8*p, 0x22c55e]];
+          cols.forEach(([x, h, c]) => {
+            const m = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.9, Math.max(h, 0.5), 16), makeEnvMat(c));
+            m.position.set(x, -2.15 + Math.max(h, 0.5)/2, 0); modelGroup.add(m);
+          });
+        } else {
+          // Sendai 4 Priorities Quadrant Platform
+          const quads = [[-2.5, -1.2, 0x38bdf8], [2.5, -1.2, 0x6baf5d], [-2.5, 1.2, 0xf59e0b], [2.5, 1.2, 0x8b5cf6]];
+          quads.forEach(([x, z, c], i) => {
+            const h = 1.4 + (i === 3 ? 1.8*p : 0.7);
+            const q = new THREE.Mesh(new THREE.BoxGeometry(4.2, h, 2.0), makeEnvMat(c));
+            q.position.set(x, -2.1 + h/2, z); modelGroup.add(q);
+          });
+        }
+      } else if (id === '161') {
+        addBaseSlab(13, 0.4, 5.0, -2.3, 0xe7dec8);
+        [-4.2, -3.4, -2.6].forEach((x, i) => {
+          const h = (i === 1 ? 2.2 : 1.2) * (0.6 + 0.4*p);
+          const b = new THREE.Mesh(new THREE.BoxGeometry(0.55, h, 0.6), makeEnvMat(0x38bdf8));
+          b.position.set(x, -2.1 + h/2, -1.0); modelGroup.add(b);
+        });
+        if (s === 0) {
+          add3DCurve(u => -1.8 + 3.8 * Math.exp(-Math.pow((u - 0.46) / 0.18, 2)) * (0.6 + 0.4*p), -5.0, 5.0, 0x2563eb, 0.2);
+          const bf = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.08, 2.2), makeEnvMat(0xef4444, { transparent: true, opacity: 0.5 }));
+          bf.position.set(0, 0.5, 0.2); modelGroup.add(bf);
+        } else {
+          add3DCurve(u => -1.8 + 4.1 * Math.exp(-Math.pow((u - 0.34) / 0.12, 2)) * (0.6 + 0.4*p), -5.0, 5.0, 0xef4444, 0.5);
+          add3DCurve(u => -1.8 + 2.0 * Math.exp(-Math.pow((u - 0.62) / 0.26, 2)), -5.0, 5.0, 0x22c55e, -0.5);
+        }
+      } else if (id === '162') {
+        const slope = new THREE.Mesh(new THREE.BoxGeometry(12.5, 1.2, 5.6), makeEnvMat(0x78716c));
+        slope.rotation.z = -0.34; slope.position.set(0, -0.6, 0); modelGroup.add(slope);
+        if (s === 0) {
+          const block = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.1, 2.0), makeEnvMat(0xb57a4e));
+          block.position.set(-2.5 + p * 4.2, 0.9 - p * 1.4, 0); block.rotation.z = -0.34; modelGroup.add(block);
+          addFlowTube([[-4.2, 1.6, 1.0], [0, 0.1, 1.0], [4.2, -1.4, 1.0]], 0xef4444, 0.1, 8, 0.3);
+        } else {
+          // Debris Flow Slurry + Tilted Creep Trees
+          for (let i = 0; i < 3; i++) {
+            const tr = addTree(-3.2 + i*2.6, 0.4 - i*0.9, -1.2, 0.85, 0x22c55e);
+            tr.rotation.z = -0.25 * p;
+          }
+          addFlowTube([[-4.6, 1.7, 0.8], [0, 0.2, 0.8], [4.6, -1.3, 0.8]], 0x0284c7, 0.16, 12, 0.36);
+        }
+      } else if (id === '163') {
+        if (s === 0) {
+          const slope = new THREE.Mesh(new THREE.BoxGeometry(13, 1.0, 5.8), makeEnvMat(0x8d6e63));
+          slope.rotation.z = -0.24; slope.position.set(0, -0.8, 0); modelGroup.add(slope);
+          addTree(-4.6, 0.7, -0.8, 1.0, 0x15803d); addTree(-4.2, 0.6, 0.9, 0.9, 0x22c55e);
+          [-2.0, -0.2].forEach((x, i) => {
+            const bund = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 5.2), makeEnvMat(0xb57a4e));
+            bund.position.set(x, 0.1 - i * 0.45, 0); modelGroup.add(bund);
+          });
+          const dam = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.1, 5.2), makeEnvMat(0x64748b));
+          dam.position.set(2.4, -0.7, 0); modelGroup.add(dam);
+          const pool = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.55 * p + 0.2, 4.8), makeEnvMat(0x0284c7, { transparent: true, opacity: 0.72 }));
+          pool.position.set(1.1, -0.85, 0); modelGroup.add(pool);
+          addFlowTube([[-4.6, 1.0, 0], [-1.0, 0.1, 0], [1.6, -0.6, 0], [3.6, -1.8, 0]], 0x38bdf8, 0.08, 10, 0.26);
+        } else {
+          // Subsurface Aquifer Recharge Basin & Rising Water Table
+          addBaseSlab(12.8, 1.0, 5.6, -2.5, 0x78716c);
+          const aq = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.5 + 1.8*p, 5.0), makeEnvMat(0x0284c7, { transparent: true, opacity: 0.72 }));
+          aq.position.set(0, -2.0 + (0.5+1.8*p)/2, 0); modelGroup.add(aq);
+          const well = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 3.6, 14), makeEnvMat(0x64748b));
+          well.position.set(3.2, -0.4, 0); modelGroup.add(well);
+          addFlowTube([[-3.0, 1.8, 0], [-3.0, -1.2, 0], [3.2, -1.2, 0], [3.2, 1.6, 0]], 0x38bdf8, 0.1, 12, 0.28);
+        }
+      } else if (id === '164') {
+        addBaseSlab(13.5, 1.2, 5.8, -2.1, 0xb57a4e);
+        if (s === 0) {
+          for (let i = 0; i < 4; i++) {
+            const x = -4.5 + i * 3.0;
+            const depth = (0.15 + i * 0.38) * p;
+            const cut = new THREE.Mesh(new THREE.BoxGeometry(1.6, depth + 0.1, 0.35 + i * 0.45), makeEnvMat(0x7f1d1d));
+            cut.position.set(x, -1.45, 0); modelGroup.add(cut);
+          }
+          addFlowTube([[-4.8, 2.0, 0], [-4.5, -1.2, 0], [0, -1.3, 0], [4.8, -1.5, 0]], 0x38bdf8, 0.09, 12, 0.32);
+        } else {
+          // USLE 6-Factor Controlling Blocks (R, K, L, S, C, P)
+          const cs = [0x38bdf8, 0xb57a4e, 0xf59e0b, 0xef4444, 0x22c55e, 0x15803d];
+          cs.forEach((c, i) => {
+            const h = (i < 4 ? 2.4 : 1.0 + 2.2*p);
+            const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, h, 1.6), makeEnvMat(c));
+            b.position.set(-5.0 + i*2.0, -1.5 + h/2, 0); modelGroup.add(b);
+          });
+        }
+      } else if (id === '165') {
+        const greenW = Math.max(1.5, 12.0 * (1 - p * 0.72));
+        const sandW = 12.0 - greenW;
+        const green = new THREE.Mesh(new THREE.BoxGeometry(greenW, 0.9, 5.8), makeEnvMat(0x6baf5d));
+        green.position.set(-6.0 + greenW/2, -2.1, 0); modelGroup.add(green);
+        const sand = new THREE.Mesh(new THREE.BoxGeometry(sandW, 0.95, 5.8), makeEnvMat(0xeab308));
+        sand.position.set(6.0 - sandW/2, -2.08, 0); modelGroup.add(sand);
+        if (s === 1) {
+          for (let z = -2.0; z <= 2.0; z += 1.0) addTree(0.0, -1.6, z, 0.95, 0x15803d);
+          addFlowTube([[5.2, 0.4, 0], [0, 2.0, 0], [-4.8, 1.4, 0]], 0x22c55e, 0.09, 10, 0.28);
+        } else {
+          addFlowTube([[5.2, 0.4, 0], [0, 0.6, 0], [-4.8, 0.4, 0]], 0xd97706, 0.11, 10, 0.32);
+        }
+      } else if (id === '166') {
+        const pts = [[-3.4,1.4,0,0xef4444],[3.4,1.4,0,0xd97706],[3.4,-1.4,0,0x8b5cf6],[-3.4,-1.4,0,s===0?0xb57a4e:0x22c55e]];
+        if (s === 0) {
+          pts.forEach(([x, y, z, c]) => {
+            const box = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 1.4), makeEnvMat(c));
+            box.position.set(x, y, z); modelGroup.add(box);
+          });
+          addFlowTube([...pts.map(pt => [pt[0], pt[1], pt[2]]), [pts[0][0], pts[0][1], pts[0][2]]], 0xef4444, 0.1, 12, 0.26*(0.6+p));
+        } else {
+          // LDN Avoid -> Reduce -> Reverse 3-Tier Ascending Terraces
+          addBaseSlab(13, 0.5, 5.2, -2.4, 0xe7dec8);
+          [[-4.0, 1.6, 0x15803d], [0, 2.4, 0x22c55e], [4.0, 3.2 * (0.6 + 0.4*p), 0x6baf5d]].forEach(([x, h, c]) => {
+            const t = new THREE.Mesh(new THREE.BoxGeometry(2.8, h, 2.4), makeEnvMat(c));
+            t.position.set(x, -2.15 + h/2, 0); modelGroup.add(t);
+            addTree(x, -2.15 + h, 0, 0.75, 0x166534);
+          });
+          addFlowTube([[-4.0, 0.5, 1.3], [0, 1.2, 1.3], [4.0, 2.0, 1.3]], 0x22c55e, 0.09, 10, 0.28);
+        }
+      }
+    }
+
+    function update3DProcess(t) {
+      processActorsGroup.children.forEach((obj) => {
+        const u = obj.userData || {};
+        if (u.flowCurve) {
+          const frac = (u.offset + t * u.speed) % 1;
+          obj.position.copy(u.flowCurve.getPointAt(frac));
+        }
+        if (u.pulse) {
+          const sc = 1 + Math.sin(t * 3.0) * 0.1;
+          obj.scale.set(sc, sc, sc);
+        }
+        if (u.spinY) obj.rotation.y = t * u.spinY;
+        if (u.spinZ) obj.rotation.z = t * u.spinZ;
+      });
+    }
+    
+
+    // Orbit + Pan + Pinch Camera State
+    let camTheta = 0.52, camPhi = 1.06, camDist = 17.5;
+    let targetX = 0, targetY = 0.1, targetZ = 0;
+    let isDragging = false, isRightDrag = false, prevX = 0, prevY = 0;
+    let autoRotate = false, showLabels = true, wireframeMode = false;
+    let activePinIdx = -1;
+
+    function updateCamera() {
+      camPhi = Math.max(0.18, Math.min(Math.PI / 2 - 0.04, camPhi));
+      camDist = Math.max(7.5, Math.min(34, camDist));
+      camera.position.set(
+        targetX + camDist * Math.sin(camPhi) * Math.sin(camTheta),
+        targetY + camDist * Math.cos(camPhi),
+        targetZ + camDist * Math.sin(camPhi) * Math.cos(camTheta)
+      );
+      camera.lookAt(targetX, targetY, targetZ);
+    }
+    updateCamera();
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      isRightDrag = (e.button === 2);
+      prevX = e.clientX; prevY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevX, dy = e.clientY - prevY;
+      prevX = e.clientX; prevY = e.clientY;
+      if (isRightDrag) {
+        targetX -= dx * 0.015;
+        targetY += dy * 0.015;
+      } else {
+        camTheta -= dx * 0.007;
+        camPhi -= dy * 0.007;
+      }
+      updateCamera();
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; isRightDrag = false; });
+    renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+    renderer.domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camDist += e.deltaY * 0.012;
+      updateCamera();
+    }, { passive: false });
+
+    // Pinch-to-zoom for mobile phones
+    let lastPinchDist = null;
+    renderer.domElement.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const d = Math.hypot(dx, dy);
+        if (lastPinchDist !== null) {
+          camDist -= (d - lastPinchDist) * 0.045;
+          updateCamera();
+        }
+        lastPinchDist = d;
+      }
+    }, { passive: false });
+    renderer.domElement.addEventListener('touchend', () => { lastPinchDist = null; });
+
+    // =========================================================================
+    // APP STATE & UI BINDINGS
+    // =========================================================================
+    let currentTopicIdx = 0;
+    let currentSubIdx = 0;
+    let sliderVal = 65;
+    let isPlaying = true;
+    let pinElements = [];
+    let worldAtlasTopo = null;
+
+    function clearGroup(g) {
+      while (g.children.length) {
+        const c = g.children[0];
+        g.remove(c);
+        if (c.geometry) c.geometry.dispose();
+        if (c.material) {
+          if (Array.isArray(c.material)) c.material.forEach(m => m.dispose());
+          else c.material.dispose();
+        }
+      }
+    }
+
+    function applyWireframe() {
+      modelGroup.traverse(obj => {
+        if (obj.isMesh && obj.material && !Array.isArray(obj.material)) {
+          obj.material.wireframe = wireframeMode;
+        }
+      });
+    }
+
+    function animateInkDiagram(svgEl) {
+      if (!svgEl) return;
+      const strokes = svgEl.querySelectorAll('path, line, polyline, polygon, circle, ellipse, rect');
+      strokes.forEach((el, idx) => {
+        try {
+          const len = el.getTotalLength ? el.getTotalLength() : 160;
+          if (!len || !isFinite(len)) return;
+          el.style.transition = 'none';
+          el.style.strokeDasharray = `${len}`;
+          el.style.strokeDashoffset = `${len}`;
+          requestAnimationFrame(() => {
+            el.style.transition = `stroke-dashoffset 0.75s ease ${Math.min(idx * 22, 650)}ms`;
+            el.style.strokeDashoffset = '0';
+          });
+        } catch (err) {}
+      });
+    }
+
+    function renderDiagram(replay = true) {
+      const topic = TOPICS[currentTopicIdx];
+      const svgHTML = getDiagramSVG(topic.id, currentSubIdx);
+      const box = document.getElementById('case-diagram-container');
+      box.innerHTML = svgHTML;
+      if (replay) animateInkDiagram(box.querySelector('svg'));
+    }
+
+    // D3 Natural Earth World Example Map
+    function renderExampleMap(topic) {
+      const ex = EXAMPLES_21[topic.id] || { lat: 0, lon: 0, place: topic.title, region: 'Global Environment', note: topic.summary };
+      document.getElementById('example-place-tag').textContent = ex.place;
+      document.getElementById('example-note').textContent = ex.note;
+      const mapBox = document.getElementById('example-map-container');
+      mapBox.innerHTML = '';
+
+      const w = 290, h = 112;
+      const svg = d3.select(mapBox).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('class', 'w-full h-full');
+      svg.append('rect').attr('width', w).attr('height', h).attr('fill', '#d5ecff');
+
+      const projection = d3.geoNaturalEarth1().scale(52).translate([w / 2, h / 2 + 4]);
+      const path = d3.geoPath(projection);
+      svg.append('path').datum(d3.geoGraticule10()).attr('d', path).attr('fill', 'none').attr('stroke', '#b4d8f5').attr('stroke-width', 0.45);
+
+      const drawPin = () => {
+        const pt = projection([ex.lon, ex.lat]);
+        if (!pt) return;
+        svg.append('circle').attr('cx', pt[0]).attr('cy', pt[1]).attr('r', 4).attr('fill', 'none').attr('stroke', '#B57A4E').attr('stroke-width', 1.6).attr('class', 'map-pulse');
+        svg.append('circle').attr('cx', pt[0]).attr('cy', pt[1]).attr('r', 3.6).attr('fill', '#6BAF5D').attr('stroke', '#ffffff').attr('stroke-width', 1.2);
+      };
+
+      if (worldAtlasTopo) {
+        const land = topojson.feature(worldAtlasTopo, worldAtlasTopo.objects.land);
+        svg.append('path').datum(land).attr('d', path).attr('fill', '#e7d7bf').attr('stroke', '#b59a74').attr('stroke-width', 0.55);
+        drawPin();
+      } else {
+        drawPin();
+        fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json')
+          .then(r => r.json())
+          .then(topo => {
+            worldAtlasTopo = topo;
+            renderExampleMap(TOPICS[currentTopicIdx]);
+          }).catch(() => {});
+      }
+    }
+
+    function renderPins(topic) {
+      labelsLayer.innerHTML = '';
+      pinElements = [];
+      activePinIdx = -1;
+      beaconGroup.visible = false;
+      document.getElementById('feature-note-card').classList.add('hidden');
+
+      (topic.features || []).forEach((feat, idx) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'pin-label';
+        el.textContent = feat.title || feat.name;
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectFeature(idx);
+        });
+        labelsLayer.appendChild(el);
+        pinElements.push({ el, feat });
+      });
+
+      const termsEl = document.getElementById('info-terms');
+      termsEl.innerHTML = '';
+      (topic.features || []).forEach((feat, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'px-2 py-0.5 rounded-full bg-[#F5E6D3]/75 hover:bg-[#6BAF5D] hover:text-white text-[10.5px] font-medium text-slate-700 transition-colors';
+        b.textContent = feat.title || feat.name;
+        b.addEventListener('click', () => selectFeature(idx));
+        termsEl.appendChild(b);
+      });
+    }
+
+    function selectFeature(idx) {
+      const topic = TOPICS[currentTopicIdx];
+      const feat = (topic.features || [])[idx];
+      if (!feat) return;
+      activePinIdx = idx;
+      pinElements.forEach((p, i) => p.el.classList.toggle('active', i === idx));
+      beaconGroup.position.set(feat.pos[0], feat.pos[1], feat.pos[2]);
+      beaconGroup.visible = true;
+      document.getElementById('feature-note-title').textContent = feat.title || feat.name;
+      document.getElementById('feature-note-body').textContent = feat.note;
+      document.getElementById('feature-note-card').classList.remove('hidden');
+    }
+
+    function updateStageReadout() {
+      const topic = TOPICS[currentTopicIdx];
+      const stageIdx = sliderVal < 34 ? 0 : (sliderVal < 67 ? 1 : 2);
+      const stageName = `Stage ${stageIdx + 1}`;
+      document.getElementById('slider-label').textContent = topic.sliderLabel || 'Process Evolution';
+      document.getElementById('slider-value').textContent = `${Math.round(sliderVal)}${topic.sliderUnit || '%'} · ${stageName}`;
+      const procs = topic.processes || [];
+      document.getElementById('info-stage-note').textContent = procs[stageIdx] || '';
+    }
+
+    function rebuildCurrent3D() {
+      const topic = TOPICS[currentTopicIdx];
+      clearGroup(modelGroup);
+      clearGroup(processActorsGroup);
+      buildEnvScene(topic, currentSubIdx, sliderVal);
+      applyWireframe();
+    }
+
+    function renderSubtypePills(topic) {
+      const bar = document.getElementById('subtype-bar');
+      bar.innerHTML = '';
+      (topic.subtypes || []).forEach((label, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const active = idx === currentSubIdx;
+        btn.className = active
+          ? 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#6BAF5D] text-white shadow-md border border-[#5a9c4d] transition-colors'
+          : 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#A7D8FF]/75 hover:bg-white text-slate-800 shadow-sm border border-white/70 backdrop-blur transition-colors';
+        btn.textContent = label;
+        btn.addEventListener('click', () => {
+          currentSubIdx = idx;
+          renderSubtypePills(topic);
+          rebuildCurrent3D();
+          renderDiagram(true);
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    function renderLegend(topic) {
+      const box = document.getElementById('legend-items');
+      box.innerHTML = '';
+      (topic.legend || []).forEach((item) => {
+        const color = Array.isArray(item) ? item[0] : item.color;
+        const label = Array.isArray(item) ? item[1] : item.label;
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-1.5 min-w-0';
+        row.innerHTML = `<span class="w-2.5 h-2.5 rounded-sm shrink-0 border border-black/15" style="background:${color}"></span><span class="truncate">${label}</span>`;
+        box.appendChild(row);
+      });
+    }
+
+    function renderSidebar(filterText = '') {
+      const nav = document.getElementById('topic-list');
+      nav.innerHTML = '';
+      const q = filterText.trim().toLowerCase();
+      const cats = [];
+      const grouped = {};
+      TOPICS.forEach((t, idx) => {
+        if (q && !(t.title.toLowerCase().includes(q) || t.id.includes(q) || t.category.toLowerCase().includes(q) || t.summary.toLowerCase().includes(q))) return;
+        if (!grouped[t.category]) { grouped[t.category] = []; cats.push(t.category); }
+        grouped[t.category].push({ t, idx });
+      });
+      cats.forEach(cat => {
+        const sec = document.createElement('div');
+        sec.className = 'space-y-1';
+        sec.innerHTML = `<div class="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#B57A4E]">${cat}</div>`;
+        grouped[cat].forEach(({ t, idx }) => {
+          const active = idx === currentTopicIdx;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = active
+            ? 'w-full text-left px-2.5 py-2 rounded-xl bg-[#6BAF5D] text-white shadow-sm flex items-center gap-2 text-xs font-semibold transition-colors'
+            : 'w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F5E6D3]/70 text-slate-700 flex items-center gap-2 text-xs font-medium transition-colors';
+          btn.innerHTML = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${active ? 'bg-white/20 text-white' : 'bg-[#F5E6D3] text-[#8d5b34]'} shrink-0">${t.id}</span><span class="truncate">${t.title}</span>`;
+          btn.addEventListener('click', () => {
+            selectTopic(idx);
+            closeSidebar();
+          });
+          sec.appendChild(btn);
+        });
+        nav.appendChild(sec);
+      });
+    }
+
+    function selectTopic(idx) {
+      currentTopicIdx = (idx + TOPICS.length) % TOPICS.length;
+      currentSubIdx = 0;
+      const topic = TOPICS[currentTopicIdx];
+      sliderVal = topic.sliderDefault ?? 65;
+      document.getElementById('process-slider').value = sliderVal;
+
+      document.getElementById('topic-badge').textContent = `${topic.id} / 166`;
+      document.getElementById('topic-title').textContent = topic.title;
+      document.getElementById('topic-subtitle').textContent = topic.summary;
+      document.getElementById('info-heading').textContent = topic.title;
+      document.getElementById('info-category').textContent = topic.category;
+      document.getElementById('info-description').textContent = topic.summary;
+
+      renderSubtypePills(topic);
+      renderLegend(topic);
+      renderPins(topic);
+      updateStageReadout();
+      rebuildCurrent3D();
+      renderDiagram(true);
+      renderExampleMap(topic);
+      renderSidebar(document.getElementById('topic-search').value);
+    }
+
+    // Sidebar Mobile Drawer
+    function openSidebar() {
+      document.getElementById('sidebar').classList.remove('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.remove('hidden');
+    }
+    function closeSidebar() {
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.add('hidden');
+    }
+    document.getElementById('open-sidebar-btn').addEventListener('click', openSidebar);
+    document.getElementById('close-sidebar-btn').addEventListener('click', closeSidebar);
+    document.getElementById('sidebar-backdrop').addEventListener('click', closeSidebar);
+
+    // Header Controls
+    document.getElementById('prev-topic-btn').addEventListener('click', () => selectTopic(currentTopicIdx - 1));
+    document.getElementById('next-topic-btn').addEventListener('click', () => selectTopic(currentTopicIdx + 1));
+    document.getElementById('topic-search').addEventListener('input', (e) => renderSidebar(e.target.value));
+
+    document.getElementById('toggle-labels-btn').addEventListener('click', (e) => {
+      showLabels = !showLabels;
+      labelsLayer.style.display = showLabels ? 'block' : 'none';
+      const btn = e.currentTarget;
+      btn.className = showLabels
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('toggle-wireframe-btn').addEventListener('click', (e) => {
+      wireframeMode = !wireframeMode;
+      applyWireframe();
+      const btn = e.currentTarget;
+      btn.className = wireframeMode
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#6BAF5D]/40 text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('toggle-autorotate-btn').addEventListener('click', (e) => {
+      autoRotate = !autoRotate;
+      const btn = e.currentTarget;
+      btn.className = autoRotate
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('reset-camera-btn').addEventListener('click', () => {
+      camTheta = 0.52; camPhi = 1.06; camDist = 17.5; targetX = 0; targetY = 0.1; targetZ = 0;
+      updateCamera();
+    });
+
+    // Study Notes, Legend & Diagram Modals
+    document.getElementById('toggle-info-btn').addEventListener('click', () => {
+      document.getElementById('info-panel').classList.toggle('hidden');
+    });
+    document.getElementById('close-feature-note').addEventListener('click', () => {
+      document.getElementById('feature-note-card').classList.add('hidden');
+      beaconGroup.visible = false;
+      activePinIdx = -1;
+      pinElements.forEach(p => p.el.classList.remove('active'));
+    });
+    document.getElementById('toggle-legend-btn').addEventListener('click', () => {
+      document.getElementById('legend-panel').classList.add('hidden');
+      document.getElementById('show-legend-btn').classList.remove('hidden');
+    });
+    document.getElementById('show-legend-btn').addEventListener('click', () => {
+      document.getElementById('legend-panel').classList.remove('hidden');
+      document.getElementById('show-legend-btn').classList.add('hidden');
+    });
+    document.getElementById('replay-diagram-btn').addEventListener('click', () => renderDiagram(true));
+    document.getElementById('expand-diagram-btn').addEventListener('click', () => {
+      const topic = TOPICS[currentTopicIdx];
+      document.getElementById('diagram-modal-title').textContent = `${topic.id}. ${topic.title} — ${topic.subtypes[currentSubIdx] || ''}`;
+      const body = document.getElementById('diagram-modal-body');
+      body.innerHTML = getDiagramSVG(topic.id, currentSubIdx);
+      document.getElementById('diagram-modal').classList.remove('hidden');
+      animateInkDiagram(body.querySelector('svg'));
+    });
+    document.getElementById('close-diagram-modal').addEventListener('click', () => {
+      document.getElementById('diagram-modal').classList.add('hidden');
+    });
+
+    // Process Slider & Play/Pause
+    document.getElementById('process-slider').addEventListener('input', (e) => {
+      sliderVal = Number(e.target.value);
+      updateStageReadout();
+      rebuildCurrent3D();
+    });
+    document.getElementById('play-pause-btn').addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      document.getElementById('play-pause-btn').innerHTML = isPlaying
+        ? '<i data-lucide="pause" class="w-4 h-4 fill-current"></i>'
+        : '<i data-lucide="play" class="w-4 h-4 fill-current"></i>';
+      lucide.createIcons();
+    });
+
+    // =========================================================================
+    // UNIFIED CUET PG & UPSC MCQ MODAL (Identical to Unit 1 & Unit 2)
+    // =========================================================================
+    let mcqScope = 'all';
+    let mcqExam = 'ALL';
+    let mcqIdx = 0;
+    let mcqAnswers = {};
+
+    function getFilteredMcqs() {
+      const activeId = TOPICS[currentTopicIdx].id;
+      return MCQ_BANK.filter(item => {
+        if (mcqScope === 'topic' && item.topicId !== activeId) return false;
+        if (mcqExam === 'DATED_PYQ') { if (!item.year) return false; }
+        else if (mcqExam !== 'ALL' && item.exam !== mcqExam) return false;
+        return true;
+      });
+    }
+
+    function updateMcqScore() {
+      const attempted = Object.keys(mcqAnswers).length;
+      let correct = 0;
+      for (const [qid, chosen] of Object.entries(mcqAnswers)) {
+        const q = MCQ_BANK.find(x => x.id === qid);
+        if (q && q.ans === chosen) correct++;
+      }
+      document.getElementById('mcq-score-pill').textContent = `Score: ${correct} / ${attempted}`;
+    }
+
+    function renderMcq() {
+      const list = getFilteredMcqs();
+      updateMcqScore();
+      const optBox = document.getElementById('mcq-options');
+      const expBox = document.getElementById('mcq-explanation');
+      if (!list.length) {
+        document.getElementById('mcq-counter').textContent = '0 questions';
+        document.getElementById('mcq-question').textContent = 'No questions match this filter for the current model. Switch to "All 21 Models" or "All Exams".';
+        optBox.innerHTML = '';
+        expBox.classList.add('hidden');
+        return;
+      }
+      if (mcqIdx >= list.length) mcqIdx = 0;
+      if (mcqIdx < 0) mcqIdx = list.length - 1;
+      const item = list[mcqIdx];
+      const topicObj = TOPICS.find(t => t.id === item.topicId);
+
+      document.getElementById('mcq-exam-badge').textContent = item.tag || item.exam;
+      document.getElementById('mcq-topic-badge').textContent = topicObj ? `${topicObj.id}. ${topicObj.title}` : `Model ${item.topicId}`;
+      document.getElementById('mcq-counter').textContent = `Question ${mcqIdx + 1} of ${list.length}`;
+      document.getElementById('mcq-question').textContent = item.q;
+
+      const chosen = mcqAnswers[item.id];
+      const answered = chosen !== undefined;
+      optBox.innerHTML = '';
+      item.options.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        let cls = 'w-full text-left px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-medium transition-colors flex items-start gap-2.5 ';
+        if (!answered) {
+          cls += 'bg-white hover:bg-[#F5E6D3]/60 border-[#E2D6C3] text-slate-800';
+        } else if (i === item.ans) {
+          cls += 'bg-[#6BAF5D]/15 border-[#6BAF5D] text-[#2f6327] font-semibold';
+        } else if (i === chosen) {
+          cls += 'bg-rose-50 border-rose-400 text-rose-800';
+        } else {
+          cls += 'bg-white/60 border-[#E7DEC8] text-slate-500';
+        }
+        btn.className = cls;
+        btn.innerHTML = `<span class="w-5 h-5 rounded-full bg-[#F5E6D3] text-[#7c4d2b] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${String.fromCharCode(65 + i)}</span><span>${opt}</span>`;
+        btn.addEventListener('click', () => {
+          mcqAnswers[item.id] = i;
+          renderMcq();
+        });
+        optBox.appendChild(btn);
+      });
+
+      if (answered) {
+        expBox.classList.remove('hidden');
+        document.getElementById('mcq-result-heading').textContent = chosen === item.ans ? 'Correct! Explanation:' : 'Incorrect — Explanation:';
+        document.getElementById('mcq-explanation-text').textContent = item.exp;
+      } else {
+        expBox.classList.add('hidden');
+      }
+    }
+
+    function syncScopeButtons() {
+      document.getElementById('mcq-scope-topic').className = mcqScope === 'topic'
+        ? 'px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors'
+        : 'px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors';
+      document.getElementById('mcq-scope-all').className = mcqScope === 'all'
+        ? 'px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors'
+        : 'px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors';
+    }
+
+    document.getElementById('open-mcq-btn').addEventListener('click', () => {
+      document.getElementById('mcq-modal').classList.remove('hidden');
+      syncScopeButtons();
+      renderMcq();
+    });
+    document.getElementById('close-mcq-btn').addEventListener('click', () => {
+      document.getElementById('mcq-modal').classList.add('hidden');
+    });
+    document.getElementById('mcq-scope-topic').addEventListener('click', () => { mcqScope = 'topic'; mcqIdx = 0; syncScopeButtons(); renderMcq(); });
+    document.getElementById('mcq-scope-all').addEventListener('click', () => { mcqScope = 'all'; mcqIdx = 0; syncScopeButtons(); renderMcq(); });
+    document.getElementById('mcq-exam-filter').addEventListener('change', (e) => { mcqExam = e.target.value; mcqIdx = 0; renderMcq(); });
+    document.getElementById('mcq-reset-btn').addEventListener('click', () => { mcqAnswers = {}; renderMcq(); });
+    document.getElementById('mcq-prev-btn').addEventListener('click', () => { mcqIdx--; renderMcq(); });
+    document.getElementById('mcq-next-btn').addEventListener('click', () => { mcqIdx++; renderMcq(); });
+    document.getElementById('mcq-view-3d-btn').addEventListener('click', () => {
+      const list = getFilteredMcqs();
+      if (list[mcqIdx]) {
+        const tIdx = TOPICS.findIndex(t => t.id === list[mcqIdx].topicId);
+        if (tIdx >= 0) selectTopic(tIdx);
+      }
+      document.getElementById('mcq-modal').classList.add('hidden');
+    });
+
+    // =========================================================================
+    // ANIMATION LOOP & RESIZE
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let elapsed = 0;
+
+    function projectPins() {
+      if (!showLabels) return;
+      const w = container.clientWidth, h = container.clientHeight;
+      pinElements.forEach(({ el, feat }) => {
+        const v = new THREE.Vector3(feat.pos[0], feat.pos[1], feat.pos[2]).project(camera);
+        if (v.z > 1) { el.style.opacity = '0'; return; }
+        el.style.opacity = '1';
+        el.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+        el.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+      });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      if (isPlaying) {
+        elapsed += dt;
+        update3DProcess(elapsed);
+      }
+      if (autoRotate && !isDragging) {
+        camTheta += dt * 0.28;
+        updateCamera();
+      }
+      if (beaconGroup.visible) {
+        const pulse = 1 + Math.sin(performance.now() * 0.006) * 0.35;
+        beaconRing.scale.set(pulse, pulse, 1);
+      }
+      projectPins();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      const w = container.clientWidth, h = Math.max(container.clientHeight, 1);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+
+    // Initialize
+    lucide.createIcons();
+    selectTopic(0);
+    animate();
+  </script>
+</body>
+</html>

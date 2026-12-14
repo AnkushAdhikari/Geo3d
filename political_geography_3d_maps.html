@@ -1,0 +1,2085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>3D Interactive Political Geography & Geopolitics Atlas (20 Models · 301–320)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden;
+      font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+      background: #F9FAFB; color: #1E293B; user-select: none;
+    }
+    #canvas-container {
+      position: relative; width: 100%; height: 100%; overflow: hidden;
+      background: linear-gradient(180deg, #A7D8FF 0%, #D9EEFF 48%, #F5E6D3 100%);
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    #labels-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .pin-label {
+      position: absolute; transform: translate(-50%, -100%);
+      pointer-events: auto; cursor: pointer;
+      background: rgba(249, 250, 251, 0.95); backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(107, 175, 93, 0.72); color: #1E293B;
+      font-family: 'Poppins', sans-serif; font-size: 11px; font-weight: 600;
+      padding: 4px 10px; border-radius: 9999px; white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(30, 41, 59, 0.14);
+      transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+    }
+    .pin-label:hover { transform: translate(-50%, -108%) scale(1.06); border-color: #6BAF5D; background: #ffffff; }
+    .pin-label.active {
+      background: #6BAF5D; color: #ffffff; border-color: #46823b;
+      box-shadow: 0 8px 20px rgba(107, 175, 93, 0.45); z-index: 5;
+    }
+    .pin-label.active::after { border-color: #46823b transparent transparent transparent; }
+    .pin-label::after {
+      content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
+      border-width: 5px 4px 0 4px; border-style: solid;
+      border-color: rgba(107, 175, 93, 0.8) transparent transparent transparent;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(181, 122, 78, 0.28); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(181, 122, 78, 0.48); }
+    input[type="range"] { accent-color: #6BAF5D; }
+    #case-diagram-container svg, #diagram-modal-body svg { width: 100%; height: 100%; max-height: 100%; display: block; }
+    @keyframes mapPulse { 0% { r: 4; opacity: 0.9; } 100% { r: 12; opacity: 0; } }
+    .map-pulse { animation: mapPulse 1.8s ease-out infinite; }
+    /* Unified Mobile & Desktop Responsive Stylesheet for 3D Geography Atlases */
+/* =====================================================================
+       UNIFIED MOBILE & CROSS-DEVICE RESPONSIVE CSS (PHONES, TABLETS, DESKTOP)
+       ===================================================================== */
+    html, body {
+      height: 100dvh;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      height: 100dvh !important;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    #canvas-container, #canvas-container canvas {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    #info-panel, #topic-list, #mcq-modal .overflow-y-auto {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Tablet & Phone Drawer Adjustments */
+    @media (max-width: 1023px) {
+      #sidebar {
+        width: min(84vw, 310px);
+        max-width: 88vw;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+    }
+
+    /* Phone Portrait & Narrow Screens (< 768px) */
+    @media (max-width: 767px) {
+      header {
+        height: auto !important;
+        min-height: 3.25rem;
+        padding: 0.45rem 0.65rem !important;
+        gap: 0.4rem !important;
+      }
+      header > div:last-child {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        max-width: 58vw;
+        padding-bottom: 1px;
+      }
+      header > div:last-child::-webkit-scrollbar { display: none; }
+      header button {
+        min-height: 34px;
+        min-width: 34px;
+        flex-shrink: 0;
+      }
+      #topic-title {
+        font-size: 0.82rem !important;
+        max-width: 36vw;
+      }
+      #topic-badge {
+        font-size: 9px !important;
+        padding: 2px 7px !important;
+      }
+      /* Compact horizontally scrollable subtype pills */
+      #subtype-bar {
+        top: 0.5rem !important;
+        left: 0.5rem !important;
+        right: 6.8rem !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+      }
+      #subtype-bar::-webkit-scrollbar { display: none; }
+      #subtype-bar button {
+        white-space: nowrap;
+        font-size: 10.5px !important;
+        padding: 5px 10px !important;
+      }
+      /* Study Notes & Feature Note Card become clean mobile panels */
+      #info-panel, #feature-note-card {
+        width: calc(100vw - 1.25rem) !important;
+        max-width: calc(100vw - 1.25rem) !important;
+        max-height: 56dvh !important;
+        border-radius: 1rem !important;
+        padding: 0.75rem !important;
+      }
+      #case-diagram-container {
+        height: 7.5rem !important;
+      }
+      #example-map-container {
+        height: 6.25rem !important;
+      }
+      /* Compact 3D feature name tags for smaller screens */
+      .pin-label {
+        font-size: 9.5px !important;
+        padding: 3px 8px !important;
+        max-width: 44vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      /* Bottom process slider & legend bar with safe-area padding */
+      #canvas-container > div.absolute.bottom-3 {
+        bottom: max(0.5rem, env(safe-area-inset-bottom, 0.5rem)) !important;
+        left: 0.5rem !important;
+        right: 0.5rem !important;
+        gap: 0.4rem !important;
+      }
+      #canvas-container > div.absolute.bottom-3 > div:first-child {
+        padding: 0.5rem 0.75rem !important;
+        border-radius: 1rem !important;
+      }
+      #legend-panel {
+        max-width: calc(100vw - 1rem) !important;
+        width: 100%;
+        padding: 0.55rem 0.75rem !important;
+      }
+      /* Touch-friendly MCQ & Diagram Modals */
+      #mcq-modal, #diagram-modal {
+        padding: 0.5rem !important;
+        align-items: flex-end !important;
+      }
+      #mcq-modal > div, #diagram-modal > div {
+        max-height: 92dvh !important;
+        border-radius: 1.25rem 1.25rem 0.85rem 0.85rem !important;
+      }
+      #mcq-options button {
+        padding: 0.65rem 0.75rem !important;
+        min-height: 44px;
+      }
+    }
+
+  </style>
+</head>
+<body class="flex h-screen w-screen overflow-hidden bg-[#F9FAFB] text-slate-800">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 z-30 bg-slate-900/35 backdrop-blur-sm hidden lg:hidden"></div>
+
+  <!-- Sidebar Navigation -->
+  <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 sm:w-80 bg-[#F9FAFB] border-r border-[#E7DEC8] flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-sm">
+    <div class="p-4 border-b border-[#EFE6D5] flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-[#6BAF5D] text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="globe" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h1 class="text-sm font-bold tracking-tight text-slate-900 leading-tight">PolAtlas 3D</h1>
+          <p class="text-[11px] text-[#B57A4E] font-medium">20 Political Geography Models (301–320)</p>
+        </div>
+      </div>
+      <button id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-full text-slate-500 hover:text-slate-900 hover:bg-[#F5E6D3]" aria-label="Close menu">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Search Filter -->
+    <div class="p-3 border-b border-[#EFE6D5]">
+      <div class="relative">
+        <i data-lucide="search" class="w-3.5 h-3.5 text-[#B57A4E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input id="topic-search" type="text" placeholder="Search 20 political geography models..." class="w-full bg-[#F5E6D3]/55 border border-[#E5D4BD] rounded-full pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-500 focus:outline-none focus:border-[#6BAF5D] focus:bg-white transition-colors" />
+      </div>
+    </div>
+
+    <!-- Topic List -->
+    <a href="index.html" style="display:block;margin:8px 12px 0;padding:8px 12px;border-radius:12px;background:#F5E6D3;color:#7c4d2b;text-decoration:none;flex:none;font:600 12px Poppins,system-ui,sans-serif">← All subjects</a>
+    <nav id="topic-list" class="flex-1 overflow-y-auto p-2.5 space-y-3"></nav>
+    <div class="px-4 py-2.5 border-t border-[#EFE6D5] bg-[#F5E6D3]/35 text-[10.5px] text-slate-600 flex items-center justify-between gap-2 shrink-0">
+      <span class="font-semibold text-[#7c4d2b] truncate">Founded by Ankush Singh Adhikari</span>
+      <span class="text-slate-500 shrink-0">&copy; 2026</span>
+    </div>
+  </aside>
+
+  <!-- Main 3D Viewport Area -->
+  <main class="flex-1 flex flex-col min-w-0 h-full relative">
+
+    <!-- Top Header Bar -->
+    <header class="h-14 shrink-0 px-3 sm:px-5 bg-[#F9FAFB]/95 backdrop-blur border-b border-[#E7DEC8] flex items-center justify-between gap-2 z-20">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="open-sidebar-btn" class="lg:hidden p-2 rounded-full bg-[#F5E6D3] text-slate-700 hover:bg-[#ead4b8] shrink-0" aria-label="Open menu">
+          <i data-lucide="menu" class="w-4 h-4"></i>
+        </button>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="topic-badge" class="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#6BAF5D]/15 text-[#46823b] border border-[#6BAF5D]/35 shrink-0">301 / 320</span>
+            <h2 id="topic-title" class="text-sm sm:text-base font-bold text-slate-900 truncate">Ratzel's Organic Theory</h2>
+          </div>
+          <p id="topic-subtitle" class="text-[11px] text-slate-500 truncate hidden sm:block">State as a living organism & Lebensraum</p>
+        </div>
+      </div>
+
+      <!-- Quick Controls -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="prev-topic-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 flex items-center justify-center shadow-sm transition-colors" title="Previous model">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i><span class="sr-only">Prev</span>
+        </button>
+        <button id="next-topic-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 flex items-center justify-center shadow-sm transition-colors" title="Next model">
+          <i data-lucide="arrow-right" class="w-4 h-4"></i><span class="sr-only">Next</span>
+        </button>
+        <div class="w-px h-5 bg-[#E7DEC8] mx-1 hidden sm:block"></div>
+        <button id="open-mcq-btn" class="px-3.5 py-1.5 rounded-full bg-[#B57A4E] hover:bg-[#9c663e] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors" title="Practice CUET PG & UPSC PYQs">
+          <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i>
+          <span>MCQs</span>
+        </button>
+        <button id="toggle-labels-btn" class="px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle 3D feature labels">
+          <i data-lucide="tag" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Labels</span>
+        </button>
+        <button id="toggle-wireframe-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#6BAF5D]/40 text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle wireframe">
+          <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Mesh</span>
+        </button>
+        <button id="toggle-autorotate-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle smooth auto-rotation">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Spin</span>
+        </button>
+        <button id="reset-camera-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Reset 3D camera">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Reset</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 3D Canvas & Overlays -->
+    <div id="canvas-container" class="flex-1">
+      <div id="labels-layer"></div>
+
+      <!-- Subtype / Stage Selector Pills -->
+      <div id="subtype-bar" class="absolute top-3 left-3 right-3 sm:right-auto z-10 flex flex-wrap gap-1.5 pointer-events-auto"></div>
+
+      <!-- Info Drawer Toggle & Panel -->
+      <div class="absolute top-3 right-3 z-10 flex flex-col items-end gap-2 max-w-xs sm:max-w-sm">
+        <button id="toggle-info-btn" class="px-3 py-1.5 rounded-full bg-[#F9FAFB]/95 backdrop-blur border border-[#E2D6C3] hover:border-[#6BAF5D] text-xs font-semibold text-slate-700 flex items-center gap-1.5 shadow-md transition-colors">
+          <i data-lucide="book-open" class="w-3.5 h-3.5 text-[#6BAF5D]"></i>
+          <span>Study Notes</span>
+        </button>
+        <div id="feature-note-card" class="hidden w-72 sm:w-80 bg-[#F5E6D3]/95 backdrop-blur-md border-2 border-[#6BAF5D] rounded-2xl p-3.5 shadow-xl text-xs space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#6BAF5D] animate-pulse"></span>
+              <h4 id="feature-note-title" class="font-bold text-slate-900 text-xs">Selected Feature</h4>
+            </div>
+            <button id="close-feature-note" class="p-1 rounded-full hover:bg-white/70 text-slate-600" title="Clear highlight">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <p id="feature-note-body" class="text-slate-700 leading-relaxed"></p>
+        </div>
+        <div id="info-panel" class="hidden w-72 sm:w-80 max-h-[72vh] overflow-y-auto bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl p-3.5 shadow-xl text-xs space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <h3 id="info-heading" class="font-bold text-slate-900 text-sm">Ratzel's Organic Theory</h3>
+            <span id="info-category" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F5E6D3] text-[#8d5b34] shrink-0">Classical Geopolitical Theories</span>
+          </div>
+          <!-- 2D Classic B&W Textbook Ink Diagram -->
+          <div class="rounded-xl bg-white border border-[#E7DEC8] overflow-hidden shadow-xs">
+            <div class="px-2.5 py-1 bg-[#F5E6D3]/55 border-b border-[#EFE6D5] flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34]">2D Textbook Ink Diagram</span>
+              <div class="flex items-center gap-2">
+                <button id="replay-diagram-btn" class="text-[10px] font-semibold text-[#B57A4E] hover:text-[#8d5b34] flex items-center gap-1" title="Replay step-by-step ink drawing">
+                  <i data-lucide="pen-tool" class="w-3 h-3"></i>
+                  <span>Draw</span>
+                </button>
+                <button id="expand-diagram-btn" class="text-[10px] font-semibold text-[#6BAF5D] hover:text-[#46823b] flex items-center gap-1" title="Enlarge diagram">
+                  <i data-lucide="maximize-2" class="w-3 h-3"></i>
+                  <span>Zoom</span>
+                </button>
+              </div>
+            </div>
+            <div id="case-diagram-container" class="w-full h-40 flex items-center justify-center p-1.5 bg-white"></div>
+          </div>
+          <!-- Real-World Example + Vector Location Map -->
+          <div class="rounded-xl bg-white border border-[#E7DEC8] overflow-hidden shadow-xs">
+            <div class="px-2.5 py-1 bg-[#F5E6D3]/55 border-b border-[#EFE6D5] flex items-center justify-between gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34] flex items-center gap-1">
+                <i data-lucide="map-pin" class="w-3 h-3 text-[#6BAF5D]"></i>
+                World Example
+              </span>
+              <span id="example-place-tag" class="text-[10px] font-semibold text-slate-700 truncate"></span>
+            </div>
+            <div id="example-map-container" class="w-full h-28 bg-[#dbeefe] relative flex items-center justify-center overflow-hidden"></div>
+            <p id="example-note" class="px-2.5 py-1.5 text-[10.5px] text-slate-600 bg-[#F9FAFB] border-t border-[#EFE6D5] leading-snug"></p>
+          </div>
+          <p id="info-description" class="text-slate-600 leading-relaxed"></p>
+          <div id="info-stage-note" class="rounded-xl px-2.5 py-2 bg-[#F5E6D3]/50 border border-[#E7DEC8] text-[10.5px] text-slate-700 leading-snug"></div>
+          <div id="info-terms" class="pt-2 border-t border-[#EFE6D5] flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Control Bar -->
+      <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pointer-events-none">
+        <div class="pointer-events-auto bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl px-4 py-2.5 flex items-center gap-3 shadow-lg max-w-md w-full sm:w-auto flex-1">
+          <button id="play-pause-btn" class="w-9 h-9 rounded-full bg-[#6BAF5D] hover:bg-[#5ca04f] text-white flex items-center justify-center shrink-0 shadow-sm transition-colors" title="Play / Pause live geopolitical process">
+            <i data-lucide="pause" class="w-4 h-4 fill-current"></i>
+          </button>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between text-[11px] mb-1 gap-2">
+              <span id="slider-label" class="font-semibold text-slate-700 truncate">Process Evolution</span>
+              <span id="slider-value" class="font-semibold text-[#6BAF5D] shrink-0">65% · Stage 2</span>
+            </div>
+            <input id="process-slider" type="range" min="0" max="100" value="65" class="w-full h-1.5 bg-[#E7DEC8] rounded-lg cursor-pointer" />
+          </div>
+        </div>
+
+        <div class="pointer-events-auto flex flex-col items-end gap-2">
+          <!-- Interactive Map Legend -->
+          <div id="legend-wrapper" class="flex flex-col items-end gap-1.5">
+            <div id="legend-panel" class="hidden bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl px-3.5 py-2.5 shadow-lg max-w-[260px] sm:max-w-xs">
+              <div class="flex items-center justify-between gap-3 mb-1.5 pb-1 border-b border-[#EFE6D5]">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34] flex items-center gap-1.5">
+                  <i data-lucide="layers" class="w-3 h-3 text-[#6BAF5D]"></i>
+                  Map Legend
+                </span>
+                <button id="toggle-legend-btn" class="text-[10px] font-semibold text-slate-500 hover:text-slate-900">Hide</button>
+              </div>
+              <div id="legend-items" class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] text-slate-700"></div>
+            </div>
+            <button id="show-legend-btn" class="px-3 py-1 rounded-full bg-[#F9FAFB]/95 border border-[#E7DEC8] hover:border-[#6BAF5D] text-[11px] font-semibold text-slate-700 shadow-md flex items-center gap-1.5">
+              <i data-lucide="layers" class="w-3 h-3 text-[#6BAF5D]"></i>
+              <span>Legend</span>
+            </button>
+          </div>
+
+          <div class="hidden md:flex items-center gap-2 bg-[#F9FAFB]/90 backdrop-blur border border-[#E7DEC8] rounded-full px-3.5 py-1.5 text-[11px] font-medium text-slate-600 shadow-md">
+            <i data-lucide="mouse" class="w-3.5 h-3.5 text-[#B57A4E]"></i>
+            <span>Drag to orbit · Scroll to zoom · Right-drag to pan</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CUET PG & UPSC MCQ Practice Modal -->
+    <div id="mcq-modal" class="fixed inset-0 z-50 hidden bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+      <div class="bg-[#F9FAFB] border border-[#E7DEC8] rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="px-5 py-4 bg-[#F5E6D3]/60 border-b border-[#E7DEC8] flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-[#B57A4E] text-white flex items-center justify-center shrink-0 shadow-sm">
+              <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-sm sm:text-base font-bold text-slate-900 truncate">CUET PG &amp; UPSC Political Geography PYQs</h3>
+              <p class="text-[11px] text-[#8d5b34] font-medium truncate">Verified CUET PG &amp; UPSC CSE PYQs &amp; practice across all 20 models (301–320)</p>
+            </div>
+          </div>
+          <button id="close-mcq-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-600 flex items-center justify-center shrink-0" aria-label="Close MCQs">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="px-5 py-3 bg-white border-b border-[#EFE6D5] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="mcq-scope-topic" class="px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors">Current Model</button>
+            <button id="mcq-scope-all" class="px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors">All 20 Models</button>
+            <span class="w-px h-4 bg-[#E7DEC8] mx-0.5"></span>
+            <select id="mcq-exam-filter" class="bg-[#F9FAFB] border border-[#E2D6C3] rounded-full px-3 py-1 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#6BAF5D]">
+              <option value="ALL">All Exams</option>
+              <option value="CUET PG">CUET PG Geography</option>
+              <option value="UPSC">UPSC CSE</option>
+              <option value="DATED_PYQ">Verified Dated PYQs Only</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="mcq-score-pill" class="px-2.5 py-1 rounded-full bg-[#6BAF5D]/15 text-[#46823b] font-semibold">Score: 0 / 0</span>
+            <button id="mcq-reset-btn" class="text-[11px] font-medium text-[#B57A4E] hover:underline">Reset</button>
+          </div>
+        </div>
+
+        <div class="p-5 overflow-y-auto flex-1 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span id="mcq-exam-badge" class="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#B57A4E]/15 text-[#8d5b34] border border-[#B57A4E]/30">CUET PG PYQ</span>
+              <span id="mcq-topic-badge" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#A7D8FF]/40 text-sky-900">Ratzel's Organic Theory</span>
+            </div>
+            <span id="mcq-counter" class="text-xs font-semibold text-slate-500">Question 1 of 3</span>
+          </div>
+
+          <p id="mcq-question" class="text-sm sm:text-[15px] font-semibold text-slate-900 leading-relaxed whitespace-pre-line"></p>
+          <div id="mcq-options" class="space-y-2.5"></div>
+
+          <div id="mcq-explanation" class="hidden rounded-2xl p-4 bg-[#F5E6D3]/55 border border-[#E5D4BD] text-xs space-y-1.5">
+            <div id="mcq-result-heading" class="font-bold text-slate-900">Explanation</div>
+            <p id="mcq-explanation-text" class="text-slate-700 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <div class="px-5 py-3.5 bg-white border-t border-[#EFE6D5] flex items-center justify-between gap-2">
+          <button id="mcq-view-3d-btn" class="px-3.5 py-1.5 rounded-full bg-[#F5E6D3] hover:bg-[#ebd4b7] text-[#7c4d2b] text-xs font-semibold flex items-center gap-1.5 transition-colors">
+            <i data-lucide="box" class="w-3.5 h-3.5"></i>
+            <span>View 3D Model</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <button id="mcq-prev-btn" class="px-3.5 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-semibold transition-colors">Previous</button>
+            <button id="mcq-next-btn" class="px-4 py-1.5 rounded-full bg-[#6BAF5D] hover:bg-[#5b9b4e] text-white text-xs font-semibold transition-colors">Next Question</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Enlarged 2D Diagram Modal -->
+    <div id="diagram-modal" class="fixed inset-0 z-50 hidden bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-[#F9FAFB] border border-[#E7DEC8] rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden">
+        <div class="px-5 py-3.5 bg-[#F5E6D3]/60 border-b border-[#E7DEC8] flex items-center justify-between">
+          <div>
+            <h3 id="diagram-modal-title" class="text-sm sm:text-base font-bold text-slate-900">2D Textbook Ink Diagram</h3>
+            <p class="text-[11px] text-[#8d5b34] font-medium">Classic B&amp;W political geography diagram</p>
+          </div>
+          <button id="close-diagram-modal" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-600 flex items-center justify-center" aria-label="Close diagram">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div id="diagram-modal-body" class="p-4 sm:p-6 bg-white flex items-center justify-center min-h-[280px]"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const TOPICS = [{"id": "301", "num": "301", "title": "Ratzel's Organic Theory", "category": "Classical Geopolitical Theories", "subtypes": ["State as a Living Organism", "Lebensraum & Seven Laws of Growth"], "sliderLabel": "Organic Growth Stage", "sliderUnit": "%", "sliderDefault": 68, "summary": "Formulated by Friedrich Ratzel in 'Politische Geographie' (1897), the Organic Theory likens the sovereign state to a biological organism rooted in soil — born, growing by absorbing territory (Lebensraum), maturing, and decaying if expansion ceases.", "processes": ["Stage 1 (Nucleus & Birth): A state emerges from a fertile cultural core area anchored in productive land and shared identity.", "Stage 2 (Lebensraum Expansion): Like an organism needing nourishment, a vigorous state absorbs weaker neighbours, coastlines, and resource zones.", "Stage 3 (Maturity or Decay): Borders act as dynamic living skins; stagnation or loss of vital territory triggers political senescence and contraction."], "legend": [{"color": "#DC2626", "label": "Core State Nucleus"}, {"color": "#F59E0B", "label": "Expanding Lebensraum"}, {"color": "#2563EB", "label": "Absorbed Peripheral Polities"}, {"color": "#6BAF5D", "label": "Dynamic Living Frontier"}], "features": [{"pos": [0.0, 0.8, 0.4], "title": "State Core (Nucleus)", "note": "Heart of political vitality, population, and administrative authority."}, {"pos": [2.8, 0.4, 0.4], "title": "Lebensraum (Living Space)", "note": "Territory required by a growing state to sustain its expanding population and economy."}, {"pos": [-3.0, 0.2, 0.4], "title": "Border as Living Skin", "note": "Ratzel viewed boundaries not as fixed lines but as flexible peripheral organs."}, {"pos": [0.0, -1.4, 0.4], "title": "Seven Laws of State Growth", "note": "States grow with culture, absorb smaller units, and seek valuable coasts/river basins."}]}, {"id": "302", "num": "302", "title": "Mackinder's Heartland Theory", "category": "Classical Geopolitical Theories", "subtypes": ["Pivot Area & Concentric Crescents", "World-Island Strategic Dictum"], "sliderLabel": "Heartland Rail & Land Power", "sliderUnit": "%", "sliderDefault": 72, "summary": "Presented by Sir Halford J. Mackinder (1904, revised 1919 & 1943), the Heartland Theory divides the globe into the Eurasian Pivot Area (Heartland), the Inner/Marginal Crescent, and the Outer/Insular Crescent — asserting that land-based rail power in Eurasia can dominate the World-Island.", "processes": ["Stage 1 (Pivot Area / Heartland): Landlocked Eurasian interior (Volga to Yangtze, Arctic to Himalayas) shielded from sea power by ice and mountains.", "Stage 2 (Inner / Marginal Crescent): Amphibian rimlands of Europe, Middle East, India, and China balancing land and maritime power.", "Stage 3 (Outer / Insular Crescent): Oceanic powers (Britain, USA, Japan, Australia) seeking to prevent a single continental hegemon."], "legend": [{"color": "#DC2626", "label": "Heartland (Pivot Area)"}, {"color": "#F59E0B", "label": "Inner / Marginal Crescent"}, {"color": "#2563EB", "label": "Outer / Insular Crescent"}, {"color": "#6BAF5D", "label": "World-Island (Eurasia + Africa)"}], "features": [{"pos": [0.0, 1.2, 0.3], "title": "Heartland / Pivot Area", "note": "Inaccessible to naval fleets; unified by transcontinental railways (Trans-Siberian)."}, {"pos": [3.0, 0.2, 0.3], "title": "Inner Marginal Crescent", "note": "Densely populated coastal Eurasia (Western Europe, South & East Asia)."}, {"pos": [-4.4, -0.6, 0.3], "title": "Outer Insular Crescent", "note": "Americas, Britain, Japan, and Oceania reliant on sea lanes."}, {"pos": [0.0, -1.5, 0.3], "title": "1919 Heartland Dictum", "note": "Who rules East Europe commands the Heartland; Heartland commands World-Island; World-Island commands the World."}]}, {"id": "303", "num": "303", "title": "Spykman's Rimland Theory", "category": "Classical Geopolitical Theories", "subtypes": ["Heartland vs Rimland Arc", "Containment & Amphibious Power"], "sliderLabel": "Rimland Strategic Leverage", "sliderUnit": "%", "sliderDefault": 70, "summary": "Proposed by Nicholas J. Spykman ('The Geography of the Peace', 1944), the Rimland Theory counters Mackinder by arguing that the densely populated coastal buffer zone (Rimland) encircling Eurasia — not the barren Heartland — holds the key to global hegemony.", "processes": ["Stage 1 (Rimland Superiority): Europe, Middle East, India, and coastal East Asia combine demographic weight, industry, and ice-free ports.", "Stage 2 (Amphibious Arena): Rimland states face dual pressure from continental Heartland armies and offshore maritime navies.", "Stage 3 (Containment Doctrine): Controlling or allying with the Rimland checks Heartland expansion, shaping Cold War alliances (NATO, SEATO, CENTO)."], "legend": [{"color": "#F59E0B", "label": "Rimland (Coastal Eurasia)"}, {"color": "#94A3B8", "label": "Interior Heartland"}, {"color": "#2563EB", "label": "Offshore Islands & Sea Power"}, {"color": "#DC2626", "label": "Containment Chokepoints"}], "features": [{"pos": [0.0, 0.4, 0.4], "title": "Eurasian Rimland Belt", "note": "Equivalent to Mackinder's Inner Crescent — world's economic and demographic powerhouse."}, {"pos": [0.0, 1.8, -0.4], "title": "Constrained Heartland", "note": "Climate, permafrost, and poor maritime access limit Heartland's standalone power."}, {"pos": [3.8, -0.8, 0.4], "title": "Offshore Islands & Continents", "note": "USA, UK, Japan, and Australia project naval and air power into the Rimland."}, {"pos": [-3.6, -0.8, 0.4], "title": "Spykman's Dictum (1944)", "note": "Who controls the Rimland rules Eurasia; who rules Eurasia controls the destinies of the world."}]}, {"id": "304", "num": "304", "title": "Mahan's Sea Power Theory", "category": "Classical Geopolitical Theories", "subtypes": ["Sea Lanes & Coaling Bases", "Six Elements of Maritime Power"], "sliderLabel": "Naval Projection & Fleet Reach", "sliderUnit": "%", "sliderDefault": 72, "summary": "Rear Admiral Alfred Thayer Mahan ('The Influence of Sea Power Upon History', 1890) argued that national greatness depends on command of the sea via a strong blue-water navy, merchant marine, strategic overseas bases, and control of maritime chokepoints.", "processes": ["Stage 1 (Six Geographic Conditions): Geographical position, physical conformation, extent of territory, population, national character, and government policy.", "Stage 2 (Strategic Bases & Chokepoints): Command of canals and straits (Suez, Panama, Gibraltar, Malacca) secures global trade arteries.", "Stage 3 (Decisive Fleet Command): A concentrated blue-water battle fleet denies enemy commerce and guarantees oceanic hegemony."], "legend": [{"color": "#0284C7", "label": "Blue-Water Sea Lanes (SLOCs)"}, {"color": "#DC2626", "label": "Strategic Naval Bases"}, {"color": "#F59E0B", "label": "Maritime Chokepoints"}, {"color": "#6BAF5D", "label": "Merchant & Naval Fleet"}], "features": [{"pos": [-3.8, 0.4, 0.3], "title": "Home Naval Hub", "note": "Deep natural harbours, industrial shipbuilding, and maritime commercial ethos."}, {"pos": [0.0, 0.8, 0.3], "title": "Strategic Chokepoint", "note": "Narrow straits and canals (e.g., Panama, Suez, Malacca) multiply fleet leverage."}, {"pos": [3.8, 0.4, 0.3], "title": "Forward Coaling / Naval Base", "note": "Overseas supply stations extend naval endurance across distant oceans."}, {"pos": [0.0, -1.5, 0.3], "title": "Command of the Sea", "note": "Protecting own Sea Lines of Communication (SLOCs) while blockading rivals."}]}, {"id": "305", "num": "305", "title": "Haushofer's Pan-Regions", "category": "Classical Geopolitical Theories", "subtypes": ["Four Meridional Pan-Regions", "Core Industrial North vs Resource South"], "sliderLabel": "Pan-Regional Integration", "sliderUnit": "%", "sliderDefault": 68, "summary": "German geopolitician Karl Haushofer (1920s–30s) proposed dividing the world into north-south meridional Pan-Regions (Pan-America, Eurafrica, Pan-Russia, and Greater East Asia), each pairing a temperate industrial core with a tropical raw-material periphery for economic autarky.", "processes": ["Stage 1 (Meridional Division): Four longitudinal blocs span Arctic to Antarctic so each bloc holds all climatic zones.", "Stage 2 (Core-Periphery Autarky): Northern industrial cores (USA, Germany, USSR, Japan) extract tropical resources from southern hinterlands.", "Stage 3 (Geopolitik Critique): Later discredited due to its misuse in Nazi expansionism, yet historically pivotal in studying regional blocs."], "legend": [{"color": "#2563EB", "label": "Pan-America (US Core)"}, {"color": "#DC2626", "label": "Eurafrica (German Core)"}, {"color": "#F59E0B", "label": "Pan-Russia (Eurasian Core)"}, {"color": "#6BAF5D", "label": "East Asia Co-Prosperity (Japan)"}], "features": [{"pos": [-4.5, 0.6, 0.3], "title": "Pan-America", "note": "United States industrial core linked meridionally with Latin America."}, {"pos": [-1.5, 0.6, 0.3], "title": "Eurafrica", "note": "Central European/German industrial core paired with African raw materials."}, {"pos": [1.5, 0.6, 0.3], "title": "Pan-Russia", "note": "Soviet Eurasian core extending southward toward the Indian Ocean rim."}, {"pos": [4.5, 0.6, 0.3], "title": "Greater East Asia", "note": "Japanese industrial core linked to Southeast Asia and the Western Pacific."}]}, {"id": "306", "num": "306", "title": "Cohen's Geostrategic Regions", "category": "Classical Geopolitical Theories", "subtypes": ["Geostrategic Realms & Regions", "Shatterbelts & Gateway States"], "sliderLabel": "Multipolar Realm Evolution", "sliderUnit": "%", "sliderDefault": 70, "summary": "Saul B. Cohen (1963, updated 1991 & 2003) introduced a flexible, hierarchical geopolitical world map of Geostrategic Realms (Trade-Dependent Maritime vs. Eurasian Continental), subdivided into Geopolitical Regions, linked by Gateways and separated by Shatterbelts.", "processes": ["Stage 1 (Geostrategic Realms): Macro-level global arenas — Trade-Dependent Maritime Realm and Eurasian Continental Realm (plus East Asian realm later).", "Stage 2 (Geopolitical Regions): Cohesive sub-regions (e.g., Maritime Europe, South Asia, Sub-Saharan Africa) sharing cultural/economic ties.", "Stage 3 (Gateways & Shatterbelts): Peaceful Gateway regions bridge realms, while contested Shatterbelts (Middle East) experience chronic proxy conflict."], "legend": [{"color": "#0284C7", "label": "Trade-Dependent Maritime Realm"}, {"color": "#DC2626", "label": "Eurasian Continental Realm"}, {"color": "#F59E0B", "label": "Shatterbelts (Contested Zones)"}, {"color": "#6BAF5D", "label": "Gateway & Independent Regions"}], "features": [{"pos": [-3.6, 0.8, 0.3], "title": "Maritime Geostrategic Realm", "note": "Americas, Maritime Europe, Japan, Oceania — connected by oceanic trade."}, {"pos": [3.4, 0.8, 0.3], "title": "Eurasian Continental Realm", "note": "Heartland Russia and interior Eurasia oriented around land corridors."}, {"pos": [0.0, 0.4, 0.4], "title": "Shatterbelt Zone", "note": "Middle East / Eastern Europe (historically) caught between competing realms."}, {"pos": [0.0, -1.4, 0.3], "title": "Independent Region (South Asia)", "note": "India-centered geopolitical region with distinct strategic autonomy."}]}, {"id": "307", "num": "307", "title": "Organic State Theory", "category": "Classical Geopolitical Theories", "subtypes": ["Territorial Expansion & Annexation", "Core-to-Frontier State Lifecycle"], "sliderLabel": "Territorial Expansion Wave", "sliderUnit": "%", "sliderDefault": 68, "summary": "Extending Ratzel's biological metaphor through Rudolf Kjellén (who coined 'Geopolitik' in 1899), Organic State Theory models how states undergo lifecycle stages — territorial consolidation, frontier absorption, imperial peak, and fragmentation when overstretched.", "processes": ["Stage 1 (Nuclear Consolidation): Small principalities amalgamate around an ecumene core via roads, railways, and shared law.", "Stage 2 (Territorial Expansion): Expanding state absorbs natural resource basins, navigable rivers, and defensible mountain or coastal rims.", "Stage 3 (Overstretch & Equilibrium): Imperial overextension raises administrative costs until natural limits or rival powers halt growth."], "legend": [{"color": "#DC2626", "label": "Original Ecumene Core"}, {"color": "#F59E0B", "label": "Annexed Territorial Rings"}, {"color": "#6BAF5D", "label": "Absorbed Resource Basins"}, {"color": "#6366F1", "label": "Lifecycle Peak / Overstretch"}], "features": [{"pos": [0.0, 0.4, 0.3], "title": "Ecumene Nuclear Core", "note": "High-density agricultural and urban heartland initiating political unification."}, {"pos": [2.6, 0.4, 0.3], "title": "Concentric Annexation Waves", "note": "Stepwise incorporation of weaker borderlands into unified sovereignty."}, {"pos": [-2.8, 0.6, 0.3], "title": "Kjellén's Five Organs", "note": "Realm (territory), Volk (people), Economy, Society, and Government form one organism."}, {"pos": [0.0, -1.5, 0.3], "title": "Overstretch Threshold", "note": "Beyond logistical carrying capacity, peripheral secession triggers contraction."}]}, {"id": "308", "num": "308", "title": "State and Nation Relationship", "category": "State, Nation & Boundaries", "subtypes": ["Nation-State vs Multinational State", "Stateless Nation & Part-Nation State"], "sliderLabel": "Cultural-Political Alignment", "sliderUnit": "%", "sliderDefault": 66, "summary": "Political geography distinguishes the State (a sovereign legal territory with government and population) from the Nation (a cultural community sharing language, history, or identity) — yielding Nation-States, Multinational States, Multistate Nations, and Stateless Nations.", "processes": ["Stage 1 (Nation-State Alignment): Political borders closely match a single cultural nation (e.g., Japan, Iceland, Portugal).", "Stage 2 (Multinational State): One sovereign state encompasses multiple distinct nations (e.g., India, Canada, UK, Switzerland).", "Stage 3 (Stateless & Multistate Nations): A nation lacks its own state (e.g., Kurds) or spans multiple states (e.g., Koreans, Arabs)."], "legend": [{"color": "#2563EB", "label": "Sovereign State Boundary"}, {"color": "#6BAF5D", "label": "Cultural Nation Identity"}, {"color": "#F59E0B", "label": "Multinational Diversity"}, {"color": "#DC2626", "label": "Stateless / Split Nation"}], "features": [{"pos": [-3.6, 0.6, 0.3], "title": "Ideal Nation-State", "note": "Single nation congruent with sovereign state borders (e.g., Japan, Iceland)."}, {"pos": [0.0, 0.6, 0.3], "title": "Multinational State", "note": "Multiple linguistic/cultural nations united under shared civic sovereignty (e.g., India, Canada)."}, {"pos": [3.6, 0.6, 0.3], "title": "Stateless Nation", "note": "Cultural nation distributed across existing states without sovereign statehood (e.g., Kurds)."}, {"pos": [0.0, -1.5, 0.3], "title": "Centripetal vs Centrifugal Forces", "note": "Shared civic institutions unify states while ethnic exclusion fuels separatism."}]}, {"id": "309", "num": "309", "title": "Boundary Types", "category": "State, Nation & Boundaries", "subtypes": ["Antecedent & Subsequent Boundaries", "Superimposed & Relic Boundaries"], "sliderLabel": "Boundary Evolution Stage", "sliderUnit": "%", "sliderDefault": 70, "summary": "Richard Hartshorne's genetic classification (1936) categorizes international borders by their relationship to the cultural landscape: Antecedent (pre-settlement), Subsequent (evolved with culture), Superimposed (imposed by outside powers), and Relic (abandoned yet visible).", "processes": ["Stage 1 (Antecedent): Drawn before dense cultural settlement develops (e.g., 49th Parallel between USA and Canada).", "Stage 2 (Subsequent & Consequent): Evolves alongside cultural landscapes, often following ethnic/religious divisions (e.g., Northern Ireland, India-Pakistan).", "Stage 3 (Superimposed & Relic): External powers force lines across existing cultures (Colonial Africa, Durand Line); Relic borders persist in architecture after removal (Berlin Wall)."], "legend": [{"color": "#6BAF5D", "label": "Antecedent (Pre-Settlement)"}, {"color": "#2563EB", "label": "Subsequent (Cultural Fit)"}, {"color": "#DC2626", "label": "Superimposed (External Cut)"}, {"color": "#94A3B8", "label": "Relic (Defunct Scar)"}], "features": [{"pos": [-4.0, 0.8, 0.3], "title": "Antecedent Boundary", "note": "Established before major human settlement (e.g., 49°N US–Canada border)."}, {"pos": [-1.2, 0.8, 0.3], "title": "Subsequent Boundary", "note": "Adjusted to cultural/linguistic distribution over time (e.g., European borders)."}, {"pos": [1.6, 0.8, 0.3], "title": "Superimposed Boundary", "note": "Forcibly drawn over existing ethnic territories (e.g., Berlin Conference Africa)."}, {"pos": [4.2, 0.8, 0.3], "title": "Relic Boundary", "note": "No longer politically active but leaves landscape traces (e.g., Berlin Wall, Hadrian's Wall)."}]}, {"id": "310", "num": "310", "title": "Boundary Delimitation and Demarcation", "category": "State, Nation & Boundaries", "subtypes": ["4-Stage Stephen Jones Sequence", "Map Delimitation vs Ground Demarcation"], "sliderLabel": "Boundary Creation Stage", "sliderUnit": "%", "sliderDefault": 72, "summary": "Stephen B. Jones (1945) codified boundary-making into four sequential phases: Allocation (treaty definition), Delimitation (plotting exact lines on official maps), Demarcation (erecting physical pillars/fences on the ground), and Administration (ongoing border management).", "processes": ["Stage 1 (Allocation / Definition): Diplomats negotiate a treaty describing the general political division of territory.", "Stage 2 (Delimitation): Cartographers translate treaty text into precise geodetic coordinates and lines on large-scale maps.", "Stage 3 (Demarcation & Administration): Surveyors place pillars, fences, and checkpoints on terrain, followed by customs and border governance."], "legend": [{"color": "#6366F1", "label": "1. Allocation (Treaty)"}, {"color": "#2563EB", "label": "2. Delimitation (Map Line)"}, {"color": "#DC2626", "label": "3. Demarcation (Ground Pillars)"}, {"color": "#6BAF5D", "label": "4. Administration (Checkpoints)"}], "features": [{"pos": [-4.2, 0.6, 0.3], "title": "Allocation (Treaty)", "note": "Diplomatic agreement defining broad territorial ownership in legal text."}, {"pos": [-1.4, 0.6, 0.3], "title": "Delimitation (Cartographic)", "note": "Exact boundary line drawn on official survey maps using latitude/longitude."}, {"pos": [1.6, 0.6, 0.3], "title": "Demarcation (Physical)", "note": "Concrete boundary pillars, barbed wire, walls, and cleared strips on the ground."}, {"pos": [4.2, 0.6, 0.3], "title": "Administration (Management)", "note": "Border patrols, customs gates, and joint commissions resolving disputes."}]}, {"id": "311", "num": "311", "title": "Frontier and Boundary", "category": "State, Nation & Boundaries", "subtypes": ["Frontier Zone vs Linear Boundary", "Centrifugal Zone to Centripetal Line"], "sliderLabel": "Zone-to-Line Transition", "sliderUnit": "%", "sliderDefault": 68, "summary": "Ladislas Kristof (1959) contrasted the Frontier (a broad, outward-oriented geographical zone of transition and pioneer settlement) with the Boundary (a sharp, inward-oriented, legally binding one-dimensional line marking exact limits of state sovereignty).", "processes": ["Stage 1 (Frontier Zone): Wide, sparsely populated transitional belt (e.g., deserts, forests, historical Roman Limes) where authority fades gradually.", "Stage 2 (Settlement Advance): Population growth, transport, and resource discovery fill the empty zone, creating friction between neighbours.", "Stage 3 (Linear Boundary): States replace ambiguous frontiers with razor-sharp legal boundary lines defining exact jurisdiction."], "legend": [{"color": "#F59E0B", "label": "Frontier (Broad 2D Zone)"}, {"color": "#DC2626", "label": "Boundary (Sharp 1D Line)"}, {"color": "#2563EB", "label": "Outward Frontier Pull"}, {"color": "#6BAF5D", "label": "Inward Sovereign Control"}], "features": [{"pos": [-3.0, 0.6, 0.3], "title": "Frontier (Geographical Zone)", "note": "Two-dimensional belt of transition, outward-oriented and integrating border peoples."}, {"pos": [3.0, 0.6, 0.3], "title": "Boundary (Legal Line)", "note": "One-dimensional juridical line, inward-oriented and separating sovereign regimes."}, {"pos": [0.0, 0.8, 0.3], "title": "Historical Shift", "note": "Modern Westphalian states converted almost all land frontiers into surveyed boundaries."}, {"pos": [0.0, -1.5, 0.3], "title": "Remaining Frontiers", "note": "Antarctica, deep seabed, and outer space remain modern quasi-frontier realms."}]}, {"id": "312", "num": "312", "title": "Territorial Sea and EEZ", "category": "State, Nation & Boundaries", "subtypes": ["UNCLOS 1982 Maritime Zones", "Continental Shelf & High Seas"], "sliderLabel": "Offshore Distance (0 → 350 nm)", "sliderUnit": "%", "sliderDefault": 74, "summary": "Under UNCLOS (1982), coastal states exercise tiered maritime jurisdiction measured from the coastal Baseline: Internal Waters, Territorial Sea (12 nm), Contiguous Zone (24 nm), Exclusive Economic Zone (EEZ, 200 nm), Extended Continental Shelf (up to 350 nm), and High Seas.", "processes": ["Stage 1 (Territorial Sea · 12 nm): Full sovereignty over water, seabed, and airspace, subject to Innocent Passage of foreign vessels.", "Stage 2 (Contiguous Zone · 24 nm): Enforcement powers for customs, fiscal, immigration, and sanitary laws.", "Stage 3 (EEZ · 200 nm & Shelf · 350 nm): Sovereign rights over fisheries, offshore oil/gas, and seabed minerals; freedom of navigation remains for all states."], "legend": [{"color": "#6BAF5D", "label": "Land & Coastal Baseline"}, {"color": "#0284C7", "label": "Territorial Sea (12 nm)"}, {"color": "#38BDF8", "label": "Contiguous Zone (24 nm)"}, {"color": "#1D4ED8", "label": "EEZ (200 nm) & Shelf (350 nm)"}], "features": [{"pos": [-4.8, 0.8, 0.3], "title": "Baseline & Internal Waters", "note": "Low-water mark along coast; bays and ports landward have full territorial sovereignty."}, {"pos": [-2.6, 0.4, 0.3], "title": "Territorial Sea (12 nm)", "note": "Full state sovereignty over sea, seabed, and airspace with Innocent Passage right."}, {"pos": [-0.4, 0.2, 0.3], "title": "Contiguous Zone (24 nm)", "note": "Customs, taxation, immigration, and pollution control buffer zone."}, {"pos": [2.8, 0.0, 0.3], "title": "EEZ (200 nm) & High Seas", "note": "Exclusive resource rights (fisheries, energy); beyond 200 nm lie international High Seas."}]}, {"id": "313", "num": "313", "title": "Electoral Geography", "category": "Political Systems & Electoral Space", "subtypes": ["Constituency Voting Patterns", "Gerrymandering (Packing & Cracking)"], "sliderLabel": "District Redrawing Bias", "sliderUnit": "%", "sliderDefault": 68, "summary": "Electoral Geography analyzes spatial patterns of voting behaviour, neighbourhood effects, malapportionment, and boundary manipulation (Gerrymandering — 'packing' and 'cracking' voters) that shape democratic representation across constituencies.", "processes": ["Stage 1 (Spatial Voting Cleavages): Urban-rural, regional, and socio-economic geography produces distinct electoral strongholds.", "Stage 2 (Neighbourhood Effect): Local social interaction reinforces dominant party voting beyond individual demographic traits.", "Stage 3 (Gerrymandering): Manipulating constituency boundaries via Packing (concentrating rivals) or Cracking (diluting rivals) alters seat outcomes."], "legend": [{"color": "#2563EB", "label": "Party A Voter Precincts"}, {"color": "#DC2626", "label": "Party B Voter Precincts"}, {"color": "#F59E0B", "label": "District Boundary Line"}, {"color": "#6BAF5D", "label": "Swing / Competitive Seat"}], "features": [{"pos": [-3.4, 0.8, 0.3], "title": "Compact Fair Districts", "note": "Balanced constituencies reflecting natural communities and equal population."}, {"pos": [0.0, 0.8, 0.3], "title": "Packing Strategy", "note": "Concentrating rival voters into one super-majority district to waste their surplus votes."}, {"pos": [3.4, 0.8, 0.3], "title": "Cracking Strategy", "note": "Splitting rival strongholds across several districts so they lose narrowly everywhere."}, {"pos": [0.0, -1.5, 0.3], "title": "Delimitation Commission", "note": "Independent bodies (e.g., Delimitation Commission of India) prevent partisan gerrymandering."}]}, {"id": "314", "num": "314", "title": "Federal and Unitary Systems", "category": "Political Systems & Electoral Space", "subtypes": ["Unitary Centralized Hierarchy", "Federal Multi-Tier Power Sharing"], "sliderLabel": "Devolution & Autonomy", "sliderUnit": "%", "sliderDefault": 66, "summary": "States organize territorial sovereignty either as Unitary Systems (power concentrated in a single central government, e.g., France, Japan, UK) or Federal Systems (constitutionally divided authority between central and regional governments, e.g., India, USA, Germany).", "processes": ["Stage 1 (Unitary Architecture): Central parliament holds supreme authority; local/provincial units exercise only delegated, revocable powers.", "Stage 2 (Federal Division): Written constitution allocates exclusive, regional, and concurrent powers with an independent umpire judiciary.", "Stage 3 (Asymmetric Devolution): Large, multi-ethnic states use federalism or devolved parliaments to accommodate regional identity and prevent secession."], "legend": [{"color": "#DC2626", "label": "Central / Union Capital"}, {"color": "#2563EB", "label": "Autonomous Federal States"}, {"color": "#F59E0B", "label": "Delegated Local Units"}, {"color": "#6BAF5D", "label": "Constitutional Power Flows"}], "features": [{"pos": [-3.2, 1.4, 0.3], "title": "Unitary Central Hub", "note": "Single sovereign center directs uniform policy downward (e.g., France, Japan)."}, {"pos": [3.2, 1.4, 0.3], "title": "Federal Union & States", "note": "Dual sovereignty constitutionally shared between Union and States (e.g., India, USA)."}, {"pos": [0.0, -0.4, 0.3], "title": "Division of Lists", "note": "Union List (defence, currency), State List (police, agriculture), and Concurrent List."}, {"pos": [0.0, -1.6, 0.3], "title": "Spatial Scale Fit", "note": "Compact homogenous states favour unitary rule; vast diverse states favour federalism."}]}, {"id": "315", "num": "315", "title": "Centre-Periphery Political Model", "category": "Political Systems & Electoral Space", "subtypes": ["Political Core Extraction & Control", "Peripheral Autonomy & Regionalism"], "sliderLabel": "Core-Periphery Asymmetry", "sliderUnit": "%", "sliderDefault": 70, "summary": "Drawing on John Friedmann, Stein Rokkan, and Immanuel Wallerstein, the Centre-Periphery Political Model explains how decision-making power, capital, and elite institutions concentrate in a dominant political Core while peripheral regions experience resource extraction and regionalist pushback.", "processes": ["Stage 1 (Core Concentration): Capital region monopolizes legislation, fiscal revenue, military command, and high-value media/infrastructure.", "Stage 2 (Peripheral Dependency): Outer provinces supply raw materials, labour, and taxes while receiving lagging public investment.", "Stage 3 (Regionalist Mobilization): Persistent core-periphery inequality triggers regional parties, fiscal federalism demands, or autonomy movements."], "legend": [{"color": "#DC2626", "label": "Dominant Political Core"}, {"color": "#F59E0B", "label": "Semi-Periphery Intermediaries"}, {"color": "#2563EB", "label": "Marginalized Periphery"}, {"color": "#6BAF5D", "label": "Fiscal / Resource Flows"}], "features": [{"pos": [0.0, 1.2, 0.3], "title": "Political & Economic Core", "note": "Concentrates executive power, capital investment, and policy agenda-setting."}, {"pos": [3.4, -0.2, 0.3], "title": "Semi-Periphery", "note": "Secondary regional hubs mediating trade and administration between core and margins."}, {"pos": [-3.8, -0.8, 0.3], "title": "Dependent Periphery", "note": "Resource-rich but politically underrepresented outer regions."}, {"pos": [0.0, -1.6, 0.3], "title": "Backwash vs Spread", "note": "Fiscal transfers and devolution counter polarizing political backwash effects."}]}, {"id": "316", "num": "316", "title": "Geopolitical Power Structure", "category": "Strategic Geopolitics & Territoriality", "subtypes": ["Land, Sea & Air Power Triad", "De Seversky Polar Air Power Projection"], "sliderLabel": "Multi-Domain Power Shift", "sliderUnit": "%", "sliderDefault": 72, "summary": "Geopolitical Power Structure synthesizes the three classic domains of strategic projection — Land Power (Mackinder), Sea Power (Mahan), and Air Power (Alexander de Seversky, 1950) — showing how trans-polar aviation and modern multi-domain reach reshape global power balances.", "processes": ["Stage 1 (Land Power): Continental armies and railways dominate interior Eurasia (Mackinder's Heartland).", "Stage 2 (Sea Power): Blue-water navies control global trade lanes and coastal Rimland access (Mahan).", "Stage 3 (Air & Polar Power): De Seversky's polar azimuthal projection showed Arctic air routes creating an overlapping 'Area of Decision' between superpowers."], "legend": [{"color": "#DC2626", "label": "Land Power (Continental)"}, {"color": "#0284C7", "label": "Sea Power (Maritime)"}, {"color": "#7C3AED", "label": "Air Power (Polar/Aerospace)"}, {"color": "#F59E0B", "label": "Area of Decision Overlap"}], "features": [{"pos": [-3.6, -0.6, 0.3], "title": "Land Power Domain", "note": "Rail/road logistics, interior lines, and territorial depth across continents."}, {"pos": [3.6, -0.6, 0.3], "title": "Sea Power Domain", "note": "Oceanic mobility, carrier groups, and control of maritime chokepoints."}, {"pos": [0.0, 1.8, 0.3], "title": "Air Power (De Seversky)", "note": "Trans-polar strategic aviation bypassing land barriers and naval blockades."}, {"pos": [0.0, 0.2, 0.4], "title": "Area of Decision", "note": "Arctic overlap where North American and Eurasian air-power spheres intersect."}]}, {"id": "317", "num": "317", "title": "Buffer State Model", "category": "Strategic Geopolitics & Territoriality", "subtypes": ["Neutral Buffer Between Rival Powers", "Buffer Stability vs Absorption Risk"], "sliderLabel": "Rival Geopolitical Pressure", "sliderUnit": "%", "sliderDefault": 68, "summary": "A Buffer State is an independent, usually smaller nation situated directly between two rival great powers, absorbing strategic friction and preventing direct military borders (e.g., Mongolia between Russia & China, Nepal/Bhutan between India & China, historical Afghanistan).", "processes": ["Stage 1 (Strategic Separation): Rival empires tolerate or guarantee an intermediate state to avoid costly direct frontier clashes.", "Stage 2 (Neutrality & Balancing): Buffer states pursue non-alignment, equidistance, and diplomatic hedging between both giant neighbours.", "Stage 3 (Vulnerability): If balance of power collapses, a buffer risks becoming a satellite state, partitioned zone, or theatre of proxy rivalry."], "legend": [{"color": "#DC2626", "label": "Rival Power A"}, {"color": "#2563EB", "label": "Rival Power B"}, {"color": "#6BAF5D", "label": "Independent Buffer State"}, {"color": "#F59E0B", "label": "Strategic Friction Cushion"}], "features": [{"pos": [-4.2, 0.6, 0.3], "title": "Rival Great Power A", "note": "Projects strategic influence outward toward the buffer frontier."}, {"pos": [0.0, 0.6, 0.4], "title": "Buffer State Cushion", "note": "Absorbs border tension and preserves strategic depth (e.g., Mongolia, Nepal, Uruguay)."}, {"pos": [4.2, 0.6, 0.3], "title": "Rival Great Power B", "note": "Counter-balances Power A while preferring a neutral cushion over a hostile border."}, {"pos": [0.0, -1.5, 0.3], "title": "Diplomatic Hedging", "note": "Active neutrality and multi-vector trade safeguard buffer sovereignty."}]}, {"id": "318", "num": "318", "title": "Shatterbelt Theory", "category": "Strategic Geopolitics & Territoriality", "subtypes": ["Fragmented Contested Region", "External Proxy Intervention Dynamics"], "sliderLabel": "External Rivalry & Fragmentation", "sliderUnit": "%", "sliderDefault": 74, "summary": "Formulated by Saul Cohen and Philip Kelly, Shatterbelt Theory defines a Shatterbelt as a strategically located, internally fractured region (ethnic, religious, or political divisions) caught in persistent geopolitical competition among external great powers (e.g., Middle East, historical Balkans, Cold War Southeast Asia).", "processes": ["Stage 1 (Internal Fault Lines): Deep linguistic, sectarian, or territorial cleavages divide neighbouring states within the region.", "Stage 2 (External Great-Power Pull): Outside powers intervene via arms, alliances, and bases to secure energy routes or strategic footholds.", "Stage 3 (Chronic Instability): External proxy rivalries amplify local conflicts, preventing durable regional integration."], "legend": [{"color": "#DC2626", "label": "External Power Bloc 1"}, {"color": "#2563EB", "label": "External Power Bloc 2"}, {"color": "#F59E0B", "label": "Fractured Shatterbelt States"}, {"color": "#7C3AED", "label": "Proxy Fault Lines"}], "features": [{"pos": [0.0, 0.4, 0.4], "title": "Internally Fractured Core", "note": "Mosaic of rival states and ethnic/sectarian fault lines unable to form a unified bloc."}, {"pos": [-4.2, 0.8, 0.3], "title": "External Maritime Power", "note": "Seeks sea-lane security, energy access, and regional military partners."}, {"pos": [4.2, 0.8, 0.3], "title": "External Continental Power", "note": "Pursues overland corridors, warm-water access, and counter-alliances."}, {"pos": [0.0, -1.5, 0.3], "title": "Classic Examples", "note": "Middle East (contemporary), Balkans (pre-WWI), and Southeast Asia (Cold War)."}]}, {"id": "319", "num": "319", "title": "Territoriality Model", "category": "Strategic Geopolitics & Territoriality", "subtypes": ["Sack's Human Territoriality (3 Elements)", "Nested Spatial Control Scales"], "sliderLabel": "Boundary Enforcement Intensity", "sliderUnit": "%", "sliderDefault": 68, "summary": "Robert D. Sack ('Human Territoriality', 1986) defined territoriality as a spatial strategy to affect, influence, or control people, phenomena, and relationships by delimiting and asserting control over a geographic area — operating from household rooms to sovereign states.", "processes": ["Stage 1 (Classification by Area): Defining who or what belongs by spatial zone rather than individual identity.", "Stage 2 (Communication of Boundary): Using walls, signs, flags, maps, and passports to signal territorial limits.", "Stage 3 (Enforcement of Access): Deploying surveillance, border guards, and legal jurisdiction to regulate entry and exit."], "legend": [{"color": "#DC2626", "label": "Classified Territorial Core"}, {"color": "#F59E0B", "label": "Communicated Perimeter"}, {"color": "#2563EB", "label": "Access Enforcement Gates"}, {"color": "#6BAF5D", "label": "Nested Micro-to-Macro Scales"}], "features": [{"pos": [0.0, 0.6, 0.3], "title": "1. Classification by Area", "note": "Rules apply to everyone inside the bounded zone ('ours vs theirs')."}, {"pos": [3.0, 0.6, 0.3], "title": "2. Boundary Communication", "note": "Visible markers — fences, border signs, zoning maps — broadcast authority."}, {"pos": [-3.0, 0.6, 0.3], "title": "3. Access Enforcement", "note": "Control over movement, customs, visas, and resource rights across the boundary."}, {"pos": [0.0, -1.5, 0.3], "title": "Multi-Scale Nesting", "note": "Operates seamlessly across private property, municipal wards, provinces, and nation-states."}]}, {"id": "320", "num": "320", "title": "Geopolitical Location", "category": "Strategic Geopolitics & Territoriality", "subtypes": ["Maritime Chokepoints & Access", "Landlocked vs Littoral Strategic Position"], "sliderLabel": "Chokepoint Traffic & Leverage", "sliderUnit": "%", "sliderDefault": 74, "summary": "Geopolitical Location evaluates a state's relative strategic position — maritime access (littoral vs. landlocked), proximity to major trade corridors, and control of global Chokepoints (Strait of Malacca, Hormuz, Bab el-Mandeb, Suez, Panama) that confer outsized leverage.", "processes": ["Stage 1 (Relative vs Absolute Location): Strategic value depends on adjacency to trade arteries, allies, and rivals rather than coordinates alone.", "Stage 2 (Chokepoint Bottlenecks): Narrow maritime straits funnel global oil, LNG, and container traffic, creating high strategic leverage and vulnerability.", "Stage 3 (Landlocked Transit Dependence): Landlocked states (e.g., Nepal, Bolivia, Uzbekistan) depend on transit corridors and coastal neighbours for sea access."], "legend": [{"color": "#0284C7", "label": "Global Maritime Trade Corridor"}, {"color": "#DC2626", "label": "Strategic Chokepoint Strait"}, {"color": "#6BAF5D", "label": "Littoral Coastal State"}, {"color": "#F59E0B", "label": "Landlocked Transit State"}], "features": [{"pos": [0.0, 0.6, 0.4], "title": "Strategic Chokepoint", "note": "Narrow strait (Malacca, Hormuz, Suez) where maritime commerce converges."}, {"pos": [-3.6, 0.6, 0.3], "title": "Littoral Maritime Access", "note": "Direct open-ocean ports reduce trade costs and boost strategic autonomy."}, {"pos": [3.6, 0.6, 0.3], "title": "Landlocked Interior State", "note": "Relies on rail/road transit treaties through coastal neighbours to reach world markets."}, {"pos": [0.0, -1.5, 0.3], "title": "Alternative Corridors", "note": "Pipelines, canals, and overland rail bridges (e.g., IMEC, Kra concept) hedge chokepoint risk."}]}];
+    const EXAMPLES_20 = {"301": {"lat": 51.3, "lon": 12.4, "place": "Leipzig, Germany (Friedrich Ratzel, 1897)", "region": "Europe", "note": "Birthplace of 'Politische Geographie' where Ratzel formulated the Organic Theory of the State and Lebensraum."}, "302": {"lat": 55.0, "lon": 73.4, "place": "Eurasian Steppe / Western Siberia (Heartland Pivot)", "region": "Eurasia", "note": "Core of Mackinder's 1904 Pivot Area — vast landlocked interior inaccessible to sea power and linked by Trans-Siberian rail."}, "303": {"lat": 25.3, "lon": 55.3, "place": "Eurasian Rimland (Persian Gulf–South Asia–Europe Arc)", "region": "Rimland", "note": "Key sector of Spykman's Rimland uniting dense populations, energy corridors, and warm-water maritime access."}, "304": {"lat": 36.1, "lon": -5.3, "place": "Strait of Gibraltar & Royal Navy Bases", "region": "Mediterranean", "note": "Classic Mahanian maritime chokepoint and forward naval base commanding Atlantic–Mediterranean sea lanes."}, "305": {"lat": 48.1, "lon": 11.6, "place": "Munich, Germany (Karl Haushofer's Geopolitik)", "region": "Europe", "note": "Center of the 'Zeitschrift für Geopolitik' where Haushofer mapped the four north-south Pan-Regions."}, "306": {"lat": 31.8, "lon": 35.2, "place": "Middle East Shatterbelt (Cohen's Realms)", "region": "West Asia", "note": "Primary contested shatterbelt sitting between Cohen's Trade-Dependent Maritime and Eurasian Continental Realms."}, "307": {"lat": 59.3, "lon": 18.1, "place": "Uppsala, Sweden (Rudolf Kjellén, 1899)", "region": "Northern Europe", "note": "Where Rudolf Kjellén coined the term 'Geopolitik' and systematized Ratzel's Organic State Theory."}, "308": {"lat": 35.7, "lon": 139.7, "place": "Japan (Nation-State) vs Kurdistan (Stateless Nation)", "region": "East Asia", "note": "Japan closely approximates a classic nation-state (>97% ethnic homogeneity), contrasting with multinational and stateless nations."}, "309": {"lat": 49.0, "lon": -104.0, "place": "49th Parallel (US–Canada Antecedent Boundary)", "region": "North America", "note": "Geometric antecedent border surveyed before dense settlement; contrasts with superimposed African borders and the relic Berlin Wall."}, "310": {"lat": 31.6, "lon": 74.6, "place": "Wagah–Attari Border (India–Pakistan Radcliffe Line)", "region": "South Asia", "note": "Illustrates rapid 1947 map delimitation followed by physical demarcation pillars, fencing, and daily border administration."}, "311": {"lat": -15.8, "lon": -47.9, "place": "Amazonian Interior & Historical Roman Limes", "region": "South America", "note": "Illustrates broad pioneer frontier zones gradually converting into sharply demarcated sovereign boundaries."}, "312": {"lat": 14.5, "lon": 114.5, "place": "South China Sea & Bay of Bengal (UNCLOS 1982)", "region": "Indo-Pacific", "note": "Prime arena illustrating 12 nm Territorial Sea, 200 nm EEZ claims, and continental shelf delimitation under UNCLOS."}, "313": {"lat": 42.4, "lon": -71.1, "place": "Massachusetts, USA (Origin of Gerrymandering, 1812)", "region": "North America", "note": "Governor Elbridge Gerry's salamander-shaped district coined 'gerrymandering' in electoral geography."}, "314": {"lat": 28.6, "lon": 77.2, "place": "New Delhi, India (Quasi-Federal Union) vs Paris, France (Unitary)", "region": "South Asia", "note": "India's 7th Schedule divides Union, State, and Concurrent Lists to govern continental diversity, contrasting with unitary France."}, "315": {"lat": 48.9, "lon": 2.3, "place": "Île-de-France (Paris Core) vs Peripheral Regions", "region": "Europe", "note": "Classic political-economic core concentrating capital, rail spokes, and ministries while outer regions push for decentralization."}, "316": {"lat": 85.0, "lon": 0.0, "place": "Arctic Polar Air Corridor (De Seversky, 1950)", "region": "Arctic", "note": "Overlap zone ('Area of Decision') where North American and Eurasian trans-polar air power spheres intersect."}, "317": {"lat": 47.9, "lon": 106.9, "place": "Mongolia (Buffer State between Russia & China)", "region": "East Asia", "note": "Classic landlocked buffer state preserving strategic separation between two continental great powers."}, "318": {"lat": 33.3, "lon": 44.4, "place": "Middle East / Levant & Historical Balkans", "region": "West Asia", "note": "Internally fragmented strategic crossroads experiencing persistent external great-power rivalry."}, "319": {"lat": 38.0, "lon": 127.0, "place": "Korean DMZ (Extreme Territorial Enforcement)", "region": "East Asia", "note": "Illustrates Robert Sack's three territoriality pillars — area classification, stark boundary communication, and strict enforcement."}, "320": {"lat": 2.5, "lon": 101.2, "place": "Strait of Malacca (Premier Maritime Chokepoint)", "region": "Southeast Asia", "note": "Carries roughly a quarter of global seaborne trade linking the Indian Ocean with the South China Sea and East Asia."}};
+    const MCQ_BANK = [{"id": "cuet_pol_301", "topicId": "301", "exam": "CUET PG", "year": "2023", "tag": "CUET PG Geography PYQ", "q": "Who formulated the 'Organic Theory of the State' and introduced the concept of 'Lebensraum' in Politische Geographie (1897)?", "options": ["Halford Mackinder", "Friedrich Ratzel", "Nicholas Spykman", "Saul Cohen"], "ans": 1, "exp": "Friedrich Ratzel (1897) likened the state to a living organism needing territorial 'living space' (Lebensraum) to survive and grow."}, {"id": "cuet_pol_302", "topicId": "302", "exam": "CUET PG", "year": "2024", "tag": "CUET PG Geography PYQ", "q": "According to Sir Halford Mackinder's 1919 Heartland dictum, who commands the Heartland?", "options": ["Who rules the Rimland", "Who rules East Europe", "Who rules the Outer Crescent", "Who controls the Panama Canal"], "ans": 1, "exp": "Mackinder (1919) stated: 'Who rules East Europe commands the Heartland; who rules the Heartland commands the World-Island; who rules the World-Island commands the World.'"}, {"id": "cuet_pol_303", "topicId": "303", "exam": "CUET PG", "year": "2023", "tag": "CUET PG Geography PYQ", "q": "The Rimland Theory ('Who controls the Rimland rules Eurasia') was propounded by:", "options": ["Alfred Thayer Mahan", "Nicholas J. Spykman", "Karl Haushofer", "Isaiah Bowman"], "ans": 1, "exp": "Nicholas Spykman (1944) argued that Mackinder's Inner Crescent — renamed the Rimland — is the true strategic pivot of global power."}, {"id": "cuet_pol_304", "topicId": "304", "exam": "CUET PG", "year": "2022", "tag": "CUET PG Geography PYQ", "q": "Which strategist authored 'The Influence of Sea Power Upon History' (1890), emphasizing naval fleets, merchant shipping, and strategic overseas bases?", "options": ["Alfred Thayer Mahan", "Alexander de Seversky", "Friedrich Ratzel", "Richard Hartshorne"], "ans": 0, "exp": "Rear Admiral A.T. Mahan identified six geographic conditions of sea power and championed command of maritime chokepoints and sea lanes."}, {"id": "cuet_pol_305", "topicId": "305", "exam": "CUET PG", "year": "2024", "tag": "CUET PG Geography PYQ", "q": "Karl Haushofer's Pan-Regions divided the globe into north-south meridional blocs primarily to achieve:", "options": ["Complete maritime disarmament", "Economic self-sufficiency (autarky) linking temperate industrial cores with tropical resource zones", "Universal single-world government", "Elimination of all national borders"], "ans": 1, "exp": "Haushofer's four Pan-Regions (Pan-America, Eurafrica, Pan-Russia, East Asia) paired northern industrial cores with southern raw-material hinterlands."}, {"id": "cuet_pol_306", "topicId": "306", "exam": "CUET PG", "year": "2025", "tag": "CUET PG Geography PYQ", "q": "In Saul B. Cohen's Geostrategic Regions framework, the two primary macro-level Geostrategic Realms originally identified were:", "options": ["Northern and Southern Hemispheres", "Trade-Dependent Maritime Realm and Eurasian Continental Realm", "Heartland and Outer Crescent", "Pan-America and Eurafrica"], "ans": 1, "exp": "Saul Cohen (1963) divided the world into the Trade-Dependent Maritime Realm and the Eurasian Continental Realm, subdivided into Geopolitical Regions."}, {"id": "pol_p_307", "topicId": "307", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Who coined the term 'Geopolitik' in 1899 while developing Ratzel's Organic State Theory into a systematic state lifecycle model?", "options": ["Rudolf Kjellén", "Halford Mackinder", "Stephen Jones", "Robert Sack"], "ans": 0, "exp": "Swedish political scientist Rudolf Kjellén coined 'Geopolitik' (1899) and expanded Ratzel's biological view of the state."}, {"id": "pol_p_308", "topicId": "308", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "A cultural group sharing common language, history, and identity across parts of Turkey, Iraq, Iran, and Syria without its own sovereign state is best termed a:", "options": ["Nation-State", "Stateless Nation", "City-State", "Unitary State"], "ans": 1, "exp": "The Kurds are a classic example of a Stateless Nation — a cohesive cultural nation lacking its own sovereign state."}, {"id": "cuet_pol_309", "topicId": "309", "exam": "CUET PG", "year": "2023", "tag": "CUET PG Geography PYQ", "q": "In Richard Hartshorne's genetic classification of boundaries, the 49th Parallel separating the USA and Canada (surveyed prior to dense settlement) is an example of a(n):", "options": ["Relic boundary", "Superimposed boundary", "Antecedent boundary", "Subsequent boundary"], "ans": 2, "exp": "An Antecedent boundary is drawn before the major cultural landscape develops; the western US–Canada 49th Parallel is the textbook case."}, {"id": "pol_p_309b", "topicId": "309", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "The former Berlin Wall, which no longer functions as an international border yet remains visible in the urban landscape, is classified as a:", "options": ["Antecedent boundary", "Relic boundary", "Natural frontier", "Buffer zone"], "ans": 1, "exp": "A Relic boundary has ceased to perform its political boundary function but still leaves physical or cultural imprints on the landscape."}, {"id": "cuet_pol_310", "topicId": "310", "exam": "CUET PG", "year": "2024", "tag": "CUET PG Geography PYQ", "q": "According to Stephen B. Jones's four-stage boundary-making sequence, plotting the exact boundary line on official maps is called ________, while erecting physical pillars on the ground is called ________.", "options": ["Demarcation; Delimitation", "Delimitation; Demarcation", "Allocation; Administration", "Administration; Allocation"], "ans": 1, "exp": "Jones (1945) sequence: 1. Allocation (treaty) → 2. Delimitation (drawing on maps) → 3. Demarcation (physical markers on terrain) → 4. Administration."}, {"id": "pol_p_311", "topicId": "311", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "According to Ladislas Kristof (1959), how does a Frontier fundamentally differ from a Boundary?", "options": ["A frontier is a 1D legal line, whereas a boundary is a wide zone", "A frontier is an outward-oriented geographical zone of transition, whereas a boundary is an inward-oriented legal line", "Frontiers exist only in oceans", "Boundaries cannot be demarcated on maps"], "ans": 1, "exp": "Kristof distinguished the Frontier (a 2D outward-facing transitional zone) from the Boundary (a 1D inward-facing juridical line of state sovereignty)."}, {"id": "upsc_pol_312", "topicId": "312", "exam": "UPSC", "year": "2022", "tag": "UPSC CSE Prelims", "q": "Under the UN Convention on the Law of the Sea (UNCLOS, 1982), what are the maximum breadths of the Territorial Sea and the Exclusive Economic Zone (EEZ) measured from the coastal baseline?", "options": ["6 nm and 100 nm", "12 nm and 200 nm", "24 nm and 350 nm", "12 nm and 100 nm"], "ans": 1, "exp": "UNCLOS 1982 sets the Territorial Sea up to 12 nautical miles, Contiguous Zone up to 24 nm, and Exclusive Economic Zone (EEZ) up to 200 nm."}, {"id": "pol_p_313", "topicId": "313", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In Electoral Geography, the deliberate redrawing of constituency boundaries to concentrate opposition voters into a few seats ('packing') or split them across many seats ('cracking') is known as:", "options": ["Devolution", "Gerrymandering", "Irredentism", "Balkanization"], "ans": 1, "exp": "Gerrymandering manipulates electoral district shapes to manufacture partisan seat advantages without changing total votes."}, {"id": "pol_p_314", "topicId": "314", "exam": "UPSC", "year": "", "tag": "UPSC CSE Practice", "q": "Which constitutional feature distinguishes a Federal political system from a Unitary system?", "options": ["Absence of any local municipal councils", "Constitutional division of powers between a central government and autonomous regional units", "Rule by a single hereditary monarch", "Complete abolition of national defence"], "ans": 1, "exp": "Federalism constitutionally divides sovereignty between Union and regional states (e.g., India's 7th Schedule), whereas unitary states centralize ultimate authority."}, {"id": "pol_p_315", "topicId": "315", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In the Centre-Periphery Political Model, persistent concentration of legislative power, fiscal revenue, and infrastructure in the capital region commonly provokes:", "options": ["Complete depopulation of the capital", "Regionalism, autonomy demands, and calls for fiscal decentralization in peripheral areas", "Elimination of international borders", "Uniform per-capita income across all provinces"], "ans": 1, "exp": "Political and economic backwash toward the core fuels peripheral grievances, regionalist parties, and devolution demands."}, {"id": "cuet_pol_316", "topicId": "316", "exam": "CUET PG", "year": "2023", "tag": "CUET PG Geography PYQ", "q": "Who proposed the Air Power geopolitical model using a North Polar azimuthal projection that highlighted an Arctic 'Area of Decision'?", "options": ["Alfred Thayer Mahan", "Alexander P. de Seversky", "Friedrich Ratzel", "Nicholas Spykman"], "ans": 1, "exp": "Alexander de Seversky ('Air Power: Key to Survival', 1950) mapped overlapping US and Soviet polar air-power zones meeting in the Arctic Area of Decision."}, {"id": "pol_p_317", "topicId": "317", "exam": "UPSC", "year": "", "tag": "UPSC CSE Practice", "q": "Mongolia (situated between Russia and China) and Nepal/Bhutan (between India and China) best illustrate which geopolitical concept?", "options": ["Shatterbelt", "Buffer State", "Relic State", "Pan-Region"], "ans": 1, "exp": "Buffer states are smaller independent polities separating rival great powers, cushioning strategic friction along shared frontiers."}, {"id": "cuet_pol_318", "topicId": "318", "exam": "CUET PG", "year": "2024", "tag": "CUET PG Geography PYQ", "q": "A strategically located, internally fractured region subjected to chronic geopolitical competition among external great powers (such as the Middle East) is termed a:", "options": ["Gateway Region", "Shatterbelt", "Heartland", "Unitary Core"], "ans": 1, "exp": "Saul Cohen defined Shatterbelts as internally divided regions caught between competing external powers, generating persistent instability."}, {"id": "pol_p_319", "topicId": "319", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "According to Robert D. Sack (1986), Human Territoriality requires which three interdependent spatial strategies?", "options": ["Railways, navies, and airbases", "Classification by area, communication of boundaries, and enforcement of access", "Fertility, mortality, and migration", "Allocation, delimitation, and gerrymandering"], "ans": 1, "exp": "Robert Sack defined territoriality via (1) classification by area, (2) communication of a boundary, and (3) enforcement of control over access."}, {"id": "upsc_pol_320", "topicId": "320", "exam": "UPSC", "year": "2023", "tag": "UPSC CSE Prelims", "q": "Which maritime chokepoint connects the Indian Ocean (Andaman Sea) directly to the South China Sea and carries a major share of East Asian energy imports?", "options": ["Strait of Hormuz", "Strait of Malacca", "Bab el-Mandeb", "Strait of Gibraltar"], "ans": 1, "exp": "The Strait of Malacca between the Malay Peninsula and Sumatra is the premier Indo-Pacific maritime chokepoint connecting the Indian and Pacific Oceans."}, {"id": "pol_p_320b", "topicId": "320", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which of the following is a 'doubly landlocked' country (requiring crossing at least two national borders to reach an open ocean)?", "options": ["Nepal", "Uzbekistan", "Bolivia", "Mongolia"], "ans": 1, "exp": "Uzbekistan (along with Liechtenstein) is one of only two doubly landlocked countries in the world, illustrating extreme geopolitical transit dependence."}];
+
+    
+    // =========================================================================
+    // 40 UNIQUE TEXTBOOK INK 2D DIAGRAMS (Classic B&W Line Art · Models 301-320)
+    // =========================================================================
+    function getDiagramSVG(topicId, sub) {
+      const s = sub || 0;
+      const defs = `
+        <defs>
+          <marker id="inkArr" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M 1 2 L 8.5 5 L 1 8" fill="none" stroke="#111827" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <pattern id="inkHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#111827" stroke-width="0.7" opacity="0.45"/>
+          </pattern>
+          <pattern id="inkDots" width="6" height="6" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="0.75" fill="#111827" opacity="0.45"/>
+          </pattern>
+        </defs>`;
+      const wrap = (inner) => `<svg viewBox="0 0 340 200" xmlns="http://www.w3.org/2000/svg" style="background:#ffffff">${defs}${inner}</svg>`;
+      const lbl = (x, y, txt, anchor='middle', sz=7.0) =>
+        `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Poppins,sans-serif" font-size="${sz}" font-weight="600" fill="#111827">${txt}</text>`;
+      const box = (x, y, w, h, t1, t2='', fill='#ffffff') =>
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${fill}" stroke="#111827" stroke-width="1.2"/>` +
+        lbl(x + w/2, t2 ? y + h/2 - 1.5 : y + h/2 + 2.5, t1, 'middle', 6.7) +
+        (t2 ? lbl(x + w/2, y + h/2 + 7.5, t2, 'middle', 5.7) : '');
+      const arr = (x1, y1, x2, y2, dash='') =>
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#111827" stroke-width="1.2" ${dash ? `stroke-dasharray="${dash}"` : ''} marker-end="url(#inkArr)"/>`;
+      const axes = (x0=42, y0=156, x1=312, y1=24, xl='', yl='') =>
+        `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="#111827" stroke-width="1.3" marker-end="url(#inkArr)"/>` +
+        `<line x1="${x0}" y1="${y0}" x2="${x0}" y2="${y1}" stroke="#111827" stroke-width="1.3" marker-end="url(#inkArr)"/>` +
+        (xl ? lbl((x0+x1)/2, y0+15, xl, 'middle', 6.6) : '') +
+        (yl ? `<text x="14" y="${(y0+y1)/2}" text-anchor="middle" font-family="Poppins,sans-serif" font-size="6.6" font-weight="600" fill="#111827" transform="rotate(-90 14 ${(y0+y1)/2})">${yl}</text>` : '');
+
+      switch (topicId) {
+        case '301': return s === 0 ? wrap(`
+          <ellipse cx="170" cy="96" rx="112" ry="62" fill="url(#inkDots)" stroke="#111827" stroke-width="1.2" stroke-dasharray="5,3"/>
+          <ellipse cx="170" cy="96" rx="74" ry="42" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.4"/>
+          <circle cx="170" cy="96" r="26" fill="#ffffff" stroke="#111827" stroke-width="1.8"/>
+          ${lbl(170, 94, 'STATE CORE', 'middle', 6.4)} ${lbl(170, 103, '(Nucleus)', 'middle', 5.6)}
+          ${arr(196, 96, 236, 96)} ${arr(144, 96, 104, 96)} ${arr(170, 70, 170, 42)} ${arr(170, 122, 170, 148)}
+          ${lbl(170, 32, 'DYNAMIC LIVING FRONTIER', 'middle', 6.1)}
+          ${lbl(270, 62, 'LEBENSRAUM', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 301A: RATZEL ORGANIC STATE AS LIVING ORGANISM (1897)', 'middle', 6.3)}
+        `) : wrap(`
+          ${axes(42, 152, 310, 26, 'HISTORICAL LIFECYCLE OF STATE', 'TERRITORIAL SIZE / VITALITY')}
+          <path d="M 46,144 C 90,136 126,64 176,44 C 220,34 258,76 302,138" fill="none" stroke="#111827" stroke-width="1.8"/>
+          ${[96, 176, 256].map(x => `<line x1="${x}" y1="32" x2="${x}" y2="152" stroke="#111827" stroke-width="0.8" stroke-dasharray="3,2"/>`).join('')}
+          ${lbl(70, 122, 'BIRTH', 'middle', 6.1)} ${lbl(136, 78, 'GROWTH', 'middle', 6.1)} ${lbl(176, 36, 'MATURITY', 'middle', 6.1)} ${lbl(276, 92, 'DECAY', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 301B: RATZEL BIOLOGICAL LIFECYCLE & SEVEN LAWS', 'middle', 6.3)}
+        `);
+
+        case '302': return s === 0 ? wrap(`
+          <ellipse cx="170" cy="96" rx="134" ry="68" fill="#ffffff" stroke="#111827" stroke-width="1.1" stroke-dasharray="4,3"/>
+          <ellipse cx="170" cy="96" rx="94" ry="48" fill="url(#inkDots)" stroke="#111827" stroke-width="1.3"/>
+          <ellipse cx="170" cy="94" rx="50" ry="26" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.8"/>
+          ${lbl(170, 92, 'HEARTLAND', 'middle', 6.8)} ${lbl(170, 102, '(Pivot Area)', 'middle', 5.8)}
+          ${lbl(170, 134, 'INNER / MARGINAL CRESCENT', 'middle', 6.1)}
+          ${lbl(170, 158, 'OUTER / INSULAR CRESCENT (Sea Powers)', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 302A: MACKINDER HEARTLAND & CONCENTRIC CRESCENTS (1904)', 'middle', 6.2)}
+        `) : wrap(`
+          ${box(22, 34, 86, 40, 'EAST EUROPE', 'Gateway Key', 'url(#inkHatch)')}
+          ${box(128, 34, 86, 40, 'HEARTLAND', 'Eurasian Pivot')}
+          ${box(234, 34, 86, 40, 'WORLD-ISLAND', 'Eurasia + Africa', 'url(#inkDots)')}
+          ${arr(108, 54, 128, 54)} ${arr(214, 54, 234, 54)}
+          ${box(94, 114, 152, 38, 'COMMANDS THE WORLD', 'Mackinder 1919 Strategic Chain', 'url(#inkHatch)')}
+          ${arr(277, 74, 210, 114)}
+          ${lbl(170, 189, 'FIG 302B: MACKINDER 1919 WORLD-ISLAND STRATEGIC DICTUM', 'middle', 6.2)}
+        `);
+
+        case '303': return s === 0 ? wrap(`
+          <ellipse cx="170" cy="86" rx="46" ry="24" fill="url(#inkDots)" stroke="#111827" stroke-width="1.2" stroke-dasharray="3,2"/>
+          <path d="M 88,88 A 84,50 0 1,0 252,88 A 62,36 0 1,1 108,88 Z" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.8"/>
+          ${lbl(170, 88, 'HEARTLAND', 'middle', 6.3)}
+          ${lbl(170, 132, 'RIMLAND (PRIMARY POWER BELT)', 'middle', 6.4)}
+          ${box(18, 134, 66, 26, 'OFFSHORE', 'Americas/UK')}
+          ${box(256, 134, 66, 26, 'OFFSHORE', 'Japan/Aus')}
+          ${arr(84, 140, 114, 124)} ${arr(256, 140, 226, 124)}
+          ${lbl(170, 189, 'FIG 303A: SPYKMAN RIMLAND THEORY (1944)', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(106, 22, 128, 30, 'HEARTLAND PRESSURE', 'Continental Land Power')}
+          ${box(80, 76, 180, 38, 'RIMLAND AMPHIBIOUS ZONE', 'NATO · CENTO · SEATO Containment', 'url(#inkHatch)')}
+          ${box(106, 136, 128, 30, 'OFFSHORE SEA POWER', 'Naval Projection & Bases', 'url(#inkDots)')}
+          ${arr(170, 52, 170, 76)} ${arr(170, 136, 170, 114)}
+          ${lbl(170, 189, 'FIG 303B: RIMLAND CONTAINMENT & DUAL PRESSURE MODEL', 'middle', 6.3)}
+        `);
+
+        case '304': return s === 0 ? wrap(`
+          <rect x="24" y="34" width="62" height="106" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.3"/>
+          <rect x="254" y="34" width="62" height="106" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.3"/>
+          <path d="M 86,86 Q 170,54 254,86" fill="none" stroke="#111827" stroke-width="1.8" marker-end="url(#inkArr)"/>
+          <path d="M 254,104 Q 170,134 86,104" fill="none" stroke="#111827" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#inkArr)"/>
+          <circle cx="170" cy="70" r="10" fill="#ffffff" stroke="#111827" stroke-width="1.6"/>
+          ${lbl(170, 72.5, 'BASE', 'middle', 5.4)}
+          ${lbl(55, 88, 'HOME', 'middle', 6.5)} ${lbl(55, 98, 'PORTS', 'middle', 6.1)}
+          ${lbl(285, 88, 'OVERSEAS', 'middle', 6.1)} ${lbl(285, 98, 'MARKETS', 'middle', 6.1)}
+          ${lbl(170, 50, 'SEA LANES (SLOCs) & COALING BASES', 'middle', 6.1)}
+          ${lbl(170, 156, 'NAVAL FLEET + MERCHANT MARINE = SEA COMMAND', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 304A: MAHAN SEA POWER & STRATEGIC BASES (1890)', 'middle', 6.3)}
+        `) : wrap(`
+          <circle cx="170" cy="96" r="28" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.7"/>
+          ${lbl(170, 94, 'SEA', 'middle', 6.8)} ${lbl(170, 103, 'POWER', 'middle', 6.4)}
+          ${box(16, 26, 92, 26, '1. GEO POSITION', '')} ${box(232, 26, 92, 26, '2. COASTLINE', '')}
+          ${box(16, 83, 92, 26, '3. TERRITORY', '')} ${box(232, 83, 92, 26, '4. POPULATION', '')}
+          ${box(16, 138, 92, 26, '5. NAT. CHARACTER', '')} ${box(232, 138, 92, 26, '6. GOVT POLICY', '')}
+          ${arr(108, 39, 146, 80)} ${arr(232, 39, 194, 80)}
+          ${arr(108, 96, 142, 96)} ${arr(232, 96, 198, 96)}
+          ${arr(108, 151, 146, 112)} ${arr(232, 151, 194, 112)}
+          ${lbl(170, 189, 'FIG 304B: MAHAN SIX ELEMENTS OF MARITIME POWER', 'middle', 6.4)}
+        `);
+
+        case '305': return s === 0 ? wrap(`
+          ${[
+            [24, 'PAN-AMERICA', 'USA Core', 'Latin Am.'],
+            [100, 'EURAFRICA', 'German Core', 'Africa'],
+            [176, 'PAN-RUSSIA', 'USSR Core', 'S. Eurasia'],
+            [252, 'EAST ASIA', 'Japan Core', 'SE Asia']
+          ].map(([x, t, top, bot]) => `
+            <rect x="${x}" y="28" width="66" height="58" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.3"/>
+            <rect x="${x}" y="86" width="66" height="72" fill="url(#inkDots)" stroke="#111827" stroke-width="1.3"/>
+            ${lbl(x+33, 44, t, 'middle', 5.8)}
+            ${lbl(x+33, 64, top, 'middle', 5.7)}
+            ${lbl(x+33, 124, bot, 'middle', 5.7)}
+            ${arr(x+33, 86, x+33, 108)}
+          `).join('')}
+          ${lbl(170, 189, 'FIG 305A: HAUSHOFER FOUR MERIDIONAL PAN-REGIONS', 'middle', 6.3)}
+        `) : wrap(`
+          ${box(88, 24, 164, 42, 'TEMPERATE INDUSTRIAL CORE', 'Manufacturing · Capital · Command', 'url(#inkHatch)')}
+          ${box(88, 116, 164, 42, 'TROPICAL RESOURCE PERIPHERY', 'Minerals · Timber · Crops · Labour', 'url(#inkDots)')}
+          ${arr(134, 66, 134, 116)} ${arr(206, 116, 206, 66)}
+          ${lbl(90, 94, 'Finished Goods', 'middle', 5.8)}
+          ${lbl(254, 94, 'Raw Materials', 'middle', 5.8)}
+          ${lbl(170, 94, 'AUTARKY', 'middle', 6.5)}
+          ${lbl(170, 189, 'FIG 305B: NORTH–SOUTH PAN-REGIONAL AUTARKY EXCHANGE', 'middle', 6.3)}
+        `);
+
+        case '306': return s === 0 ? wrap(`
+          <rect x="20" y="30" width="122" height="124" rx="8" fill="url(#inkDots)" stroke="#111827" stroke-width="1.6"/>
+          <rect x="198" y="30" width="122" height="124" rx="8" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.6"/>
+          <rect x="148" y="54" width="44" height="76" rx="4" fill="#ffffff" stroke="#111827" stroke-width="1.5" stroke-dasharray="3,2"/>
+          ${lbl(81, 52, 'MARITIME REALM', 'middle', 6.6)} ${lbl(81, 70, '• Anglo-America', 'middle', 5.8)} ${lbl(81, 86, '• Maritime Europe', 'middle', 5.8)} ${lbl(81, 102, '• Japan & Oceania', 'middle', 5.8)} ${lbl(81, 118, '• Latin America', 'middle', 5.8)}
+          ${lbl(259, 52, 'EURASIAN REALM', 'middle', 6.6)} ${lbl(259, 76, '• Heartland Russia', 'middle', 5.8)} ${lbl(259, 94, '• East Asia Core', 'middle', 5.8)} ${lbl(259, 112, '• Interior Asia', 'middle', 5.8)}
+          ${lbl(170, 88, 'SHATTER-', 'middle', 5.6)} ${lbl(170, 98, 'BELTS', 'middle', 5.6)}
+          ${lbl(170, 189, 'FIG 306A: COHEN GEOSTRATEGIC REALMS & REGIONS (1963)', 'middle', 6.3)}
+        `) : wrap(`
+          ${box(100, 20, 140, 28, 'GEOSTRATEGIC REALMS', 'Macro Global Arenas', 'url(#inkHatch)')}
+          ${box(100, 68, 140, 28, 'GEOPOLITICAL REGIONS', 'Cohesive Sub-Regions', 'url(#inkDots)')}
+          ${box(22, 122, 128, 34, 'GATEWAY STATES', 'Trade & Peace Bridges')}
+          ${box(190, 122, 128, 34, 'SHATTERBELTS', 'Contested Conflict Zones', 'url(#inkHatch)')}
+          ${arr(170, 48, 170, 68)} ${arr(142, 96, 86, 122)} ${arr(198, 96, 254, 122)}
+          ${lbl(170, 189, 'FIG 306B: COHEN HIERARCHY, GATEWAYS & SHATTERBELTS', 'middle', 6.3)}
+        `);
+
+        case '307': return s === 0 ? wrap(`
+          <circle cx="170" cy="96" r="64" fill="none" stroke="#111827" stroke-width="1.1" stroke-dasharray="4,3"/>
+          <circle cx="170" cy="96" r="44" fill="url(#inkDots)" stroke="#111827" stroke-width="1.3"/>
+          <circle cx="170" cy="96" r="22" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.8"/>
+          ${lbl(170, 98, 'CORE', 'middle', 6.4)}
+          ${lbl(170, 62, 'ANNEXED RING 1', 'middle', 5.7)}
+          ${lbl(170, 40, 'OUTER EXPANSION LIMIT', 'middle', 5.8)}
+          ${arr(192, 96, 232, 96)} ${arr(148, 96, 108, 96)}
+          ${lbl(170, 189, 'FIG 307A: ORGANIC STATE TERRITORIAL EXPANSION WAVES', 'middle', 6.3)}
+        `) : wrap(`
+          <circle cx="170" cy="94" r="24" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.7"/>
+          ${lbl(170, 92, 'ORGANIC', 'middle', 6.1)} ${lbl(170, 101, 'STATE', 'middle', 6.1)}
+          ${box(128, 16, 84, 24, 'REICH (Territory)', '')}
+          ${box(238, 60, 84, 26, 'VOLK (People)', '')}
+          ${box(222, 130, 96, 26, 'ECONOMY', '')}
+          ${box(22, 130, 96, 26, 'SOCIETY', '')}
+          ${box(18, 60, 84, 26, 'GOVERNMENT', '')}
+          ${arr(170, 40, 170, 70)} ${arr(238, 73, 193, 86)} ${arr(222, 140, 188, 112)} ${arr(118, 140, 152, 112)} ${arr(102, 73, 147, 86)}
+          ${lbl(170, 189, 'FIG 307B: KJELLÉN FIVE ORGANS OF THE ORGANIC STATE', 'middle', 6.3)}
+        `);
+
+        case '308': return s === 0 ? wrap(`
+          <rect x="24" y="42" width="124" height="104" rx="6" fill="url(#inkDots)" stroke="#111827" stroke-width="1.6"/>
+          <circle cx="86" cy="94" r="34" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.4"/>
+          ${lbl(86, 36, 'NATION-STATE', 'middle', 6.6)} ${lbl(86, 96, '1 Nation = 1 State', 'middle', 5.8)}
+          <rect x="192" y="42" width="124" height="104" rx="6" fill="#ffffff" stroke="#111827" stroke-width="1.6"/>
+          <circle cx="228" cy="76" r="18" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          <circle cx="280" cy="76" r="18" fill="url(#inkDots)" stroke="#111827" stroke-width="1.2"/>
+          <circle cx="254" cy="116" r="18" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          ${lbl(254, 36, 'MULTINATIONAL STATE', 'middle', 6.6)} ${lbl(228, 78, 'N1', 'middle', 5.8)} ${lbl(280, 78, 'N2', 'middle', 5.8)} ${lbl(254, 118, 'N3', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 308A: NATION-STATE vs MULTINATIONAL STATE', 'middle', 6.4)}
+        `) : wrap(`
+          <rect x="28" y="40" width="90" height="104" fill="#ffffff" stroke="#111827" stroke-width="1.4"/>
+          <rect x="125" y="40" width="90" height="104" fill="#ffffff" stroke="#111827" stroke-width="1.4"/>
+          <rect x="222" y="40" width="90" height="104" fill="#ffffff" stroke="#111827" stroke-width="1.4"/>
+          <ellipse cx="170" cy="94" rx="92" ry="30" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.8" stroke-dasharray="5,2"/>
+          ${lbl(73, 56, 'STATE A', 'middle', 6.2)} ${lbl(170, 56, 'STATE B', 'middle', 6.2)} ${lbl(267, 56, 'STATE C', 'middle', 6.2)}
+          ${lbl(170, 96, 'STATELESS / MULTISTATE NATION', 'middle', 6.3)}
+          ${lbl(170, 162, 'Cultural Nation Spans Multiple Sovereign Borders (e.g., Kurds)', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 308B: STATELESS NATION ACROSS SOVEREIGN BORDERS', 'middle', 6.3)}
+        `);
+
+        case '309': return s === 0 ? wrap(`
+          <rect x="24" y="34" width="132" height="114" fill="url(#inkDots)" stroke="#111827" stroke-width="1.3"/>
+          <line x1="90" y1="34" x2="90" y2="148" stroke="#111827" stroke-width="2.0"/>
+          ${lbl(90, 26, 'ANTECEDENT (Pre-Settlement)', 'middle', 6.2)}
+          ${lbl(56, 92, 'Settled Later', 'middle', 5.7)} ${lbl(124, 92, 'Settled Later', 'middle', 5.7)}
+          <rect x="184" y="34" width="132" height="114" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          <path d="M 248,34 C 232,68 268,108 244,148" fill="none" stroke="#111827" stroke-width="2.0"/>
+          <circle cx="218" cy="90" r="18" fill="url(#inkHatch)" stroke="#111827" stroke-width="1"/>
+          <circle cx="284" cy="90" r="18" fill="url(#inkDots)" stroke="#111827" stroke-width="1"/>
+          ${lbl(250, 26, 'SUBSEQUENT (Cultural Fit)', 'middle', 6.2)}
+          ${lbl(218, 92, 'Group A', 'middle', 5.6)} ${lbl(284, 92, 'Group B', 'middle', 5.6)}
+          ${lbl(170, 189, 'FIG 309A: ANTECEDENT vs SUBSEQUENT BOUNDARIES', 'middle', 6.4)}
+        `) : wrap(`
+          <rect x="24" y="34" width="132" height="114" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          <ellipse cx="90" cy="92" rx="44" ry="26" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          <line x1="90" y1="34" x2="90" y2="148" stroke="#111827" stroke-width="2.2"/>
+          ${lbl(90, 26, 'SUPERIMPOSED (Cuts Culture)', 'middle', 6.2)}
+          <rect x="184" y="34" width="132" height="114" fill="url(#inkDots)" stroke="#111827" stroke-width="1.3"/>
+          <line x1="250" y1="34" x2="250" y2="148" stroke="#111827" stroke-width="1.8" stroke-dasharray="5,4"/>
+          ${lbl(250, 26, 'RELIC (Defunct Scar)', 'middle', 6.2)}
+          ${lbl(250, 96, 'Former Wall / Scar', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 309B: SUPERIMPOSED vs RELIC BOUNDARIES', 'middle', 6.4)}
+        `);
+
+        case '310': return s === 0 ? wrap(`
+          ${box(14, 58, 70, 56, '1. ALLOCATION', 'Treaty Text', 'url(#inkDots)')}
+          ${box(96, 58, 70, 56, '2. DELIMITATION', 'Map Line', 'url(#inkHatch)')}
+          ${box(178, 58, 70, 56, '3. DEMARCATION', 'Ground Pillars', 'url(#inkDots)')}
+          ${box(260, 58, 68, 56, '4. ADMIN', 'Border Patrol')}
+          ${arr(84, 86, 96, 86)} ${arr(166, 86, 178, 86)} ${arr(248, 86, 260, 86)}
+          ${lbl(170, 38, 'STEPHEN B. JONES (1945) BOUNDARY-MAKING SEQUENCE', 'middle', 6.4)}
+          ${lbl(170, 142, 'Diplomacy → Cartography → Field Survey → Daily Governance', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 310A: FOUR-STAGE BOUNDARY EVOLUTION MODEL', 'middle', 6.4)}
+        `) : wrap(`
+          <rect x="22" y="32" width="132" height="116" fill="#ffffff" stroke="#111827" stroke-width="1.4"/>
+          <path d="M 38,128 L 76,84 L 116,96 L 140,48" fill="none" stroke="#111827" stroke-width="1.8" stroke-dasharray="4,2"/>
+          ${lbl(88, 25, 'MAP DELIMITATION (2D)', 'middle', 6.3)} ${lbl(88, 138, 'Lat / Lon Coordinates', 'middle', 5.7)}
+          <rect x="186" y="32" width="132" height="116" fill="url(#inkDots)" stroke="#111827" stroke-width="1.4"/>
+          <line x1="196" y1="120" x2="308" y2="120" stroke="#111827" stroke-width="1.4"/>
+          ${[210, 240, 270, 296].map(x => `<rect x="${x-4}" y="94" width="8" height="26" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>`).join('')}
+          <line x1="210" y1="102" x2="296" y2="102" stroke="#111827" stroke-width="1.1"/>
+          ${lbl(252, 25, 'GROUND DEMARCATION (3D)', 'middle', 6.3)} ${lbl(252, 138, 'Pillars · Fences · Checkposts', 'middle', 5.7)}
+          ${arr(154, 90, 186, 90)}
+          ${lbl(170, 189, 'FIG 310B: CARTOGRAPHIC DELIMITATION vs FIELD DEMARCATION', 'middle', 6.2)}
+        `);
+
+        case '311': return s === 0 ? wrap(`
+          <rect x="24" y="42" width="82" height="104" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          <rect x="106" y="42" width="128" height="104" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.3" stroke-dasharray="4,3"/>
+          <rect x="234" y="42" width="82" height="104" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          ${lbl(65, 96, 'STATE A', 'middle', 6.5)} ${lbl(275, 96, 'STATE B', 'middle', 6.5)}
+          ${lbl(170, 88, 'FRONTIER ZONE', 'middle', 6.7)} ${lbl(170, 100, '(2D Broad Belt)', 'middle', 5.8)}
+          ${arr(84, 70, 132, 70)} ${arr(256, 120, 208, 120)}
+          ${lbl(170, 32, 'OUTWARD-ORIENTED TRANSITIONAL ZONE', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 311A: FRONTIER ZONE (GEOGRAPHICAL TRANSITION)', 'middle', 6.4)}
+        `) : wrap(`
+          <rect x="24" y="42" width="146" height="104" fill="url(#inkDots)" stroke="#111827" stroke-width="1.4"/>
+          <rect x="170" y="42" width="146" height="104" fill="#ffffff" stroke="#111827" stroke-width="1.4"/>
+          <line x1="170" y1="34" x2="170" y2="154" stroke="#111827" stroke-width="2.4"/>
+          ${arr(158, 94, 118, 94)} ${arr(182, 94, 222, 94)}
+          ${lbl(94, 74, 'STATE A', 'middle', 6.6)} ${lbl(246, 74, 'STATE B', 'middle', 6.6)}
+          ${lbl(170, 28, 'SHARP 1D LEGAL BOUNDARY LINE', 'middle', 6.4)}
+          ${lbl(170, 166, 'Inward-Oriented Sovereignty (Kristof, 1959)', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 311B: LINEAR BOUNDARY vs FRONTIER ORIENTATION', 'middle', 6.4)}
+        `);
+
+        case '312': return s === 0 ? wrap(`
+          <path d="M 20,136 L 64,136 L 78,86 L 20,86 Z" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.5"/>
+          <line x1="78" y1="86" x2="322" y2="86" stroke="#111827" stroke-width="1.5"/>
+          <path d="M 64,136 L 144,142 L 222,158 L 322,158" fill="none" stroke="#111827" stroke-width="1.3"/>
+          ${[78, 124, 166, 256].map(x => `<line x1="${x}" y1="44" x2="${x}" y2="156" stroke="#111827" stroke-width="1" stroke-dasharray="3,2"/>`).join('')}
+          ${lbl(46, 114, 'LAND', 'middle', 6.3)}
+          ${lbl(101, 66, '12 nm', 'middle', 6.2)} ${lbl(101, 76, 'Terr. Sea', 'middle', 5.5)}
+          ${lbl(145, 66, '24 nm', 'middle', 6.2)} ${lbl(145, 76, 'Contig.', 'middle', 5.5)}
+          ${lbl(211, 66, '200 nm', 'middle', 6.2)} ${lbl(211, 76, 'EEZ', 'middle', 5.8)}
+          ${lbl(290, 66, 'HIGH', 'middle', 6.2)} ${lbl(290, 76, 'SEAS', 'middle', 5.8)}
+          ${lbl(78, 38, 'BASELINE', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 312A: UNCLOS (1982) MARITIME JURISDICTION ZONES', 'middle', 6.4)}
+        `) : wrap(`
+          <path d="M 24,84 L 70,84 L 184,114 L 244,148 L 318,148 L 318,162 L 24,162 Z" fill="url(#inkDots)" stroke="#111827" stroke-width="1.4"/>
+          <line x1="70" y1="84" x2="318" y2="84" stroke="#111827" stroke-width="1.4"/>
+          <line x1="210" y1="42" x2="210" y2="148" stroke="#111827" stroke-width="1.2" stroke-dasharray="4,2"/>
+          <line x1="274" y1="42" x2="274" y2="148" stroke="#111827" stroke-width="1.2" stroke-dasharray="4,2"/>
+          ${lbl(140, 134, 'CONTINENTAL SHELF (Seabed Rights)', 'middle', 6.0)}
+          ${lbl(210, 36, '200 nm', 'middle', 6.0)} ${lbl(274, 36, '350 nm MAX', 'middle', 6.0)}
+          ${lbl(296, 114, 'THE AREA', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 312B: EXTENDED CONTINENTAL SHELF & INTERNATIONAL SEABED', 'middle', 6.2)}
+        `);
+
+        case '313': return s === 0 ? wrap(`
+          ${[0,1,2,3].map(r => [0,1,2,3].map(c => {
+            const x = 44 + c*30, y = 38 + r*28;
+            const fill = (r+c)%2 === 0 ? 'url(#inkHatch)' : '#ffffff';
+            return `<rect x="${x}" y="${y}" width="28" height="26" fill="${fill}" stroke="#111827" stroke-width="1"/>`;
+          }).join('')).join('')}
+          <line x1="104" y1="36" x2="104" y2="152" stroke="#111827" stroke-width="2.2"/>
+          <line x1="42" y1="94" x2="164" y2="94" stroke="#111827" stroke-width="2.2"/>
+          ${lbl(103, 28, 'COMPACT FAIR DISTRICTS', 'middle', 6.3)}
+          ${box(196, 46, 122, 42, 'URBAN CORE', 'High Turnout / Pluralist', 'url(#inkHatch)')}
+          ${box(196, 104, 122, 42, 'RURAL PERIPHERY', 'Regional Identity Vote', 'url(#inkDots)')}
+          ${lbl(170, 189, 'FIG 313A: ELECTORAL CONSTITUENCIES & SPATIAL VOTING', 'middle', 6.3)}
+        `) : wrap(`
+          <rect x="26" y="38" width="128" height="110" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          <path d="M 42,54 L 114,54 L 114,126 L 68,126 L 68,86 L 42,86 Z" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.8"/>
+          ${lbl(90, 30, 'PACKING (Concentrate Rivals)', 'middle', 6.1)}
+          <rect x="186" y="38" width="128" height="110" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          <circle cx="250" cy="94" r="30" fill="url(#inkDots)" stroke="#111827" stroke-width="1.2"/>
+          <line x1="186" y1="94" x2="314" y2="94" stroke="#111827" stroke-width="1.8"/>
+          <line x1="250" y1="38" x2="250" y2="148" stroke="#111827" stroke-width="1.8"/>
+          ${lbl(250, 30, 'CRACKING (Split Stronghold)', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 313B: GERRYMANDERING — PACKING & CRACKING', 'middle', 6.4)}
+        `);
+
+        case '314': return s === 0 ? wrap(`
+          ${box(112, 24, 116, 32, 'CENTRAL GOVERNMENT', 'Supreme Unitary Power', 'url(#inkHatch)')}
+          ${[26, 126, 226].map((x, i) =>
+            box(x, 108, 88, 34, `REGION ${i+1}`, 'Delegated Only', 'url(#inkDots)') +
+            arr(170, 56, x + 44, 108)
+          ).join('')}
+          ${lbl(170, 162, 'Top-Down Delegation (e.g., France, Japan, China)', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 314A: UNITARY CENTRALIZED POWER HIERARCHY', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(106, 20, 128, 30, 'UNION / FEDERAL CENTRE', 'Defence · Currency · Foreign', 'url(#inkHatch)')}
+          ${box(106, 68, 128, 24, 'WRITTEN CONSTITUTION', 'Independent Judiciary')}
+          ${[24, 126, 228].map((x, i) =>
+            box(x, 116, 88, 34, `STATE ${i+1}`, 'Autonomous List', 'url(#inkDots)') +
+            arr(170, 92, x + 44, 116) + arr(x + 44, 116, 170, 92, '3,2')
+          ).join('')}
+          ${arr(170, 50, 170, 68)}
+          ${lbl(170, 189, 'FIG 314B: FEDERAL CONSTITUTIONAL POWER SHARING', 'middle', 6.4)}
+        `);
+
+        case '315': return s === 0 ? wrap(`
+          <circle cx="170" cy="96" r="64" fill="url(#inkDots)" stroke="#111827" stroke-width="1.3" stroke-dasharray="4,3"/>
+          <circle cx="170" cy="96" r="28" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.9"/>
+          ${lbl(170, 94, 'POLITICAL', 'middle', 6.2)} ${lbl(170, 104, 'CORE', 'middle', 6.2)}
+          ${arr(116, 60, 148, 80)} ${arr(224, 60, 192, 80)} ${arr(116, 132, 148, 112)} ${arr(224, 132, 192, 112)}
+          ${lbl(170, 26, 'RESOURCES · TAXES · ELITES FLOW TO CORE', 'middle', 6.1)}
+          ${lbl(170, 172, 'MARGINALIZED PERIPHERY', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 315A: CENTRE-PERIPHERY EXTRACTION & CONTROL', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(24, 66, 86, 54, 'CORE', 'Capital & Law', 'url(#inkHatch)')}
+          ${box(128, 66, 84, 54, 'SEMI-', 'PERIPHERY', 'url(#inkDots)')}
+          ${box(230, 66, 86, 54, 'PERIPHERY', 'Regionalism')}
+          ${arr(110, 82, 128, 82)} ${arr(212, 82, 230, 82)}
+          ${arr(230, 106, 212, 106, '3,2')} ${arr(128, 106, 110, 106, '3,2')}
+          ${lbl(170, 44, 'FISCAL DEVOLUTION & SPREAD →', 'middle', 6.1)}
+          ${lbl(170, 142, '← REGIONAL AUTONOMY DEMANDS', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 315B: CORE–SEMI-PERIPHERY–PERIPHERY DYNAMICS', 'middle', 6.3)}
+        `);
+
+        case '316': return s === 0 ? wrap(`
+          <polygon points="170,28 66,148 274,148" fill="none" stroke="#111827" stroke-width="1.5"/>
+          <circle cx="170" cy="36" r="20" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.5"/>
+          <circle cx="72" cy="144" r="20" fill="url(#inkDots)" stroke="#111827" stroke-width="1.5"/>
+          <circle cx="268" cy="144" r="20" fill="#ffffff" stroke="#111827" stroke-width="1.5"/>
+          ${lbl(170, 38, 'AIR', 'middle', 6.5)} ${lbl(72, 146, 'LAND', 'middle', 6.5)} ${lbl(268, 146, 'SEA', 'middle', 6.5)}
+          ${lbl(170, 104, 'MULTI-DOMAIN', 'middle', 6.3)} ${lbl(170, 114, 'POWER TRIAD', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 316A: LAND, SEA & AIR GEOPOLITICAL POWER TRIAD', 'middle', 6.3)}
+        `) : wrap(`
+          <circle cx="136" cy="96" r="54" fill="url(#inkDots)" fill-opacity="0.7" stroke="#111827" stroke-width="1.5"/>
+          <circle cx="204" cy="96" r="54" fill="url(#inkHatch)" fill-opacity="0.7" stroke="#111827" stroke-width="1.5"/>
+          ${lbl(106, 94, 'N. AMERICA', 'middle', 6.0)} ${lbl(106, 104, 'AIR SPHERE', 'middle', 5.6)}
+          ${lbl(234, 94, 'EURASIAN', 'middle', 6.0)} ${lbl(234, 104, 'AIR SPHERE', 'middle', 5.6)}
+          ${lbl(170, 34, 'ARCTIC AREA OF DECISION', 'middle', 6.3)}
+          ${arr(170, 40, 170, 74)}
+          ${lbl(170, 189, 'FIG 316B: DE SEVERSKY POLAR AIR POWER MODEL (1950)', 'middle', 6.3)}
+        `);
+
+        case '317': return s === 0 ? wrap(`
+          ${box(18, 48, 86, 86, 'RIVAL POWER A', '(e.g. Russia)', 'url(#inkHatch)')}
+          ${box(130, 56, 80, 70, 'BUFFER STATE', '(e.g. Mongolia)', 'url(#inkDots)')}
+          ${box(236, 48, 86, 86, 'RIVAL POWER B', '(e.g. China)', 'url(#inkHatch)')}
+          ${arr(104, 91, 130, 91)} ${arr(236, 91, 210, 91)}
+          ${lbl(170, 36, 'STRATEGIC CUSHION PREVENTS DIRECT CLASH', 'middle', 6.2)}
+          ${lbl(170, 156, 'Equidistant Neutrality & Diplomatic Hedging', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 317A: CLASSIC BUFFER STATE MODEL', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 152, 310, 26, 'POWER ASYMMETRY BETWEEN RIVALS', 'BUFFER SOVEREIGNTY')}
+          <path d="M 48,46 C 122,46 176,62 224,104 C 254,130 282,142 304,146" fill="none" stroke="#111827" stroke-width="1.8"/>
+          <line x1="176" y1="30" x2="176" y2="152" stroke="#111827" stroke-width="1" stroke-dasharray="4,2"/>
+          ${lbl(108, 38, 'STABLE NEUTRAL', 'middle', 6.0)} ${lbl(246, 82, 'SATELLITE / PARTITION RISK', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 317B: BUFFER STABILITY vs ABSORPTION THRESHOLD', 'middle', 6.3)}
+        `);
+
+        case '318': return s === 0 ? wrap(`
+          ${box(16, 62, 68, 56, 'EXTERNAL', 'POWER 1', 'url(#inkHatch)')}
+          ${box(256, 62, 68, 56, 'EXTERNAL', 'POWER 2', 'url(#inkHatch)')}
+          <polygon points="116,44 166,38 158,86 112,84" fill="url(#inkDots)" stroke="#111827" stroke-width="1.3"/>
+          <polygon points="172,42 224,50 218,90 164,88" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          <polygon points="112,92 162,94 156,144 118,138" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          <polygon points="168,94 222,96 214,144 164,144" fill="url(#inkDots)" stroke="#111827" stroke-width="1.3"/>
+          ${arr(84, 90, 110, 90)} ${arr(256, 90, 224, 90)}
+          ${lbl(170, 26, 'SHATTERBELT: FRACTURED STATES + EXTERNAL RIVALRY', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 318A: SHATTERBELT FRAGMENTATION MODEL', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(24, 28, 128, 34, 'INTERNAL FAULT LINES', 'Ethnic · Sectarian · Border')}
+          ${box(188, 28, 128, 34, 'EXTERNAL INTERVENTION', 'Arms · Bases · Alliances', 'url(#inkHatch)')}
+          ${box(86, 108, 168, 42, 'CHRONIC SHATTERBELT INSTABILITY', 'Middle East · Historical Balkans', 'url(#inkDots)')}
+          ${arr(88, 62, 134, 108)} ${arr(252, 62, 206, 108)}
+          ${lbl(170, 189, 'FIG 318B: DUAL-DRIVER PROXY CONFLICT FEEDBACK', 'middle', 6.3)}
+        `);
+
+        case '319': return s === 0 ? wrap(`
+          <rect x="64" y="42" width="212" height="104" rx="6" fill="url(#inkDots)" stroke="#111827" stroke-width="2.0"/>
+          <rect x="114" y="66" width="112" height="56" rx="4" fill="#ffffff" stroke="#111827" stroke-width="1.4"/>
+          ${lbl(170, 88, '1. CLASSIFICATION', 'middle', 6.3)} ${lbl(170, 100, 'BY AREA ("Ours")', 'middle', 5.8)}
+          ${lbl(170, 34, '2. COMMUNICATED BOUNDARY (Wall / Sign / Map)', 'middle', 6.0)}
+          ${arr(22, 94, 64, 94)} ${arr(318, 94, 276, 94)}
+          ${lbl(42, 82, 'GATE', 'middle', 5.8)} ${lbl(298, 82, 'GATE', 'middle', 5.8)}
+          ${lbl(170, 162, '3. ENFORCEMENT OF ACCESS (Sack, 1986)', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 319A: ROBERT SACK HUMAN TERRITORIALITY MODEL', 'middle', 6.3)}
+        `) : wrap(`
+          <rect x="28" y="24" width="284" height="136" rx="6" fill="#ffffff" stroke="#111827" stroke-width="1.4"/>
+          <rect x="56" y="42" width="228" height="106" rx="5" fill="url(#inkDots)" stroke="#111827" stroke-width="1.3"/>
+          <rect x="88" y="62" width="164" height="74" rx="4" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.3"/>
+          <rect x="122" y="84" width="96" height="40" rx="3" fill="#ffffff" stroke="#111827" stroke-width="1.5"/>
+          ${lbl(170, 36, 'SOVEREIGN NATION-STATE', 'middle', 6.0)}
+          ${lbl(170, 56, 'PROVINCE / FEDERAL STATE', 'middle', 5.9)}
+          ${lbl(170, 76, 'MUNICIPALITY / WARD', 'middle', 5.8)}
+          ${lbl(170, 106, 'HOUSEHOLD', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 319B: NESTED SCALES OF SPATIAL TERRITORIALITY', 'middle', 6.3)}
+        `);
+
+        case '320': return s === 0 ? wrap(`
+          <path d="M 24,36 L 146,36 L 160,78 L 180,78 L 194,36 L 316,36 L 316,66 L 198,86 L 142,86 L 24,66 Z" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.4"/>
+          <path d="M 24,154 L 146,154 L 160,112 L 180,112 L 194,154 L 316,154 L 316,124 L 198,104 L 142,104 L 24,124 Z" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.4"/>
+          <path d="M 32,95 L 308,95" fill="none" stroke="#111827" stroke-width="2.0" marker-end="url(#inkArr)"/>
+          ${lbl(170, 74, 'CHOKEPOINT STRAIT', 'middle', 6.3)}
+          ${lbl(72, 89, 'OCEAN A', 'middle', 5.8)} ${lbl(268, 89, 'OCEAN B', 'middle', 5.8)}
+          ${lbl(170, 170, 'Malacca · Hormuz · Suez · Panama · Bab el-Mandeb', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 320A: MARITIME CHOKEPOINT & STRATEGIC CORRIDOR', 'middle', 6.3)}
+        `) : wrap(`
+          <rect x="24" y="38" width="96" height="110" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.4"/>
+          <rect x="120" y="38" width="96" height="110" fill="url(#inkDots)" stroke="#111827" stroke-width="1.4"/>
+          <rect x="216" y="38" width="100" height="110" fill="#ffffff" stroke="#111827" stroke-width="1.2" stroke-dasharray="4,2"/>
+          ${lbl(72, 86, 'LANDLOCKED', 'middle', 6.2)} ${lbl(72, 98, 'STATE', 'middle', 6.0)}
+          ${lbl(168, 86, 'LITTORAL', 'middle', 6.2)} ${lbl(168, 98, 'TRANSIT STATE', 'middle', 5.8)}
+          ${lbl(266, 92, 'OPEN OCEAN', 'middle', 6.3)}
+          ${arr(96, 114, 246, 114)}
+          ${lbl(170, 130, 'TRANSIT CORRIDOR & PORT ACCESS', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 320B: LANDLOCKED vs LITTORAL GEOPOLITICAL ACCESS', 'middle', 6.3)}
+        `);
+
+        default: return wrap(`${lbl(170, 100, 'Political Geography Diagram')}`);
+      }
+    }
+    
+
+    // =========================================================================
+    // THREE.JS SCENE, CAMERA, ORBIT CONTROLS & BEACON
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const labelsLayer = document.getElementById('labels-layer');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(44, container.clientWidth / Math.max(container.clientHeight, 1), 0.1, 200);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.insertBefore(renderer.domElement, container.firstChild);
+
+    // Lighting
+    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+    const sunLight = new THREE.DirectionalLight(0xfff7e6, 0.92);
+    sunLight.position.set(12, 18, 14);
+    sunLight.castShadow = true;
+    scene.add(sunLight);
+    const fillLight = new THREE.DirectionalLight(0x90caf9, 0.42);
+    fillLight.position.set(-12, 8, -10);
+    scene.add(fillLight);
+
+    // Ground grid (subtle warm grid matching Unit 1 & 2)
+    const gridHelper = new THREE.GridHelper(24, 24, 0xcabca6, 0xe3d8c6);
+    gridHelper.position.y = -3.22;
+    scene.add(gridHelper);
+
+    const modelGroup = new THREE.Group();
+    const processActorsGroup = new THREE.Group();
+    scene.add(modelGroup);
+    scene.add(processActorsGroup);
+
+    // Pulsing 3D Beacon for clicked feature pins
+    const beaconGroup = new THREE.Group();
+    beaconGroup.visible = false;
+    const beaconSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0x6BAF5D })
+    );
+    const beaconRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.24, 0.34, 28),
+      new THREE.MeshBasicMaterial({ color: 0x6BAF5D, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+    );
+    beaconRing.rotation.x = -Math.PI / 2;
+    beaconGroup.add(beaconSphere, beaconRing);
+    scene.add(beaconGroup);
+
+    
+    // =========================================================================
+    // 20 DEDICATED ANIMATED 3D POLITICAL GEOGRAPHY BUILDERS (40 UNIQUE VIEWS)
+    // =========================================================================
+    function makePolMat(color, opts={}) {
+      return new THREE.MeshStandardMaterial({
+        color, roughness: opts.roughness ?? 0.48, metalness: opts.metalness ?? 0.1,
+        transparent: !!opts.transparent, opacity: opts.opacity ?? 1, side: opts.double ? THREE.DoubleSide : THREE.FrontSide
+      });
+    }
+
+    function addBaseSlab(w=13.0, h=0.55, d=5.6, y=-2.45, col=0xe7dec8) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), makePolMat(col, { roughness: 0.82 }));
+      m.position.y = y; modelGroup.add(m); return m;
+    }
+
+    function addFlowTube(pts, color=0x2563eb, radius=0.09, count=6, speed=0.25) {
+      const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, radius, 8, false), makePolMat(color, { transparent: true, opacity: 0.68 }));
+      modelGroup.add(tube);
+      for (let i = 0; i < count; i++) {
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.75, 10, 10), new THREE.MeshBasicMaterial({ color }));
+        bead.userData = { flowCurve: curve, offset: i / count, speed };
+        processActorsGroup.add(bead);
+      }
+      return curve;
+    }
+
+    function add3DCurve(fnY, xMin, xMax, color=0x2563eb, zPos=0, radius=0.11) {
+      const pts = [];
+      for (let i = 0; i <= 36; i++) {
+        const u = i / 36;
+        pts.push(new THREE.Vector3(xMin + u * (xMax - xMin), fnY(u), zPos));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      modelGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, radius, 8, false), makePolMat(color)));
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.85, 12, 12), new THREE.MeshBasicMaterial({ color }));
+      bead.userData = { flowCurve: curve, offset: 0, speed: 0.24 };
+      processActorsGroup.add(bead);
+    }
+
+    function buildPolScene(topic, sub, val) {
+      const p = Math.max(0.05, Math.min(1, val / 100));
+      const id = topic.id;
+      const s = sub || 0;
+
+      if (id === '301') {
+        addBaseSlab(13.0, 0.5, 5.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Living Organism Core + Pulsing Lebensraum Rings
+          const core = new THREE.Mesh(new THREE.SphereGeometry(0.95 + 0.35 * p, 24, 24), makePolMat(0xdc2626));
+          core.position.set(0, -0.6, 0); core.userData = { pulse: true }; processActorsGroup.add(core);
+          [2.0, 3.3, 4.6].forEach((r, i) => {
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(r * (0.65 + 0.4 * p), 0.12, 12, 48), makePolMat([0xf59e0b, 0x2563eb, 0x6baf5d][i], { transparent: true, opacity: 0.8 }));
+            ring.rotation.x = Math.PI / 2; ring.position.set(0, -1.9 + i * 0.15, 0); modelGroup.add(ring);
+          });
+          addFlowTube([[0, -0.6, 0], [3.6 * p, -1.4, 1.2], [4.8 * p, -1.7, 0]], 0xf59e0b, 0.08, 6, 0.28);
+          addFlowTube([[0, -0.6, 0], [-3.6 * p, -1.4, -1.0], [-4.8 * p, -1.7, 0]], 0x6baf5d, 0.08, 6, 0.28);
+        } else {
+          // Biological Lifecycle Arch (Birth -> Growth -> Maturity -> Decay)
+          add3DCurve((u) => -1.8 + 4.1 * Math.sin(u * Math.PI), -5.4, -5.4 + 10.8 * p, 0xdc2626, 0.2, 0.14);
+          [-3.8, -1.2, 1.4, 4.0].forEach((x, i) => {
+            const h = [0.9, 2.3, 3.2, 1.4][i] * (0.45 + 0.55 * p);
+            const col = [0x6baf5d, 0xf59e0b, 0xdc2626, 0x64748b][i];
+            const b = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, h, 16), makePolMat(col));
+            b.position.set(x, -2.2 + h / 2, -0.7); modelGroup.add(b);
+          });
+        }
+      } else if (id === '302') {
+        addBaseSlab(13.2, 0.5, 6.0, -2.5, 0x0c4a6e);
+        if (s === 0) {
+          // Mackinder Concentric Elliptical Platforms: Heartland, Inner Crescent, Outer Crescent
+          const outer = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.4, 0.35, 36), makePolMat(0x2563eb));
+          outer.scale.set(1.15, 1, 0.56); outer.position.set(0, -2.0, 0); modelGroup.add(outer);
+          const inner = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.6, 0.75, 36), makePolMat(0xf59e0b));
+          inner.scale.set(1.12, 1, 0.58); inner.position.set(0, -1.65, 0); modelGroup.add(inner);
+          const heart = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, 1.3 + 0.9 * p, 32), makePolMat(0xdc2626));
+          heart.scale.set(1.1, 1, 0.6); heart.position.set(0, -1.1 + 0.45 * p, 0); modelGroup.add(heart);
+          addFlowTube([[-4.6, -1.2, 0.5], [-1.8, -0.2, 0.2], [0, 0.4 * p, 0], [2.8, -0.8, -0.3]], 0xfef08a, 0.08, 8, 0.26);
+        } else {
+          // 1919 Strategic Chain Stepped Blocks (East Europe -> Heartland -> World-Island -> World)
+          const heights = [1.1, 2.0, 3.0, 3.8];
+          const cols = [0xf59e0b, 0xdc2626, 0x6baf5d, 0x2563eb];
+          heights.forEach((h, i) => {
+            const hh = h * (0.4 + 0.6 * p);
+            const blk = new THREE.Mesh(new THREE.BoxGeometry(2.1, hh, 2.2), makePolMat(cols[i]));
+            blk.position.set(-4.2 + i * 2.8, -2.2 + hh / 2, 0); modelGroup.add(blk);
+          });
+          addFlowTube([[-4.2, 0.2, 1.3], [-1.4, 1.0, 1.3], [1.4, 1.8, 1.3], [4.2, 2.4, 1.3]], 0xf59e0b, 0.1, 9, 0.25);
+        }
+      } else if (id === '303') {
+        addBaseSlab(13.2, 0.5, 5.8, -2.5, 0x0369a1);
+        if (s === 0) {
+          // Spykman Rimland Dominant Horseshoe Arc encircling Constrained Heartland
+          const heart = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.6, 0.8, 24), makePolMat(0x94a3b8));
+          heart.position.set(0, -1.8, -0.5); modelGroup.add(heart);
+          for (let i = 0; i < 9; i++) {
+            const ang = -Math.PI * 0.15 + (i / 8) * Math.PI * 1.3;
+            const h = (1.6 + 1.4 * p);
+            const seg = new THREE.Mesh(new THREE.BoxGeometry(1.1, h, 1.0), makePolMat(0xf59e0b));
+            seg.position.set(Math.cos(ang) * 3.2, -2.2 + h / 2, Math.sin(ang) * 2.0 - 0.3);
+            seg.rotation.y = -ang; modelGroup.add(seg);
+          }
+          [-5.0, 5.0].forEach((x) => {
+            const isl = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9, 2.4), makePolMat(0x2563eb));
+            isl.position.set(x, -1.75, 1.2); modelGroup.add(isl);
+          });
+          addFlowTube([[-5.0, -0.8, 1.2], [-2.5, 0.4, 1.5], [0, 0.8, 1.8], [2.5, 0.4, 1.5], [5.0, -0.8, 1.2]], 0xdc2626, 0.09, 10, 0.24);
+        } else {
+          // Containment Dual-Pressure Sandwich (Heartland Pushing Out vs Sea Power Pushing In)
+          const hWall = new THREE.Mesh(new THREE.BoxGeometry(9.6, 2.2, 1.0), makePolMat(0x64748b));
+          hWall.position.set(0, -1.1, -1.8); modelGroup.add(hWall);
+          const rim = new THREE.Mesh(new THREE.BoxGeometry(10.4, 1.4 + 1.2 * p, 1.6), makePolMat(0xf59e0b));
+          rim.position.set(0, -1.5 + 0.6 * p, 0); modelGroup.add(rim);
+          const sea = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.6, 1.0), makePolMat(0x0284c7));
+          sea.position.set(0, -1.4, 1.8); modelGroup.add(sea);
+          addFlowTube([[-3, 0.2, -1.5], [-3, 0.2, -0.5]], 0xdc2626, 0.09, 4, 0.3);
+          addFlowTube([[3, 0.2, 1.5], [3, 0.2, 0.5]], 0x38bdf8, 0.09, 4, 0.3);
+        }
+      } else if (id === '304') {
+        addBaseSlab(13.2, 0.5, 5.8, -2.5, 0x0284c7);
+        if (s === 0) {
+          // Mahan Sea Lanes, Chokepoint Base & Moving Naval Fleet
+          [-5.0, 5.0].forEach((x, idx) => {
+            const land = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.6, 4.4), makePolMat(idx === 0 ? 0x6baf5d : 0xd97706));
+            land.position.set(x, -1.5, 0); modelGroup.add(land);
+          });
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.0, 1.2 + 0.8 * p, 8), makePolMat(0xdc2626));
+          base.position.set(0, -1.6 + 0.4 * p, 0); modelGroup.add(base);
+          const radar = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), makePolMat(0xfef08a));
+          radar.position.set(0, 0.2 + 0.8 * p, 0); radar.userData = { spinY: 1.8, pulse: true }; processActorsGroup.add(radar);
+          addFlowTube([[-3.8, -1.6, 0.8], [0, -1.3, 1.1], [3.8, -1.6, 0.8]], 0xfef08a, 0.09, 8, 0.3 * (0.4 + p));
+          addFlowTube([[3.8, -1.6, -0.8], [0, -1.3, -1.1], [-3.8, -1.6, -0.8]], 0x38bdf8, 0.09, 8, 0.3 * (0.4 + p));
+        } else {
+          // Six Pillars of Sea Power Radiating into Central Naval Command
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, 2.2 * (0.5 + 0.5 * p), 24), makePolMat(0x1d4ed8));
+          hub.position.set(0, -2.2 + 1.1 * (0.5 + 0.5 * p), 0); modelGroup.add(hub);
+          for (let i = 0; i < 6; i++) {
+            const ang = (i / 6) * Math.PI * 2;
+            const px = Math.cos(ang) * 4.0, pz = Math.sin(ang) * 2.1;
+            const pil = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.5 + 0.8 * p, 1.1), makePolMat([0x2563eb, 0x0284c7, 0x6baf5d, 0xf59e0b, 0xdc2626, 0x7c3aed][i]));
+            pil.position.set(px, -1.5 + 0.4 * p, pz); modelGroup.add(pil);
+            addFlowTube([[px, -0.7, pz], [0, 0.2, 0]], 0xf59e0b, 0.06, 3, 0.25);
+          }
+        }
+      } else if (id === '305') {
+        addBaseSlab(13.4, 0.5, 5.8, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Haushofer Four Meridional Pan-Regions (North Industrial Cores + South Tropical Peripheries)
+          const cols = [0x2563eb, 0xdc2626, 0xf59e0b, 0x6baf5d];
+          cols.forEach((col, i) => {
+            const x = -4.5 + i * 3.0;
+            const north = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.8 + 1.2 * p, 2.0), makePolMat(col));
+            north.position.set(x, -2.2 + (1.8 + 1.2 * p) / 2, -1.3); modelGroup.add(north);
+            const south = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.9, 2.2), makePolMat(col, { transparent: true, opacity: 0.6 }));
+            south.position.set(x, -1.75, 1.2); modelGroup.add(south);
+            addFlowTube([[x, -1.1, 1.2], [x, 0.4 * p, -1.2]], 0xfef08a, 0.07, 4, 0.26);
+          });
+        } else {
+          // Single Pan-Region Vertical Autarky Exchange Tower
+          const core = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2 * (0.5 + 0.5 * p), 2.4), makePolMat(0xdc2626));
+          core.position.set(-3.2, -1.1, 0); modelGroup.add(core);
+          const periph = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.2, 2.4), makePolMat(0x6baf5d));
+          periph.position.set(3.2, -1.6, 0); modelGroup.add(periph);
+          addFlowTube([[-1.1, 0.2, 0.5], [1.1, -0.6, 0.5]], 0x2563eb, 0.1, 6, 0.28);
+          addFlowTube([[1.1, -1.0, -0.5], [-1.1, -0.2, -0.5]], 0xf59e0b, 0.1, 6, 0.28);
+        }
+      } else if (id === '306') {
+        addBaseSlab(13.2, 0.5, 5.8, -2.5, 0xe2e8f0);
+        if (s === 0) {
+          // Cohen Two Geostrategic Realms separated by Shatterbelt & Independent South Asia
+          const mar = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.0 + 0.8 * p, 3.8), makePolMat(0x0284c7));
+          mar.position.set(-3.8, -1.2 + 0.4 * p, 0); modelGroup.add(mar);
+          const eur = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.0 + 0.8 * p, 3.8), makePolMat(0xdc2626));
+          eur.position.set(3.8, -1.2 + 0.4 * p, 0); modelGroup.add(eur);
+          const shat = new THREE.Mesh(new THREE.OctahedronGeometry(1.15 * (0.65 + 0.4 * p)), makePolMat(0xf59e0b));
+          shat.position.set(0, -0.6, 0); shat.userData = { spinY: 0.9, pulse: true }; processActorsGroup.add(shat);
+          addFlowTube([[-1.6, 0.4, 0.6], [0, 0.4, 0.6], [1.6, 0.4, 0.6]], 0x6baf5d, 0.08, 6, 0.25);
+        } else {
+          // Hierarchical Pyramid: Realms -> Geopolitical Regions -> Gateways & Shatterbelts
+          const tiers = [[8.8, 0.9, 0x0284c7, -1.7], [6.0, 1.0, 0x6baf5d, -0.5], [3.2, 1.1, 0xdc2626, 0.7]];
+          tiers.forEach(([w, h, col, y]) => {
+            const box = new THREE.Mesh(new THREE.BoxGeometry(w, h * (0.6 + 0.4 * p), 2.4), makePolMat(col));
+            box.position.set(0, y, 0); modelGroup.add(box);
+          });
+          [-4.2, 4.2].forEach((x, i) => {
+            const node = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 16), makePolMat(i === 0 ? 0x22c55e : 0xf59e0b));
+            node.position.set(x, 0.4, 0.4); node.userData = { pulse: true }; processActorsGroup.add(node);
+          });
+        }
+      } else if (id === '307') {
+        addBaseSlab(13.0, 0.5, 5.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Concentric Annexation Waves Expanding from Ecumene Core
+          const ecumene = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, 2.4, 24), makePolMat(0xdc2626));
+          ecumene.position.set(0, -1.0, 0); modelGroup.add(ecumene);
+          [2.1, 3.2, 4.3].forEach((r, i) => {
+            const sc = Math.max(0.2, (p * 1.25) - i * 0.2);
+            const ring = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.15, 0.55 + (2 - i) * 0.35, 32), makePolMat([0xf59e0b, 0x6baf5d, 0x6366f1][i], { transparent: true, opacity: Math.min(0.85, sc) }));
+            ring.position.set(0, -1.9 + (2 - i) * 0.15, 0); modelGroup.add(ring);
+          });
+          addFlowTube([[0, 0.4, 0], [2.4, -0.6, 0.9], [4.3 * p, -1.5, 0]], 0xf59e0b, 0.08, 6, 0.28);
+        } else {
+          // Kjellen Five Organs Pentagonal State Architecture
+          const center = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95), makePolMat(0xdc2626));
+          center.position.set(0, -0.4, 0); center.userData = { spinY: 0.7 }; processActorsGroup.add(center);
+          for (let i = 0; i < 5; i++) {
+            const ang = (i / 5) * Math.PI * 2;
+            const px = Math.cos(ang) * (2.6 + 1.4 * p), pz = Math.sin(ang) * 1.9;
+            const organ = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.3, 1.1), makePolMat([0x2563eb, 0x6baf5d, 0xf59e0b, 0x7c3aed, 0x0284c7][i]));
+            organ.position.set(px, -1.5, pz); modelGroup.add(organ);
+            addFlowTube([[px, -0.8, pz], [0, -0.4, 0]], 0x6baf5d, 0.06, 3, 0.24);
+          }
+        }
+      } else if (id === '308') {
+        addBaseSlab(13.2, 0.5, 5.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Nation-State (Left: 1 matching block) vs Multinational State (Right: 3 cultural blocks inside 1 frame)
+          const nsBorder = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.0, 3.0), makePolMat(0x2563eb, { transparent: true, opacity: 0.35 }));
+          nsBorder.position.set(-3.4, -1.2, 0); modelGroup.add(nsBorder);
+          const nsNation = new THREE.Mesh(new THREE.BoxGeometry(3.4 * (0.6 + 0.4 * p), 1.6, 2.2), makePolMat(0x6baf5d));
+          nsNation.position.set(-3.4, -1.3, 0); modelGroup.add(nsNation);
+          const mnBorder = new THREE.Mesh(new THREE.BoxGeometry(4.8, 2.0, 3.2), makePolMat(0x2563eb, { transparent: true, opacity: 0.35 }));
+          mnBorder.position.set(3.2, -1.2, 0); modelGroup.add(mnBorder);
+          [0xf59e0b, 0xdc2626, 0x7c3aed].forEach((c, i) => {
+            const n = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 1.5, 16), makePolMat(c));
+            n.position.set(1.8 + i * 1.4, -1.3, 0); modelGroup.add(n);
+          });
+        } else {
+          // Stateless Nation Spanning Across 3 Sovereign States
+          [-3.8, 0, 3.8].forEach((x) => {
+            const st = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.8, 3.4), makePolMat(0x2563eb, { transparent: true, opacity: 0.35 }));
+            st.position.set(x, -1.3, 0); modelGroup.add(st);
+          });
+          const stateless = new THREE.Mesh(new THREE.BoxGeometry(8.4 * (0.4 + 0.6 * p), 1.1, 1.5), makePolMat(0xdc2626));
+          stateless.position.set(0, -1.2, 0); modelGroup.add(stateless);
+          addFlowTube([[-3.8, -0.3, 0.9], [0, 0.4, 0.9], [3.8, -0.3, 0.9]], 0xf59e0b, 0.09, 8, 0.25);
+        }
+      } else if (id === '309') {
+        addBaseSlab(13.2, 0.5, 5.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Antecedent Straight Wall (Left) vs Subsequent Curved Cultural Boundary (Right)
+          const antWall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.0 + 0.8 * p, 4.2), makePolMat(0x6baf5d));
+          antWall.position.set(-3.4, -1.1, 0); modelGroup.add(antWall);
+          [-4.8, -2.0].forEach((x) => {
+            const setl = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9 * p + 0.4, 2.0), makePolMat(0x94a3b8));
+            setl.position.set(x, -1.8, 0); modelGroup.add(setl);
+          });
+          addFlowTube([[1.6, -1.2, -2.0], [3.4, -1.2, -0.4], [2.4, -1.2, 1.0], [4.0, -1.2, 2.0]], 0x2563eb, 0.14, 8, 0.22);
+          const grpA = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 16), makePolMat(0xf59e0b));
+          grpA.position.set(1.4, -1.3, 0.8); modelGroup.add(grpA);
+          const grpB = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 16), makePolMat(0x7c3aed));
+          grpB.position.set(4.5, -1.3, -0.6); modelGroup.add(grpB);
+        } else {
+          // Superimposed Red Wall Slicing Cultural Zone (Left) vs Relic Broken Ruins (Right)
+          const cult = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.8, 24), makePolMat(0xf59e0b));
+          cult.position.set(-3.2, -1.8, 0); modelGroup.add(cult);
+          const supWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.6 * (0.4 + 0.6 * p), 4.4), makePolMat(0xdc2626));
+          supWall.position.set(-3.2, -0.9, 0); modelGroup.add(supWall);
+          for (let i = 0; i < 4; i++) {
+            const ruin = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.55 + (i % 2) * 0.45, 0.7), makePolMat(0x94a3b8));
+            ruin.position.set(3.2, -1.9, -1.6 + i * 1.1); modelGroup.add(ruin);
+          }
+          addFlowTube([[1.6, -1.2, 0], [4.8, -1.2, 0]], 0x6baf5d, 0.08, 6, 0.28);
+        }
+      } else if (id === '310') {
+        addBaseSlab(13.2, 0.5, 5.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // 4-Stage Stephen Jones Progressive Boundary Sequence
+          const cols = [0x6366f1, 0x2563eb, 0xdc2626, 0x6baf5d];
+          cols.forEach((col, i) => {
+            const active = p >= i * 0.24 ? 1 : 0.35;
+            const h = (1.1 + i * 0.6) * active;
+            const blk = new THREE.Mesh(new THREE.BoxGeometry(2.2, h, 2.2), makePolMat(col, { transparent: active < 1, opacity: active }));
+            blk.position.set(-4.5 + i * 3.0, -2.2 + h / 2, 0); modelGroup.add(blk);
+          });
+          addFlowTube([[-4.5, 0.6, 1.3], [-1.5, 1.0, 1.3], [1.5, 1.4, 1.3], [4.5, 1.8, 1.3]], 0xf59e0b, 0.09, 8, 0.26);
+        } else {
+          // Flat Map Delimitation (Left) vs 3D Physical Ground Demarcation Pillars & Fence (Right)
+          const mapBoard = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.2, 3.8), makePolMat(0xf8fafc));
+          mapBoard.position.set(-3.4, -1.9, 0); modelGroup.add(mapBoard);
+          addFlowTube([[-5.2, -1.7, -1.2], [-3.4, -1.7, 0.2], [-1.6, -1.7, 1.2]], 0x2563eb, 0.08, 6, 0.25);
+          for (let i = 0; i < 4; i++) {
+            const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.6 + 0.8 * p, 0.35), makePolMat(0xdc2626));
+            pillar.position.set(1.2 + i * 1.4, -1.4 + 0.4 * p, -1.2 + i * 0.8); modelGroup.add(pillar);
+          }
+          addFlowTube([[1.2, -0.4, -1.2], [5.4, -0.4, 1.2]], 0xf59e0b, 0.06, 6, 0.25);
+        }
+      } else if (id === '311') {
+        addBaseSlab(13.2, 0.5, 5.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Broad Frontier Zone Compressing into Linear Boundary with Slider
+          const zoneW = Math.max(0.25, 5.6 * (1 - 0.88 * p));
+          const leftSt = new THREE.Mesh(new THREE.BoxGeometry((11.6 - zoneW) / 2, 1.4, 4.0), makePolMat(0x2563eb));
+          leftSt.position.set(-(zoneW / 2 + (11.6 - zoneW) / 4), -1.5, 0); modelGroup.add(leftSt);
+          const rightSt = new THREE.Mesh(new THREE.BoxGeometry((11.6 - zoneW) / 2, 1.4, 4.0), makePolMat(0x6baf5d));
+          rightSt.position.set((zoneW / 2 + (11.6 - zoneW) / 4), -1.5, 0); modelGroup.add(rightSt);
+          const frontier = new THREE.Mesh(new THREE.BoxGeometry(zoneW, 1.8, 4.2), makePolMat(0xf59e0b, { transparent: true, opacity: 0.72 }));
+          frontier.position.set(0, -1.3, 0); modelGroup.add(frontier);
+          addFlowTube([[-4.0, 0.2, 0], [-0.4, 0.2, 0]], 0xdc2626, 0.08, 4, 0.26);
+          addFlowTube([[4.0, 0.2, 0], [0.4, 0.2, 0]], 0xdc2626, 0.08, 4, 0.26);
+        } else {
+          // Kristof Orientation Contrast: Outward Frontier (Left) vs Inward Boundary (Right)
+          const fCore = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.5, 1.4, 24), makePolMat(0xf59e0b));
+          fCore.position.set(-3.4, -1.5, 0); modelGroup.add(fCore);
+          addFlowTube([[-3.4, -0.5, 0], [-5.4, -0.5, 0]], 0x2563eb, 0.08, 4, 0.28);
+          addFlowTube([[-3.4, -0.5, 0], [-1.4, -0.5, 0]], 0x2563eb, 0.08, 4, 0.28);
+          const bWall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.4, 4.0), makePolMat(0xdc2626));
+          bWall.position.set(3.4, -1.0, 0); modelGroup.add(bWall);
+          addFlowTube([[3.1, -0.5, 0], [1.4, -0.5, 0]], 0x6baf5d, 0.08, 4, 0.28);
+          addFlowTube([[3.7, -0.5, 0], [5.4, -0.5, 0]], 0x6baf5d, 0.08, 4, 0.28);
+        }
+      } else if (id === '312') {
+        addBaseSlab(13.4, 0.45, 5.6, -2.55, 0x0f172a);
+        if (s === 0) {
+          // UNCLOS 1982 Maritime Zones Step Profile (Land -> 12nm -> 24nm -> 200nm EEZ -> High Seas)
+          const land = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.6, 4.6), makePolMat(0x6baf5d));
+          land.position.set(-5.2, -1.0, 0); modelGroup.add(land);
+          const zones = [
+            [-3.1, 1.8, 0x0284c7, 1.5],
+            [-1.3, 1.6, 0x38bdf8, 1.25],
+            [1.6, 4.0, 0x1d4ed8, 1.0],
+            [4.9, 2.4, 0x1e3a8a, 0.8]
+          ];
+          zones.forEach(([x, w, col, h], i) => {
+            const hh = h * (0.55 + 0.45 * p);
+            const zBox = new THREE.Mesh(new THREE.BoxGeometry(w, hh, 4.4), makePolMat(col, { transparent: true, opacity: 0.78 }));
+            zBox.position.set(x, -2.2 + hh / 2, 0); modelGroup.add(zBox);
+          });
+          addFlowTube([[-4.0, 0.2, 0], [5.6 * p, 0.2, 0]], 0xfef08a, 0.09, 8, 0.26);
+        } else {
+          // Extended Continental Shelf (200 nm -> 350 nm) & Deep Seabed Resources
+          const shelf = new THREE.Mesh(new THREE.BoxGeometry(7.2 * (0.5 + 0.5 * p), 1.2, 4.2), makePolMat(0xd97706));
+          shelf.position.set(-2.2, -1.7, 0); modelGroup.add(shelf);
+          const water = new THREE.Mesh(new THREE.BoxGeometry(11.8, 1.9, 4.4), makePolMat(0x0284c7, { transparent: true, opacity: 0.42 }));
+          water.position.set(0.4, -0.7, 0); modelGroup.add(water);
+          const rig = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.45, 2.4, 8), makePolMat(0xdc2626));
+          rig.position.set(-0.2 + 2.4 * p, -0.5, 0); rig.userData = { pulse: true }; processActorsGroup.add(rig);
+        }
+      } else if (id === '313') {
+        addBaseSlab(13.0, 0.5, 5.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Fair Compact Constituency Grid with Blue/Red Voter Precincts
+          for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 4; c++) {
+              const isA = (r + c) % 2 === 0;
+              const h = (0.7 + (isA ? 1.1 : 0.8) * p);
+              const cell = new THREE.Mesh(new THREE.BoxGeometry(1.5, h, 1.0), makePolMat(isA ? 0x2563eb : 0xdc2626));
+              cell.position.set(-2.8 + c * 1.85, -2.2 + h / 2, -1.6 + r * 1.1); modelGroup.add(cell);
+            }
+          }
+          const div1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.5, 4.8), makePolMat(0xf59e0b));
+          div1.position.set(0, -1.0, 0); modelGroup.add(div1);
+          const div2 = new THREE.Mesh(new THREE.BoxGeometry(7.8, 2.5, 0.14), makePolMat(0xf59e0b));
+          div2.position.set(0, -1.0, 0); modelGroup.add(div2);
+        } else {
+          // Gerrymandering: Packed Super-District (Left) vs Cracked Split Stronghold (Right)
+          const pack = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.6 * (0.5 + 0.5 * p), 3.0), makePolMat(0xdc2626));
+          pack.position.set(-3.4, -2.2 + 1.3 * (0.5 + 0.5 * p), 0); modelGroup.add(pack);
+          for (let i = 0; i < 4; i++) {
+            const slice = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.3, 1.2), makePolMat(0x2563eb));
+            slice.position.set(2.2 + (i % 2) * 2.2, -1.5, (i < 2 ? -1.0 : 1.0)); modelGroup.add(slice);
+          }
+          const cutter = new THREE.Mesh(new THREE.BoxGeometry(4.8, 2.4, 0.16), makePolMat(0xf59e0b));
+          cutter.position.set(3.3, -1.0, 0); cutter.userData = { spinY: 0.4 }; processActorsGroup.add(cutter);
+        }
+      } else if (id === '314') {
+        addBaseSlab(13.2, 0.5, 5.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Unitary Centralized Top-Down Pyramid
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.4, 2.4, 20), makePolMat(0xdc2626));
+          cap.position.set(0, 0.6, 0); modelGroup.add(cap);
+          [-4.0, 0, 4.0].forEach((x) => {
+            const reg = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.9, 2.0), makePolMat(0xf59e0b));
+            reg.position.set(x, -1.75, 0); modelGroup.add(reg);
+            addFlowTube([[0, 0.2, 0], [x, -1.2, 0]], 0xdc2626, 0.08, 5, 0.28 * (0.5 + p));
+          });
+        } else {
+          // Federal Multi-Tier Power Sharing with Bidirectional Constitutional Links
+          const union = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.3, 2.0), makePolMat(0xdc2626));
+          union.position.set(0, 1.2, 0); modelGroup.add(union);
+          const constPlate = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.25, 2.6), makePolMat(0x6baf5d));
+          constPlate.position.set(0, -0.1, 0); modelGroup.add(constPlate);
+          [-4.0, 0, 4.0].forEach((x) => {
+            const st = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2 + 0.8 * p, 2.0), makePolMat(0x2563eb));
+            st.position.set(x, -2.2 + (1.2 + 0.8 * p) / 2, 0); modelGroup.add(st);
+            addFlowTube([[x, -0.8, 0.6], [0, 0.8, 0.6]], 0x6baf5d, 0.07, 4, 0.24);
+          });
+        }
+      } else if (id === '315') {
+        addBaseSlab(13.2, 0.5, 5.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Core Tower Extracting Resource Flows from Surrounding Periphery
+          const core = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 2.2 + 1.8 * p, 24), makePolMat(0xdc2626));
+          core.position.set(0, -2.2 + (2.2 + 1.8 * p) / 2, 0); modelGroup.add(core);
+          for (let i = 0; i < 6; i++) {
+            const ang = (i / 6) * Math.PI * 2;
+            const px = Math.cos(ang) * 4.4, pz = Math.sin(ang) * 2.1;
+            const per = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.8, 1.1), makePolMat(0x2563eb));
+            per.position.set(px, -1.8, pz); modelGroup.add(per);
+            addFlowTube([[px, -1.2, pz], [0, 0.4 * p, 0]], 0xf59e0b, 0.07, 4, 0.28);
+          }
+        } else {
+          // 3-Tier Gradient: Core -> Semi-Periphery -> Periphery with Fiscal Devolution
+          const tiers = [[-4.0, 3.0, 0xdc2626], [0, 2.0, 0xf59e0b], [4.0, 1.1 + 1.1 * p, 0x2563eb]];
+          tiers.forEach(([x, h, col]) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(2.6, h, 2.6), makePolMat(col));
+            b.position.set(x, -2.2 + h / 2, 0); modelGroup.add(b);
+          });
+          addFlowTube([[-3.2, 0.8, 1.4], [0, 0.2, 1.4], [3.2, -0.3, 1.4]], 0x6baf5d, 0.09, 7, 0.25);
+          addFlowTube([[3.2, -1.0, -1.4], [0, -0.6, -1.4], [-3.2, -0.2, -1.4]], 0xdc2626, 0.09, 7, 0.25);
+        }
+      } else if (id === '316') {
+        addBaseSlab(13.2, 0.5, 5.6, -2.5, 0x1e293b);
+        if (s === 0) {
+          // Land, Sea & Air Power 3D Triad Pyramid
+          const land = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.5, 2.2), makePolMat(0xdc2626));
+          land.position.set(-3.6, -1.45, 0.6); modelGroup.add(land);
+          const sea = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.5, 2.2), makePolMat(0x0284c7));
+          sea.position.set(3.6, -1.45, 0.6); modelGroup.add(sea);
+          const air = new THREE.Mesh(new THREE.OctahedronGeometry(1.0 + 0.35 * p), makePolMat(0x7c3aed));
+          air.position.set(0, 1.4, -0.4); air.userData = { spinY: 1.2, pulse: true }; processActorsGroup.add(air);
+          addFlowTube([[-3.6, -0.6, 0.6], [0, 1.3, -0.4], [3.6, -0.6, 0.6], [-3.6, -0.6, 0.6]], 0xf59e0b, 0.08, 10, 0.25);
+        } else {
+          // De Seversky Polar Air Power Overlapping Spheres ("Area of Decision")
+          const sp1 = new THREE.Mesh(new THREE.SphereGeometry(2.4, 24, 24), makePolMat(0x2563eb, { transparent: true, opacity: 0.42 }));
+          sp1.position.set(-1.6, -0.2, 0); modelGroup.add(sp1);
+          const sp2 = new THREE.Mesh(new THREE.SphereGeometry(2.4, 24, 24), makePolMat(0xdc2626, { transparent: true, opacity: 0.42 }));
+          sp2.position.set(1.6, -0.2, 0); modelGroup.add(sp2);
+          const overlap = new THREE.Mesh(new THREE.CylinderGeometry(0.9 * (0.6 + 0.5 * p), 0.9 * (0.6 + 0.5 * p), 3.2, 20), makePolMat(0xf59e0b));
+          overlap.position.set(0, -0.2, 0); overlap.userData = { pulse: true }; processActorsGroup.add(overlap);
+          addFlowTube([[-4.2, 1.5, 0.4], [0, 1.8, 0.4], [4.2, 1.5, 0.4]], 0x7c3aed, 0.09, 8, 0.3);
+        }
+      } else if (id === '317') {
+        addBaseSlab(13.2, 0.5, 5.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Two Rival Great Powers Separated by Neutral Buffer Cushion
+          const pA = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.8, 3.4), makePolMat(0xdc2626));
+          pA.position.set(-4.4 + 0.7 * p, -0.8, 0); modelGroup.add(pA);
+          const pB = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.8, 3.4), makePolMat(0x2563eb));
+          pB.position.set(4.4 - 0.7 * p, -0.8, 0); modelGroup.add(pB);
+          const buf = new THREE.Mesh(new THREE.BoxGeometry(2.4 - 0.6 * p, 1.8, 2.8), makePolMat(0x6baf5d));
+          buf.position.set(0, -1.3, 0); modelGroup.add(buf);
+          addFlowTube([[-2.8, 0.2, 1.2], [-1.0, 0.2, 1.2]], 0xf59e0b, 0.09, 4, 0.28);
+          addFlowTube([[2.8, 0.2, 1.2], [1.0, 0.2, 1.2]], 0xf59e0b, 0.09, 4, 0.28);
+        } else {
+          // Buffer Stability vs Absorption Curve
+          add3DCurve((u) => 1.8 - 3.4 / (1 + Math.exp(-(u - 0.55) * 8.5)), -5.2, -5.2 + 10.4 * p, 0x6baf5d, 0.2, 0.13);
+          const thresh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.8, 2.4), makePolMat(0xdc2626, { transparent: true, opacity: 0.65 }));
+          thresh.position.set(0.4, -0.2, 0.2); modelGroup.add(thresh);
+        }
+      } else if (id === '318') {
+        addBaseSlab(13.2, 0.5, 5.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Fractured Shatterbelt Mosaic Caught Between External Powers
+          const ext1 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.8, 3.4), makePolMat(0xdc2626));
+          ext1.position.set(-4.8, -0.8, 0); modelGroup.add(ext1);
+          const ext2 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.8, 3.4), makePolMat(0x2563eb));
+          ext2.position.set(4.8, -0.8, 0); modelGroup.add(ext2);
+          const fragOffsets = [[-1.3, -0.8], [1.2, -0.9], [-1.2, 0.9], [1.3, 0.8], [0, 0]];
+          fragOffsets.forEach(([fx, fz], i) => {
+            const frag = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.0 + (i % 3) * 0.4, 1.0), makePolMat(i % 2 === 0 ? 0xf59e0b : 0x7c3aed));
+            frag.position.set(fx * (0.8 + 0.35 * p), -1.6, fz * (0.8 + 0.35 * p));
+            frag.rotation.y = (i - 2) * 0.25 * p; modelGroup.add(frag);
+          });
+          addFlowTube([[-3.6, 0.2, 0], [0, 0.4, 0]], 0xdc2626, 0.08, 5, 0.3);
+          addFlowTube([[3.6, 0.2, 0], [0, 0.4, 0]], 0x2563eb, 0.08, 5, 0.3);
+        } else {
+          // Proxy Intervention Feedback Loop (Internal Faults + External Arms -> Instability Core)
+          const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1.0 + 0.35 * p), makePolMat(0xdc2626));
+          core.position.set(0, -0.4, 0); core.userData = { spinY: 1.4, pulse: true }; processActorsGroup.add(core);
+          const fault = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.5, 2.0), makePolMat(0xf59e0b));
+          fault.position.set(-4.2, -1.4, 0); modelGroup.add(fault);
+          const proxy = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.5, 2.0), makePolMat(0x7c3aed));
+          proxy.position.set(4.2, -1.4, 0); modelGroup.add(proxy);
+          addFlowTube([[-3.0, -0.4, 0.6], [0, 0.2, 0.6], [3.0, -0.4, 0.6]], 0xf59e0b, 0.09, 8, 0.28);
+        }
+      } else if (id === '319') {
+        addBaseSlab(13.0, 0.5, 5.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Robert Sack Human Territoriality: Classified Core, Perimeter Wall & Enforcement Gates
+          const wallH = 1.0 + 1.8 * p;
+          const north = new THREE.Mesh(new THREE.BoxGeometry(7.2, wallH, 0.25), makePolMat(0xf59e0b));
+          north.position.set(0, -2.2 + wallH / 2, -1.8); modelGroup.add(north);
+          const south = new THREE.Mesh(new THREE.BoxGeometry(7.2, wallH, 0.25), makePolMat(0xf59e0b));
+          south.position.set(0, -2.2 + wallH / 2, 1.8); modelGroup.add(south);
+          const core = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.3, 2.2), makePolMat(0xdc2626));
+          core.position.set(0, -1.55, 0); modelGroup.add(core);
+          [-3.7, 3.7].forEach((x) => {
+            const gate = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, wallH + 0.4, 12), makePolMat(0x2563eb));
+            gate.position.set(x, -2.2 + (wallH + 0.4) / 2, 0); gate.userData = { pulse: true }; processActorsGroup.add(gate);
+          });
+          addFlowTube([[-5.6, -1.0, 0], [-3.8, -1.0, 0]], 0x6baf5d, 0.09, 4, 0.26);
+        } else {
+          // Nested Spatial Scales (Household -> Ward -> Province -> Nation-State)
+          const scales = [[9.6, 0.5, 4.4, 0x2563eb], [7.2, 0.9, 3.4, 0x6baf5d], [4.8, 1.3, 2.4, 0xf59e0b], [2.4, 1.8, 1.5, 0xdc2626]];
+          scales.forEach(([w, h, d, col], i) => {
+            const hh = h * (0.55 + 0.45 * p);
+            const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), makePolMat(col, { transparent: i < 3, opacity: 0.4 + i * 0.2 }));
+            m.position.set(0, -2.2 + hh / 2, 0); modelGroup.add(m);
+          });
+        }
+      } else if (id === '320') {
+        addBaseSlab(13.4, 0.5, 5.8, -2.5, 0x0284c7);
+        if (s === 0) {
+          // Maritime Chokepoint Strait Funneling Dense Shipping Flows
+          const northPen = new THREE.Mesh(new THREE.ConeGeometry(2.6, 2.2, 4), makePolMat(0x6baf5d));
+          northPen.position.set(0, -1.3, -2.0 + 0.4 * p); modelGroup.add(northPen);
+          const southPen = new THREE.Mesh(new THREE.ConeGeometry(2.6, 2.2, 4), makePolMat(0x6baf5d));
+          southPen.position.set(0, -1.3, 2.0 - 0.4 * p); modelGroup.add(southPen);
+          const chokeNode = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.12, 12, 24), makePolMat(0xdc2626));
+          chokeNode.rotation.y = Math.PI / 2; chokeNode.position.set(0, -1.2, 0); chokeNode.userData = { pulse: true }; processActorsGroup.add(chokeNode);
+          addFlowTube([[-5.6, -1.4, -0.7], [-1.8, -1.4, -0.25], [0, -1.4, 0], [1.8, -1.4, -0.25], [5.6, -1.4, -0.7]], 0xfef08a, 0.09, 9, 0.32 * (0.4 + p));
+          addFlowTube([[5.6, -1.4, 0.7], [1.8, -1.4, 0.25], [0, -1.4, 0], [-1.8, -1.4, 0.25], [-5.6, -1.4, 0.7]], 0xf59e0b, 0.09, 9, 0.32 * (0.4 + p));
+        } else {
+          // Landlocked Interior State -> Littoral Transit State -> Open Ocean Port
+          const landlocked = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.2, 4.0), makePolMat(0xf59e0b));
+          landlocked.position.set(-4.2, -1.1, 0); modelGroup.add(landlocked);
+          const littoral = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.5, 4.0), makePolMat(0x6baf5d));
+          littoral.position.set(-0.4, -1.45, 0); modelGroup.add(littoral);
+          const port = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.75, 1.4, 16), makePolMat(0xdc2626));
+          port.position.set(1.6, -1.5, 0); port.userData = { pulse: true }; processActorsGroup.add(port);
+          addFlowTube([[-4.2, 0.2, 0], [-0.4, -0.4, 0], [1.6, -0.6, 0], [5.6, -1.2, 0]], 0xfef08a, 0.1, 9, 0.28 * (0.4 + p));
+        }
+      }
+    }
+
+    function update3DProcess(t) {
+      processActorsGroup.children.forEach((obj) => {
+        const u = obj.userData || {};
+        if (u.flowCurve) {
+          const frac = (u.offset + t * u.speed) % 1;
+          obj.position.copy(u.flowCurve.getPointAt(frac));
+        }
+        if (u.pulse) {
+          const sc = 1 + Math.sin(t * 3.0) * 0.1;
+          obj.scale.set(sc, sc, sc);
+        }
+        if (u.spinY) obj.rotation.y = t * u.spinY;
+        if (u.spinZ) obj.rotation.z = t * u.spinZ;
+      });
+    }
+    
+
+    // Orbit + Pan + Pinch Camera State
+    let camTheta = 0.52, camPhi = 1.06, camDist = 17.5;
+    let targetX = 0, targetY = 0.1, targetZ = 0;
+    let isDragging = false, isRightDrag = false, prevX = 0, prevY = 0;
+    let autoRotate = false, showLabels = true, wireframeMode = false;
+    let activePinIdx = -1;
+
+    function updateCamera() {
+      camPhi = Math.max(0.18, Math.min(Math.PI / 2 - 0.04, camPhi));
+      camDist = Math.max(7.5, Math.min(34, camDist));
+      camera.position.set(
+        targetX + camDist * Math.sin(camPhi) * Math.sin(camTheta),
+        targetY + camDist * Math.cos(camPhi),
+        targetZ + camDist * Math.sin(camPhi) * Math.cos(camTheta)
+      );
+      camera.lookAt(targetX, targetY, targetZ);
+    }
+    updateCamera();
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      isRightDrag = (e.button === 2);
+      prevX = e.clientX; prevY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevX, dy = e.clientY - prevY;
+      prevX = e.clientX; prevY = e.clientY;
+      if (isRightDrag) {
+        targetX -= dx * 0.015;
+        targetY += dy * 0.015;
+      } else {
+        camTheta -= dx * 0.007;
+        camPhi -= dy * 0.007;
+      }
+      updateCamera();
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; isRightDrag = false; });
+    renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+    renderer.domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camDist += e.deltaY * 0.012;
+      updateCamera();
+    }, { passive: false });
+
+    // Pinch-to-zoom for mobile phones
+    let lastPinchDist = null;
+    renderer.domElement.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const d = Math.hypot(dx, dy);
+        if (lastPinchDist !== null) {
+          camDist -= (d - lastPinchDist) * 0.045;
+          updateCamera();
+        }
+        lastPinchDist = d;
+      }
+    }, { passive: false });
+    renderer.domElement.addEventListener('touchend', () => { lastPinchDist = null; });
+
+    // =========================================================================
+    // APP STATE & UI BINDINGS
+    // =========================================================================
+    let currentTopicIdx = 0;
+    let currentSubIdx = 0;
+    let sliderVal = 65;
+    let isPlaying = true;
+    let pinElements = [];
+    let worldAtlasTopo = null;
+
+    function clearGroup(g) {
+      while (g.children.length) {
+        const c = g.children[0];
+        g.remove(c);
+        if (c.geometry) c.geometry.dispose();
+        if (c.material) {
+          if (Array.isArray(c.material)) c.material.forEach(m => m.dispose());
+          else c.material.dispose();
+        }
+      }
+    }
+
+    function applyWireframe() {
+      modelGroup.traverse(obj => {
+        if (obj.isMesh && obj.material && !Array.isArray(obj.material)) {
+          obj.material.wireframe = wireframeMode;
+        }
+      });
+    }
+
+    function animateInkDiagram(svgEl) {
+      if (!svgEl) return;
+      const strokes = svgEl.querySelectorAll('path, line, polyline, polygon, circle, ellipse, rect');
+      strokes.forEach((el, idx) => {
+        try {
+          const len = el.getTotalLength ? el.getTotalLength() : 160;
+          if (!len || !isFinite(len)) return;
+          el.style.transition = 'none';
+          el.style.strokeDasharray = `${len}`;
+          el.style.strokeDashoffset = `${len}`;
+          requestAnimationFrame(() => {
+            el.style.transition = `stroke-dashoffset 0.75s ease ${Math.min(idx * 22, 650)}ms`;
+            el.style.strokeDashoffset = '0';
+          });
+        } catch (err) {}
+      });
+    }
+
+    function renderDiagram(replay = true) {
+      const topic = TOPICS[currentTopicIdx];
+      const svgHTML = getDiagramSVG(topic.id, currentSubIdx);
+      const box = document.getElementById('case-diagram-container');
+      box.innerHTML = svgHTML;
+      if (replay) animateInkDiagram(box.querySelector('svg'));
+    }
+
+    // D3 Natural Earth World Example Map
+    function renderExampleMap(topic) {
+      const ex = EXAMPLES_20[topic.id] || { lat: 0, lon: 0, place: topic.title, region: 'Global Geopolitics', note: topic.summary };
+      document.getElementById('example-place-tag').textContent = ex.place;
+      document.getElementById('example-note').textContent = ex.note;
+      const mapBox = document.getElementById('example-map-container');
+      mapBox.innerHTML = '';
+
+      const w = 290, h = 112;
+      const svg = d3.select(mapBox).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('class', 'w-full h-full');
+      svg.append('rect').attr('width', w).attr('height', h).attr('fill', '#d5ecff');
+
+      const projection = d3.geoNaturalEarth1().scale(52).translate([w / 2, h / 2 + 4]);
+      const path = d3.geoPath(projection);
+      svg.append('path').datum(d3.geoGraticule10()).attr('d', path).attr('fill', 'none').attr('stroke', '#b4d8f5').attr('stroke-width', 0.45);
+
+      const drawPin = () => {
+        const pt = projection([ex.lon, ex.lat]);
+        if (!pt) return;
+        svg.append('circle').attr('cx', pt[0]).attr('cy', pt[1]).attr('r', 4).attr('fill', 'none').attr('stroke', '#B57A4E').attr('stroke-width', 1.6).attr('class', 'map-pulse');
+        svg.append('circle').attr('cx', pt[0]).attr('cy', pt[1]).attr('r', 3.6).attr('fill', '#6BAF5D').attr('stroke', '#ffffff').attr('stroke-width', 1.2);
+      };
+
+      if (worldAtlasTopo) {
+        const land = topojson.feature(worldAtlasTopo, worldAtlasTopo.objects.land);
+        svg.append('path').datum(land).attr('d', path).attr('fill', '#e7d7bf').attr('stroke', '#b59a74').attr('stroke-width', 0.55);
+        drawPin();
+      } else {
+        drawPin();
+        fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json')
+          .then(r => r.json())
+          .then(topo => {
+            worldAtlasTopo = topo;
+            renderExampleMap(TOPICS[currentTopicIdx]);
+          }).catch(() => {});
+      }
+    }
+
+    function renderPins(topic) {
+      labelsLayer.innerHTML = '';
+      pinElements = [];
+      activePinIdx = -1;
+      beaconGroup.visible = false;
+      document.getElementById('feature-note-card').classList.add('hidden');
+
+      (topic.features || []).forEach((feat, idx) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'pin-label';
+        el.textContent = feat.title || feat.name;
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectFeature(idx);
+        });
+        labelsLayer.appendChild(el);
+        pinElements.push({ el, feat });
+      });
+
+      const termsEl = document.getElementById('info-terms');
+      termsEl.innerHTML = '';
+      (topic.features || []).forEach((feat, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'px-2 py-0.5 rounded-full bg-[#F5E6D3]/75 hover:bg-[#6BAF5D] hover:text-white text-[10.5px] font-medium text-slate-700 transition-colors';
+        b.textContent = feat.title || feat.name;
+        b.addEventListener('click', () => selectFeature(idx));
+        termsEl.appendChild(b);
+      });
+    }
+
+    function selectFeature(idx) {
+      const topic = TOPICS[currentTopicIdx];
+      const feat = (topic.features || [])[idx];
+      if (!feat) return;
+      activePinIdx = idx;
+      pinElements.forEach((p, i) => p.el.classList.toggle('active', i === idx));
+      beaconGroup.position.set(feat.pos[0], feat.pos[1], feat.pos[2]);
+      beaconGroup.visible = true;
+      document.getElementById('feature-note-title').textContent = feat.title || feat.name;
+      document.getElementById('feature-note-body').textContent = feat.note;
+      document.getElementById('feature-note-card').classList.remove('hidden');
+    }
+
+    function updateStageReadout() {
+      const topic = TOPICS[currentTopicIdx];
+      const stageIdx = sliderVal < 34 ? 0 : (sliderVal < 67 ? 1 : 2);
+      const stageName = `Stage ${stageIdx + 1}`;
+      document.getElementById('slider-label').textContent = topic.sliderLabel || 'Process Evolution';
+      document.getElementById('slider-value').textContent = `${Math.round(sliderVal)}${topic.sliderUnit || '%'} · ${stageName}`;
+      const procs = topic.processes || [];
+      document.getElementById('info-stage-note').textContent = procs[stageIdx] || '';
+    }
+
+    function rebuildCurrent3D() {
+      const topic = TOPICS[currentTopicIdx];
+      clearGroup(modelGroup);
+      clearGroup(processActorsGroup);
+      buildPolScene(topic, currentSubIdx, sliderVal);
+      applyWireframe();
+    }
+
+    function renderSubtypePills(topic) {
+      const bar = document.getElementById('subtype-bar');
+      bar.innerHTML = '';
+      (topic.subtypes || []).forEach((label, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const active = idx === currentSubIdx;
+        btn.className = active
+          ? 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#6BAF5D] text-white shadow-md border border-[#5a9c4d] transition-colors'
+          : 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#A7D8FF]/75 hover:bg-white text-slate-800 shadow-sm border border-white/70 backdrop-blur transition-colors';
+        btn.textContent = label;
+        btn.addEventListener('click', () => {
+          currentSubIdx = idx;
+          renderSubtypePills(topic);
+          rebuildCurrent3D();
+          renderDiagram(true);
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    function renderLegend(topic) {
+      const box = document.getElementById('legend-items');
+      box.innerHTML = '';
+      (topic.legend || []).forEach((item) => {
+        const color = Array.isArray(item) ? item[0] : item.color;
+        const label = Array.isArray(item) ? item[1] : item.label;
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-1.5 min-w-0';
+        row.innerHTML = `<span class="w-2.5 h-2.5 rounded-sm shrink-0 border border-black/15" style="background:${color}"></span><span class="truncate">${label}</span>`;
+        box.appendChild(row);
+      });
+    }
+
+    function renderSidebar(filterText = '') {
+      const nav = document.getElementById('topic-list');
+      nav.innerHTML = '';
+      const q = filterText.trim().toLowerCase();
+      const cats = [];
+      const grouped = {};
+      TOPICS.forEach((t, idx) => {
+        if (q && !(t.title.toLowerCase().includes(q) || t.id.includes(q) || t.category.toLowerCase().includes(q) || t.summary.toLowerCase().includes(q))) return;
+        if (!grouped[t.category]) { grouped[t.category] = []; cats.push(t.category); }
+        grouped[t.category].push({ t, idx });
+      });
+      cats.forEach(cat => {
+        const sec = document.createElement('div');
+        sec.className = 'space-y-1';
+        sec.innerHTML = `<div class="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#B57A4E]">${cat}</div>`;
+        grouped[cat].forEach(({ t, idx }) => {
+          const active = idx === currentTopicIdx;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = active
+            ? 'w-full text-left px-2.5 py-2 rounded-xl bg-[#6BAF5D] text-white shadow-sm flex items-center gap-2 text-xs font-semibold transition-colors'
+            : 'w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F5E6D3]/70 text-slate-700 flex items-center gap-2 text-xs font-medium transition-colors';
+          btn.innerHTML = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${active ? 'bg-white/20 text-white' : 'bg-[#F5E6D3] text-[#8d5b34]'} shrink-0">${t.id}</span><span class="truncate">${t.title}</span>`;
+          btn.addEventListener('click', () => {
+            selectTopic(idx);
+            closeSidebar();
+          });
+          sec.appendChild(btn);
+        });
+        nav.appendChild(sec);
+      });
+    }
+
+    function selectTopic(idx) {
+      currentTopicIdx = (idx + TOPICS.length) % TOPICS.length;
+      currentSubIdx = 0;
+      const topic = TOPICS[currentTopicIdx];
+      sliderVal = topic.sliderDefault ?? 65;
+      document.getElementById('process-slider').value = sliderVal;
+
+      document.getElementById('topic-badge').textContent = `${topic.id} / 320`;
+      document.getElementById('topic-title').textContent = topic.title;
+      document.getElementById('topic-subtitle').textContent = topic.summary;
+      document.getElementById('info-heading').textContent = topic.title;
+      document.getElementById('info-category').textContent = topic.category;
+      document.getElementById('info-description').textContent = topic.summary;
+
+      renderSubtypePills(topic);
+      renderLegend(topic);
+      renderPins(topic);
+      updateStageReadout();
+      rebuildCurrent3D();
+      renderDiagram(true);
+      renderExampleMap(topic);
+      renderSidebar(document.getElementById('topic-search').value);
+    }
+
+    // Sidebar Mobile Drawer
+    function openSidebar() {
+      document.getElementById('sidebar').classList.remove('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.remove('hidden');
+    }
+    function closeSidebar() {
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.add('hidden');
+    }
+    document.getElementById('open-sidebar-btn').addEventListener('click', openSidebar);
+    document.getElementById('close-sidebar-btn').addEventListener('click', closeSidebar);
+    document.getElementById('sidebar-backdrop').addEventListener('click', closeSidebar);
+
+    // Header Controls
+    document.getElementById('prev-topic-btn').addEventListener('click', () => selectTopic(currentTopicIdx - 1));
+    document.getElementById('next-topic-btn').addEventListener('click', () => selectTopic(currentTopicIdx + 1));
+    document.getElementById('topic-search').addEventListener('input', (e) => renderSidebar(e.target.value));
+
+    document.getElementById('toggle-labels-btn').addEventListener('click', (e) => {
+      showLabels = !showLabels;
+      labelsLayer.style.display = showLabels ? 'block' : 'none';
+      const btn = e.currentTarget;
+      btn.className = showLabels
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('toggle-wireframe-btn').addEventListener('click', (e) => {
+      wireframeMode = !wireframeMode;
+      applyWireframe();
+      const btn = e.currentTarget;
+      btn.className = wireframeMode
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#6BAF5D]/40 text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('toggle-autorotate-btn').addEventListener('click', (e) => {
+      autoRotate = !autoRotate;
+      const btn = e.currentTarget;
+      btn.className = autoRotate
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('reset-camera-btn').addEventListener('click', () => {
+      camTheta = 0.52; camPhi = 1.06; camDist = 17.5; targetX = 0; targetY = 0.1; targetZ = 0;
+      updateCamera();
+    });
+
+    // Study Notes, Legend & Diagram Modals
+    document.getElementById('toggle-info-btn').addEventListener('click', () => {
+      document.getElementById('info-panel').classList.toggle('hidden');
+    });
+    document.getElementById('close-feature-note').addEventListener('click', () => {
+      document.getElementById('feature-note-card').classList.add('hidden');
+      beaconGroup.visible = false;
+      activePinIdx = -1;
+      pinElements.forEach(p => p.el.classList.remove('active'));
+    });
+    document.getElementById('toggle-legend-btn').addEventListener('click', () => {
+      document.getElementById('legend-panel').classList.add('hidden');
+      document.getElementById('show-legend-btn').classList.remove('hidden');
+    });
+    document.getElementById('show-legend-btn').addEventListener('click', () => {
+      document.getElementById('legend-panel').classList.remove('hidden');
+      document.getElementById('show-legend-btn').classList.add('hidden');
+    });
+    document.getElementById('replay-diagram-btn').addEventListener('click', () => renderDiagram(true));
+    document.getElementById('expand-diagram-btn').addEventListener('click', () => {
+      const topic = TOPICS[currentTopicIdx];
+      document.getElementById('diagram-modal-title').textContent = `${topic.id}. ${topic.title} — ${topic.subtypes[currentSubIdx] || ''}`;
+      const body = document.getElementById('diagram-modal-body');
+      body.innerHTML = getDiagramSVG(topic.id, currentSubIdx);
+      document.getElementById('diagram-modal').classList.remove('hidden');
+      animateInkDiagram(body.querySelector('svg'));
+    });
+    document.getElementById('close-diagram-modal').addEventListener('click', () => {
+      document.getElementById('diagram-modal').classList.add('hidden');
+    });
+
+    // Process Slider & Play/Pause
+    document.getElementById('process-slider').addEventListener('input', (e) => {
+      sliderVal = Number(e.target.value);
+      updateStageReadout();
+      rebuildCurrent3D();
+    });
+    document.getElementById('play-pause-btn').addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      document.getElementById('play-pause-btn').innerHTML = isPlaying
+        ? '<i data-lucide="pause" class="w-4 h-4 fill-current"></i>'
+        : '<i data-lucide="play" class="w-4 h-4 fill-current"></i>';
+      lucide.createIcons();
+    });
+
+    // =========================================================================
+    // UNIFIED CUET PG & UPSC MCQ MODAL (Identical to Unit 1 & Unit 2)
+    // =========================================================================
+    let mcqScope = 'all';
+    let mcqExam = 'ALL';
+    let mcqIdx = 0;
+    let mcqAnswers = {};
+
+    function getFilteredMcqs() {
+      const activeId = TOPICS[currentTopicIdx].id;
+      return MCQ_BANK.filter(item => {
+        if (mcqScope === 'topic' && item.topicId !== activeId) return false;
+        if (mcqExam === 'DATED_PYQ') { if (!item.year) return false; }
+        else if (mcqExam !== 'ALL' && item.exam !== mcqExam) return false;
+        return true;
+      });
+    }
+
+    function updateMcqScore() {
+      const attempted = Object.keys(mcqAnswers).length;
+      let correct = 0;
+      for (const [qid, chosen] of Object.entries(mcqAnswers)) {
+        const q = MCQ_BANK.find(x => x.id === qid);
+        if (q && q.ans === chosen) correct++;
+      }
+      document.getElementById('mcq-score-pill').textContent = `Score: ${correct} / ${attempted}`;
+    }
+
+    function renderMcq() {
+      const list = getFilteredMcqs();
+      updateMcqScore();
+      const optBox = document.getElementById('mcq-options');
+      const expBox = document.getElementById('mcq-explanation');
+      if (!list.length) {
+        document.getElementById('mcq-counter').textContent = '0 questions';
+        document.getElementById('mcq-question').textContent = 'No questions match this filter for the current model. Switch to "All 20 Models" or "All Exams".';
+        optBox.innerHTML = '';
+        expBox.classList.add('hidden');
+        return;
+      }
+      if (mcqIdx >= list.length) mcqIdx = 0;
+      if (mcqIdx < 0) mcqIdx = list.length - 1;
+      const item = list[mcqIdx];
+      const topicObj = TOPICS.find(t => t.id === item.topicId);
+
+      document.getElementById('mcq-exam-badge').textContent = item.tag || item.exam;
+      document.getElementById('mcq-topic-badge').textContent = topicObj ? `${topicObj.id}. ${topicObj.title}` : `Model ${item.topicId}`;
+      document.getElementById('mcq-counter').textContent = `Question ${mcqIdx + 1} of ${list.length}`;
+      document.getElementById('mcq-question').textContent = item.q;
+
+      const chosen = mcqAnswers[item.id];
+      const answered = chosen !== undefined;
+      optBox.innerHTML = '';
+      item.options.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        let cls = 'w-full text-left px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-medium transition-colors flex items-start gap-2.5 ';
+        if (!answered) {
+          cls += 'bg-white hover:bg-[#F5E6D3]/60 border-[#E2D6C3] text-slate-800';
+        } else if (i === item.ans) {
+          cls += 'bg-[#6BAF5D]/15 border-[#6BAF5D] text-[#2f6327] font-semibold';
+        } else if (i === chosen) {
+          cls += 'bg-rose-50 border-rose-400 text-rose-800';
+        } else {
+          cls += 'bg-white/60 border-[#E7DEC8] text-slate-500';
+        }
+        btn.className = cls;
+        btn.innerHTML = `<span class="w-5 h-5 rounded-full bg-[#F5E6D3] text-[#7c4d2b] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${String.fromCharCode(65 + i)}</span><span>${opt}</span>`;
+        btn.addEventListener('click', () => {
+          mcqAnswers[item.id] = i;
+          renderMcq();
+        });
+        optBox.appendChild(btn);
+      });
+
+      if (answered) {
+        expBox.classList.remove('hidden');
+        document.getElementById('mcq-result-heading').textContent = chosen === item.ans ? 'Correct! Explanation:' : 'Incorrect — Explanation:';
+        document.getElementById('mcq-explanation-text').textContent = item.exp;
+      } else {
+        expBox.classList.add('hidden');
+      }
+    }
+
+    function syncScopeButtons() {
+      document.getElementById('mcq-scope-topic').className = mcqScope === 'topic'
+        ? 'px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors'
+        : 'px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors';
+      document.getElementById('mcq-scope-all').className = mcqScope === 'all'
+        ? 'px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors'
+        : 'px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors';
+    }
+
+    document.getElementById('open-mcq-btn').addEventListener('click', () => {
+      document.getElementById('mcq-modal').classList.remove('hidden');
+      syncScopeButtons();
+      renderMcq();
+    });
+    document.getElementById('close-mcq-btn').addEventListener('click', () => {
+      document.getElementById('mcq-modal').classList.add('hidden');
+    });
+    document.getElementById('mcq-scope-topic').addEventListener('click', () => { mcqScope = 'topic'; mcqIdx = 0; syncScopeButtons(); renderMcq(); });
+    document.getElementById('mcq-scope-all').addEventListener('click', () => { mcqScope = 'all'; mcqIdx = 0; syncScopeButtons(); renderMcq(); });
+    document.getElementById('mcq-exam-filter').addEventListener('change', (e) => { mcqExam = e.target.value; mcqIdx = 0; renderMcq(); });
+    document.getElementById('mcq-reset-btn').addEventListener('click', () => { mcqAnswers = {}; renderMcq(); });
+    document.getElementById('mcq-prev-btn').addEventListener('click', () => { mcqIdx--; renderMcq(); });
+    document.getElementById('mcq-next-btn').addEventListener('click', () => { mcqIdx++; renderMcq(); });
+    document.getElementById('mcq-view-3d-btn').addEventListener('click', () => {
+      const list = getFilteredMcqs();
+      if (list[mcqIdx]) {
+        const tIdx = TOPICS.findIndex(t => t.id === list[mcqIdx].topicId);
+        if (tIdx >= 0) selectTopic(tIdx);
+      }
+      document.getElementById('mcq-modal').classList.add('hidden');
+    });
+
+    // =========================================================================
+    // ANIMATION LOOP & RESIZE
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let elapsed = 0;
+
+    function projectPins() {
+      if (!showLabels) return;
+      const w = container.clientWidth, h = container.clientHeight;
+      pinElements.forEach(({ el, feat }) => {
+        const v = new THREE.Vector3(feat.pos[0], feat.pos[1], feat.pos[2]).project(camera);
+        if (v.z > 1) { el.style.opacity = '0'; return; }
+        el.style.opacity = '1';
+        el.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+        el.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+      });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      if (isPlaying) {
+        elapsed += dt;
+        update3DProcess(elapsed);
+      }
+      if (autoRotate && !isDragging) {
+        camTheta += dt * 0.28;
+        updateCamera();
+      }
+      if (beaconGroup.visible) {
+        const pulse = 1 + Math.sin(performance.now() * 0.006) * 0.35;
+        beaconRing.scale.set(pulse, pulse, 1);
+      }
+      projectPins();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      const w = container.clientWidth, h = Math.max(container.clientHeight, 1);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+
+    // Initialize
+    lucide.createIcons();
+    selectTopic(0);
+    animate();
+  </script>
+</body>
+</html>

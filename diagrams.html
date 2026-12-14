@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Section 19 · Exam Diagram Classification &amp; Master Geography Atlas Hub</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script defer src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" onload="lucide.createIcons()"></script>
+<style>
+  :root {
+    --bg: #FBF9F4;
+    --surface: #FFFFFF;
+    --surface-soft: #F3EFE6;
+    --ink: #1F2922;
+    --muted: #5C6B61;
+    --green: #6BAF5D;
+    --green-dark: #4E8F42;
+    --green-soft: #EAF5E7;
+    --amber: #C97A40;
+    --amber-soft: #FDF1E6;
+    --border: #E5E0D5;
+    --shadow: 0 8px 24px rgba(31,41,34,0.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.55;
+    min-height: 100vh;
+  }
+  header {
+    background: linear-gradient(135deg, #FFFFFF 0%, #F4F8F2 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 28px 24px 24px;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    backdrop-filter: blur(8px);
+  }
+  .header-inner {
+    max-width: 1260px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .brand-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--green);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 16px rgba(107,175,93,0.3);
+    flex-shrink: 0;
+  }
+  .brand-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--amber);
+  }
+  .brand h1 {
+    font-size: 21px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.2;
+  }
+  .brand p {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .progress-pill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 16px;
+    min-width: 240px;
+    box-shadow: var(--shadow);
+  }
+  .progress-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .progress-track {
+    height: 8px;
+    background: var(--surface-soft);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--green), var(--amber));
+    border-radius: 99px;
+    transition: width 0.3s ease;
+  }
+  main {
+    max-width: 1260px;
+    margin: 0 auto;
+    padding: 28px 24px 60px;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+  .search-box {
+    position: relative;
+    flex: 1 1 280px;
+    max-width: 420px;
+  }
+  .search-box input {
+    width: 100%;
+    padding: 11px 14px 11px 40px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-family: inherit;
+    font-size: 13.5px;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .search-box input:focus {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(107,175,93,0.16);
+  }
+  .search-box i {
+    position: absolute;
+    left: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    width: 17px;
+    height: 17px;
+  }
+  .filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .pill {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    padding: 7px 13px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .pill:hover { border-color: var(--green); color: var(--ink); }
+  .pill.active {
+    background: var(--green);
+    border-color: var(--green);
+    color: #fff;
+  }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 8px 0 18px;
+  }
+  .section-head h2 {
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .section-head span {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 20px;
+    margin-bottom: 44px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(31,41,34,0.09);
+  }
+  .card.mastered {
+    border-color: var(--green);
+    box-shadow: 0 0 0 2px rgba(107,175,93,0.18);
+  }
+  .card-top {
+    padding: 16px 18px 12px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid var(--border);
+    background: #FCFBF8;
+  }
+  .cat-num {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 99px;
+    background: var(--green-soft);
+    color: var(--green-dark);
+    margin-bottom: 5px;
+  }
+  .card-top h3 {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .check-btn {
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    transition: all 0.18s;
+  }
+  .check-btn.done {
+    background: var(--green);
+    border-color: var(--green);
+    color: #fff;
+  }
+  .svg-frame {
+    background: #FFFFFF;
+    border-bottom: 1px solid var(--border);
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .svg-frame svg {
+    width: 100%;
+    max-width: 380px;
+    height: 155px;
+    display: block;
+  }
+  .card-body {
+    padding: 15px 18px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+  }
+  .meta-block {
+    font-size: 12.8px;
+  }
+  .meta-label {
+    font-size: 10.8px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--amber);
+    margin-bottom: 3px;
+  }
+  .checklist {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12.2px;
+    color: #36443B;
+  }
+  .checklist li::before {
+    content: "✓ ";
+    color: var(--green-dark);
+    font-weight: 700;
+  }
+  .model-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 6px;
+  }
+  .mtag {
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--surface-soft);
+    color: var(--ink);
+    padding: 3px 8px;
+    border-radius: 7px;
+    text-decoration: none;
+    border: 1px solid var(--border);
+    transition: all 0.15s;
+  }
+  .mtag:hover {
+    background: var(--green-soft);
+    border-color: var(--green);
+    color: var(--green-dark);
+  }
+  .hub-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+    gap: 14px;
+  }
+  .unit-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    text-decoration: none;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    box-shadow: 0 4px 14px rgba(31,41,34,0.04);
+    transition: all 0.18s ease;
+  }
+  .unit-card:hover {
+    border-color: var(--green);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px rgba(107,175,93,0.14);
+  }
+  .unit-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--amber);
+  }
+  .unit-range {
+    background: var(--amber-soft);
+    padding: 2px 7px;
+    border-radius: 99px;
+  }
+  .unit-card h4 {
+    font-size: 14.5px;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+  .unit-card p {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  footer {
+    text-align: center;
+    padding: 24px 16px;
+    border-top: 1px solid var(--border);
+    font-size: 12.5px;
+    color: var(--muted);
+    background: var(--surface);
+  }
+  @media (max-width: 640px) {
+    header { padding: 18px 14px; }
+    main { padding: 18px 14px 44px; }
+    .cards-grid { grid-template-columns: 1fr; }
+    .progress-pill { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-icon"><i data-lucide="book-open-check"></i></div>
+      <div>
+        <div class="brand-kicker">Section 19 · CUET PG &amp; UPSC CSE Examination Guide</div>
+        <h1>Geography Diagram Classification &amp; Master Atlas Hub</h1>
+        <p>8 Core Examination Diagram Categories · Classic B&amp;W Ink Specimens · Complete 17-Unit Atlas Directory</p>
+      </div>
+    </div>
+    <div class="progress-pill">
+      <div class="progress-row">
+        <span>Practice Readiness</span>
+        <span id="progText">0 / 8 Mastered</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progFill"></div></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <p style="margin-bottom:18px"><a href="index.html" style="color:#4E8F42;font-weight:600;text-decoration:none">← Back to home</a></p>
+  <div class="controls">
+    <div class="search-box">
+      <i data-lucide="search"></i>
+      <input type="text" id="searchInput" placeholder="Search diagram type, theory, model, or example (e.g., Burgess, Mackinder, GNSS)...">
+    </div>
+    <div class="filter-pills" id="filterPills">
+      <button class="pill active" data-filter="all">All 8 Categories</button>
+      <button class="pill" data-filter="physical">Physical &amp; Environmental</button>
+      <button class="pill" data-filter="human">Human &amp; Spatial Theories</button>
+      <button class="pill" data-filter="technical">Cartography, GIS &amp; Graphs</button>
+      <button class="pill" data-filter="pending">Unmastered Only</button>
+    </div>
+  </div>
+
+  <div class="section-head">
+    <h2>19. Important Diagram Classification for Examination Preparation</h2>
+    <span>Click "Mark Mastered" as you practise each drawing style for CUET PG &amp; UPSC Mains</span>
+  </div>
+
+  <section class="cards-grid" id="cardsGrid"></section>
+
+  <div class="section-head">
+    <h2>Master 3D Interactive Geography Atlas Directory (Units 1–6 &amp; 8–18)</h2>
+    <span>Open any standalone unit page from the complete atlas suite</span>
+  </div>
+  <section class="hub-grid" id="hubGrid"></section>
+</main>
+
+<footer>
+  <strong>Geography 3D Interactive Atlas Suite</strong> · Founded by Ankush Singh Adhikari · &copy; 2026
+</footer>
+
+<script>
+const CATEGORIES = [
+  {
+    id: "cat1",
+    num: "Category 01",
+    group: "physical",
+    title: "Geomorphological Cross-Sections",
+    prepare: "Landforms and internal subsurface geological structures shown in vertical slice view.",
+    examples: "Fold (anticline/syncline), normal &amp; reverse fault, alpine glacier, river valley profiles, Himalayan cross-section.",
+    checklist: [
+      "Draw clear horizontal/folded rock strata with standard lithological hatching.",
+      "Mark directional stress arrows (compression, tension, or glacial flow).",
+      "Label surface relief features alongside subsurface bedding planes."
+    ],
+    links: [
+      { label: "Unit 1 · Geomorphology (01–40)", href: "geomorphology_3d_maps.html" },
+      { label: "Unit 17 · Himalayan Cross-Section (433)", href: "regional_india_geography_3d_maps.html" }
+    ],
+    svg: `<svg viewBox="0 0 360 150" xmlns="http://www.w3.org/2000/svg">
+      <rect width="360" height="150" fill="#fff"/>
+      <path d="M20,120 L20,78 Q65,28 110,78 T200,78 T290,78 L340,56 L340,120 Z" fill="none" stroke="#111" stroke-width="2"/>
+      <path d="M20,96 Q65,46 110,96 T200,96 T290,96 L340,74" fill="none" stroke="#111" stroke-width="1.4" stroke-dasharray="5,3"/>
+      <path d="M20,112 Q65,62 110,112 T200,112 T290,112 L340,92" fill="none" stroke="#111" stroke-width="1.2"/>
+      <line x1="215" y1="30" x2="250" y2="120" stroke="#111" stroke-width="2"/>
+      <line x1="25" y1="36" x2="55" y2="36" stroke="#111" stroke-width="1.6"/>
+      <polygon points="55,36 48,32 48,40" fill="#111"/>
+      <line x1="335" y1="36" x2="305" y2="36" stroke="#111" stroke-width="1.6"/>
+      <polygon points="305,36 312,32 312,40" fill="#111"/>
+      <text x="65" y="22" font-size="10" font-weight="700" text-anchor="middle" fill="#111">ANTICLINE</text>
+      <text x="155" y="138" font-size="10" font-weight="700" text-anchor="middle" fill="#111">SYNCLINE</text>
+      <text x="268" y="34" font-size="9.5" font-weight="700" fill="#111">FAULT PLANE</text>
+      <text x="180" y="16" font-size="9" text-anchor="middle" fill="#444">Compressional Stress → ←</text>
+    </svg>`
+  },
+  {
+    id: "cat2",
+    num: "Category 02",
+    group: "human",
+    title: "Conceptual Models",
+    prepare: "Classic geographical theories, concentric/sectoral geometry, and spatial interaction frameworks.",
+    examples: "Davis cycle of erosion, Mackinder Heartland, Burgess concentric zones, Hoyt sectors, Von Thünen rings, Weber triangle.",
+    checklist: [
+      "Preserve exact ring/sector numbering and theoretical labels (e.g., Zones 1–5 in Burgess).",
+      "State the author, year, and core simplifying assumptions in a 1-line caption.",
+      "Use clean geometric primitives (concentric circles, hexagons, triangles)."
+    ],
+    links: [
+      { label: "Unit 9 · Burgess &amp; Hoyt (233–235)", href: "urban_geography_3d_maps.html" },
+      { label: "Unit 10 · Weber &amp; Lösch (263–268)", href: "economic_geography_3d_maps.html" },
+      { label: "Unit 11 · Von Thünen (281–282)", href: "agricultural_geography_3d_maps.html" },
+      { label: "Unit 12 · Mackinder (302)", href: "political_geography_3d_maps.html" }
+    ],
+    svg: `<svg viewBox="0 0 360 150" xmlns="http://www.w3.org/2000/svg">
+      <rect width="360" height="150" fill="#fff"/>
+      <g transform="translate(95,78)">
+        <circle r="56" fill="none" stroke="#111" stroke-width="1.4"/>
+        <circle r="42" fill="none" stroke="#111" stroke-width="1.3" stroke-dasharray="4,2"/>
+        <circle r="28" fill="none" stroke="#111" stroke-width="1.3"/>
+        <circle r="14" fill="#111"/>
+        <text x="0" y="3" font-size="7.5" font-weight="700" text-anchor="middle" fill="#fff">CBD</text>
+        <text x="0" y="-18" font-size="8" font-weight="700" text-anchor="middle" fill="#111">2</text>
+        <text x="0" y="-32" font-size="8" font-weight="700" text-anchor="middle" fill="#111">3</text>
+        <text x="0" y="-46" font-size="8" font-weight="700" text-anchor="middle" fill="#111">4·5</text>
+        <text x="0" y="68" font-size="9.5" font-weight="700" text-anchor="middle" fill="#111">BURGESS RINGS</text>
+      </g>
+      <g transform="translate(262,78)">
+        <circle r="54" fill="none" stroke="#111" stroke-width="1.5"/>
+        <line x1="0" y1="0" x2="54" y2="0" stroke="#111" stroke-width="1.4"/>
+        <line x1="0" y1="0" x2="-38" y2="-38" stroke="#111" stroke-width="1.4"/>
+        <line x1="0" y1="0" x2="-38" y2="38" stroke="#111" stroke-width="1.4"/>
+        <line x1="0" y1="0" x2="28" y2="-46" stroke="#111" stroke-width="1.4"/>
+        <circle r="12" fill="#fff" stroke="#111" stroke-width="1.8"/>
+        <text x="0" y="3" font-size="7" font-weight="700" text-anchor="middle" fill="#111">CBD</text>
+        <text x="26" y="-14" font-size="8" font-weight="700" fill="#111">S3</text>
+        <text x="-26" y="4" font-size="8" font-weight="700" fill="#111">S2</text>
+        <text x="14" y="28" font-size="8" font-weight="700" fill="#111">S4</text>
+        <text x="0" y="68" font-size="9.5" font-weight="700" text-anchor="middle" fill="#111">HOYT SECTORS</text>
+      </g>
+    </svg>`
+  },
+  {
+    id: "cat3",
+    num: "Category 03",
+    group: "physical",
+    title: "Flow Diagrams &amp; Cycles",
+    prepare: "Sequential processes, feedback loops, and closed biogeochemical or management cycles.",
+    examples: "Carbon cycle, nitrogen cycle, hydrological cycle, disaster management cycle, DPSIR framework, EIA stages.",
+    checklist: [
+      "Use crisp directional arrowheads showing clockwise or two-way feedbacks.",
+      "Box key reservoirs/stages and label transformation verbs along arrows.",
+      "Distinguish natural loops from anthropogenic inputs (e.g., dashed vs solid)."
+    ],
+    links: [
+      { label: "Unit 4 · Carbon &amp; Nitrogen Cycles (121–124)", href: "biogeography_3d_maps.html" },
+      { label: "Unit 5 · DPSIR &amp; EIA (151–152)", href: "environmental_geography_3d_maps.html" },
+      { label: "Unit 18 · Disaster Cycle (466)", href: "disaster_management_3d_maps.html" }
+    ],
+    svg: `<svg viewBox="0 0 360 150" xmlns="http://www.w3.org/2000/svg">
+      <rect width="360" height="150" fill="#fff"/>
+      <rect x="128" y="12" width="104" height="28" rx="6" fill="#fff" stroke="#111" stroke-width="1.8"/>
+      <text x="180" y="30" font-size="10" font-weight="700" text-anchor="middle" fill="#111">MITIGATION</text>
+      <rect x="248" y="62" width="96" height="28" rx="6" fill="#fff" stroke="#111" stroke-width="1.8"/>
+      <text x="296" y="80" font-size="10" font-weight="700" text-anchor="middle" fill="#111">PREPAREDNESS</text>
+      <rect x="128" y="110" width="104" height="28" rx="6" fill="#fff" stroke="#111" stroke-width="1.8"/>
+      <text x="180" y="128" font-size="10" font-weight="700" text-anchor="middle" fill="#111">RESPONSE</text>
+      <rect x="16" y="62" width="96" height="28" rx="6" fill="#fff" stroke="#111" stroke-width="1.8"/>
+      <text x="64" y="80" font-size="10" font-weight="700" text-anchor="middle" fill="#111">RECOVERY</text>
+      <path d="M232,26 Q296,26 296,58" fill="none" stroke="#111" stroke-width="1.7"/>
+      <polygon points="296,61 292,53 300,53" fill="#111"/>
+      <path d="M296,90 Q296,124 236,124" fill="none" stroke="#111" stroke-width="1.7"/>
+      <polygon points="233,124 241,120 241,128" fill="#111"/>
+      <path d="M128,124 Q64,124 64,94" fill="none" stroke="#111" stroke-width="1.7"/>
+      <polygon points="64,91 60,99 68,99" fill="#111"/>
+      <path d="M64,62 Q64,26 124,26" fill="none" stroke="#111" stroke-width="1.7"/>
+      <polygon points="127,26 119,22 119,30" fill="#111"/>
+      <text x="180" y="79" font-size="9.5" font-weight="700" text-anchor="middle" fill="#444">CYCLIC FLOW</text>
+    </svg>`
+  },
+  {
+    id: "cat4",
+    num: "Category 04",
+    group: "technical",
+    title: "Graphs &amp; Quantitative Curves",
+    prepare: "Numerical, temporal, and rate-of-change relationships plotted on labelled axes.",
+    examples: "Demographic Transition Model, logistic S-curve, flood hydrograph, climographs, bid-rent curve, rank-size rule.",
+    checklist: [
+      "Always label both X and Y axes with units (e.g., per 1000, Time, Distance from CBD).",
+      "Differentiate curves via solid, dashed, and dotted ink styles with a mini legend.",
+      "Highlight inflection points, peaks, lag times, or carrying capacity (K)."
+    ],
+    links: [
+      { label: "Unit 6 · DTM &amp; Logistic Curve (167, 188)", href: "population_geography_3d_maps.html" },
+      { label: "Unit 5 · Flood Hydrograph (161)", href: "environmental_geography_3d_maps.html" },
+      { label: "Unit 9 · Bid-Rent Curve (241)", href: "urban_geography_3d_maps.html" }
+    ],
+    svg: `<svg viewBox="0 0 360 150" xmlns="http://www.w3.org/2000/svg">
+      <rect width="360" height="150" fill="#fff"/>
+      <line x1="42" y1="18" x2="42" y2="124" stroke="#111" stroke-width="1.8"/>
+      <line x1="42" y1="124" x2="338" y2="124" stroke="#111" stroke-width="1.8"/>
+      <line x1="114" y1="22" x2="114" y2="124" stroke="#999" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="190" y1="22" x2="190" y2="124" stroke="#999" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="266" y1="22" x2="266" y2="124" stroke="#999" stroke-width="1" stroke-dasharray="3,3"/>
+      <path d="M44,36 L145,38 C178,42 206,84 248,100 L330,104" fill="none" stroke="#111" stroke-width="2.2"/>
+      <path d="M44,40 L114,42 C142,56 164,92 202,100 L330,100" fill="none" stroke="#111" stroke-width="1.8" stroke-dasharray="6,3"/>
+      <path d="M44,114 C120,112 165,98 220,56 C265,30 300,28 330,30" fill="none" stroke="#111" stroke-width="1.4" stroke-dasharray="2,2"/>
+      <text x="18" y="74" font-size="9" font-weight="700" transform="rotate(-90 18 74)" text-anchor="middle" fill="#111">RATE / 1000</text>
+      <text x="78" y="138" font-size="8.5" font-weight="700" text-anchor="middle" fill="#111">Stage 1</text>
+      <text x="152" y="138" font-size="8.5" font-weight="700" text-anchor="middle" fill="#111">Stage 2</text>
+      <text x="228" y="138" font-size="8.5" font-weight="700" text-anchor="middle" fill="#111">Stage 3</text>
+      <text x="302" y="138" font-size="8.5" font-weight="700" text-anchor="middle" fill="#111">Stage 4–5</text>
+      <text x="315" y="96" font-size="8.5" font-weight="700" fill="#111">CBR / CDR</text>
+      <text x="292" y="24" font-size="8.5" font-weight="700" fill="#111">Total Pop.</text>
+    </svg>`
+  },
+  {
+    id: "cat5",
+    num: "Category 05",
+    group: "physical",
+    title: "Distribution &amp; Thematic Maps",
+    prepare: "Spatial variation across regions using choropleth shading, isolines, dots, or regional outlines.",
+    examples: "Indian rainfall distribution, population density, soil types, industrial belts, seismic zones, agricultural regions.",
+    checklist: [
+      "Draw a clean outline map with North arrow, neatline box, and concise title.",
+      "Use 3–4 distinct hatching patterns (cross-hatch, dots, diagonal lines) + key box.",
+      "Keep labels horizontal and never obscure key coastlines or river systems."
+    ],
+    links: [
+      { label: "Unit 17 · Geography of India (431–465)", href: "regional_india_geography_3d_maps.html" },
+      { label: "Unit 13 · Choropleth &amp; Isopleth (346–354)", href: "cartography_3d_maps.html" }
+    ],
+    svg: `<svg viewBox="0 0 360 150" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="diagHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="6" stroke="#111" stroke-width="1.3"/>
+        </pattern>
+        <pattern id="dotPat" width="6" height="6" patternUnits="userSpaceOnUse">
+          <circle cx="3" cy="3" r="1.1" fill="#111"/>
+        </pattern>
+      </defs>
+      <rect width="360" height="150" fill="#fff"/>
+      <rect x="18" y="14" width="212" height="122" fill="#fff" stroke="#111" stroke-width="1.6"/>
+      <polygon points="34,34 114,28 122,76 42,84" fill="url(#diagHatch)" stroke="#111" stroke-width="1.5"/>
+      <polygon points="114,28 208,32 214,82 122,76" fill="url(#dotPat)" stroke="#111" stroke-width="1.5"/>
+      <polygon points="42,84 122,76 196,122 52,124" fill="#fff" stroke="#111" stroke-width="1.5"/>
+      <line x1="210" y1="24" x2="210" y2="42" stroke="#111" stroke-width="1.6"/>
+      <polygon points="210,20 206,28 214,28" fill="#111"/>
+      <text x="210" y="52" font-size="8.5" font-weight="700" text-anchor="middle" fill="#111">N</text>
+      <rect x="244" y="26" width="100" height="96" fill="#fff" stroke="#111" stroke-width="1.3"/>
+      <text x="294" y="42" font-size="9.5" font-weight="700" text-anchor="middle" fill="#111">KEY / LEGEND</text>
+      <rect x="254" y="52" width="18" height="12" fill="url(#diagHatch)" stroke="#111"/>
+      <text x="278" y="62" font-size="8.5" fill="#111">High (&gt;200 cm)</text>
+      <rect x="254" y="74" width="18" height="12" fill="url(#dotPat)" stroke="#111"/>
+      <text x="278" y="84" font-size="8.5" fill="#111">Medium</text>
+      <rect x="254" y="96" width="18" height="12" fill="#fff" stroke="#111"/>
+      <text x="278" y="106" font-size="8.5" fill="#111">Arid (&lt;50 cm)</text>
+    </svg>`
+  },
+  {
+    id: "cat6",
+    num: "Category 06",
+    group: "technical",
+    title: "Cartographic Diagrams",
+    prepare: "Map-making geometry, developable surfaces, scale constructions, and relief contours.",
+    examples: "Cylindrical/conical/zenithal projections, plain &amp; diagonal scales, contour profiles, graticules, block diagrams.",
+    checklist: [
+      "Show the tangent developable surface (cylinder, cone, or plane) touching the globe.",
+      "Mark standard parallels, central meridian, and zero-mark subdivisions on scales.",
+      "Use consistent contour intervals and bold index contours."
+    ],
+    links: [
+      { label: "Unit 13 · Scales &amp; Projections (321–340)", href: "cartography_3d_maps.html" },
+      { label: "Unit 13 · Contours &amp; Relief (355–360)", href: "cartography_3d_maps.html" }
+    ],
+    svg: `<svg viewBox="0 0 360 150" xmlns="http://www.w3.org/2000/svg">
+      <rect width="360" height="150" fill="#fff"/>
+      <g transform="translate(88,78)">
+        <circle r="38" fill="none" stroke="#111" stroke-width="1.6"/>
+        <ellipse cx="0" cy="0" rx="38" ry="12" fill="none" stroke="#111" stroke-width="1" stroke-dasharray="3,2"/>
+        <polygon points="0,-64 -52,24 52,24" fill="none" stroke="#111" stroke-width="1.8"/>
+        <text x="0" y="54" font-size="9" font-weight="700" text-anchor="middle" fill="#111">CONICAL PROJECTION</text>
+      </g>
+      <g transform="translate(185,48)">
+        <rect x="0" y="0" width="150" height="18" fill="none" stroke="#111" stroke-width="1.6"/>
+        <rect x="0" y="0" width="30" height="18" fill="#111"/>
+        <rect x="60" y="0" width="30" height="18" fill="#111"/>
+        <rect x="120" y="0" width="30" height="18" fill="#111"/>
+        <text x="0" y="32" font-size="8.5" font-weight="700" fill="#111">10</text>
+        <text x="30" y="32" font-size="8.5" font-weight="700" fill="#111">0</text>
+        <text x="60" y="32" font-size="8.5" font-weight="700" fill="#111">10</text>
+        <text x="90" y="32" font-size="8.5" font-weight="700" fill="#111">20</text>
+        <text x="120" y="32" font-size="8.5" font-weight="700" fill="#111">30 km</text>
+        <text x="75" y="56" font-size="9" font-weight="700" text-anchor="middle" fill="#111">LINEAR / PLAIN SCALE</text>
+      </g>
+    </svg>`
+  },
+  {
+    id: "cat7",
+    num: "Category 07",
+    group: "technical",
+    title: "Technical &amp; Analytical Diagrams",
+    prepare: "Field instruments, satellite/sensor geometry, and spatial GIS analytical pipelines.",
+    examples: "Total station, dumpy level, GNSS 3-segment structure, remote sensing EMR path, GIS layer overlay &amp; buffering.",
+    checklist: [
+      "Trace signal/ray paths cleanly (incident solar EMR, reflected/backscattered beam).",
+      "Stack GIS layers in isometric perspective to show multi-criteria overlay.",
+      "Label key instrument parts (alidade, prism, EDM emitter, ground control points)."
+    ],
+    links: [
+      { label: "Unit 14 · Surveying &amp; GNSS (361–378)", href: "surveying_techniques_3d_maps.html" },
+      { label: "Unit 15 · Remote Sensing (379–406)", href: "remote_sensing_3d_maps.html" },
+      { label: "Unit 16 · GIS Overlay &amp; DEM (407–430)", href: "gis_3d_maps.html" }
+    ],
+    svg: `<svg viewBox="0 0 360 150" xmlns="http://www.w3.org/2000/svg">
+      <rect width="360" height="150" fill="#fff"/>
+      <g transform="translate(36,18)">
+        <polygon points="30,10 130,10 105,36 5,36" fill="#fff" stroke="#111" stroke-width="1.6"/>
+        <text x="68" y="27" font-size="8.5" font-weight="700" text-anchor="middle" fill="#111">ROADS (Vector)</text>
+        <polygon points="30,44 130,44 105,70 5,70" fill="#fff" stroke="#111" stroke-width="1.6"/>
+        <text x="68" y="61" font-size="8.5" font-weight="700" text-anchor="middle" fill="#111">SOILS (Polygon)</text>
+        <polygon points="30,78 130,78 105,104 5,104" fill="#fff" stroke="#111" stroke-width="1.6"/>
+        <text x="68" y="95" font-size="8.5" font-weight="700" text-anchor="middle" fill="#111">DEM (Raster)</text>
+        <text x="68" y="122" font-size="9" font-weight="700" text-anchor="middle" fill="#111">GIS LAYER OVERLAY</text>
+      </g>
+      <g transform="translate(210,16)">
+        <rect x="44" y="8" width="44" height="16" fill="#111"/>
+        <line x1="20" y1="16" x2="44" y2="16" stroke="#111" stroke-width="3"/>
+        <line x1="88" y1="16" x2="112" y2="16" stroke="#111" stroke-width="3"/>
+        <line x1="66" y1="24" x2="36" y2="96" stroke="#111" stroke-width="1.5" stroke-dasharray="4,3"/>
+        <line x1="66" y1="24" x2="96" y2="96" stroke="#111" stroke-width="1.5" stroke-dasharray="4,3"/>
+        <path d="M16,102 Q66,86 116,102" fill="none" stroke="#111" stroke-width="2"/>
+        <text x="66" y="124" font-size="9" font-weight="700" text-anchor="middle" fill="#111">GNSS / SENSOR SWATH</text>
+      </g>
+    </svg>`
+  },
+  {
+    id: "cat8",
+    num: "Category 08",
+    group: "human",
+    title: "Comparative Diagrams",
+    prepare: "Side-by-side visual contrasts highlighting structural, directional, or functional differences.",
+    examples: "Raster vs Vector data, Cyclone vs Anticyclone, Rural vs Urban settlement, Antecedent vs Superimposed boundary, Frontier vs Boundary.",
+    checklist: [
+      "Split the frame cleanly down the middle with a vertical divider line.",
+      "Keep scale, orientation, and label alignment parallel across both halves.",
+      "Add 2–3 crisp contrast callouts underneath each panel."
+    ],
+    links: [
+      { label: "Unit 16 · Raster vs Vector (411)", href: "gis_3d_maps.html" },
+      { label: "Unit 2 · Cyclone vs Anticyclone", href: "climatology_3d_maps.html" },
+      { label: "Unit 8 · Rural-Urban Continuum (225)", href: "settlement_geography_3d_maps.html" }
+    ],
+    svg: `<svg viewBox="0 0 360 150" xmlns="http://www.w3.org/2000/svg">
+      <rect width="360" height="150" fill="#fff"/>
+      <line x1="180" y1="14" x2="180" y2="136" stroke="#111" stroke-width="1.5" stroke-dasharray="5,3"/>
+      <g transform="translate(46,24)">
+        <rect x="0" y="0" width="88" height="88" fill="none" stroke="#111" stroke-width="1.6"/>
+        <line x1="22" y1="0" x2="22" y2="88" stroke="#111" stroke-width="1"/>
+        <line x1="44" y1="0" x2="44" y2="88" stroke="#111" stroke-width="1"/>
+        <line x1="66" y1="0" x2="66" y2="88" stroke="#111" stroke-width="1"/>
+        <line x1="0" y1="22" x2="88" y2="22" stroke="#111" stroke-width="1"/>
+        <line x1="0" y1="44" x2="88" y2="44" stroke="#111" stroke-width="1"/>
+        <line x1="0" y1="66" x2="88" y2="66" stroke="#111" stroke-width="1"/>
+        <rect x="22" y="22" width="22" height="22" fill="#111"/>
+        <rect x="44" y="44" width="22" height="22" fill="#111"/>
+        <text x="44" y="108" font-size="9.5" font-weight="700" text-anchor="middle" fill="#111">RASTER (Grid Cells)</text>
+      </g>
+      <g transform="translate(226,24)">
+        <rect x="0" y="0" width="88" height="88" fill="none" stroke="#111" stroke-width="1.6"/>
+        <polygon points="16,66 36,18 72,30 62,72" fill="none" stroke="#111" stroke-width="1.8"/>
+        <circle cx="16" cy="66" r="3" fill="#111"/>
+        <circle cx="36" cy="18" r="3" fill="#111"/>
+        <circle cx="72" cy="30" r="3" fill="#111"/>
+        <circle cx="62" cy="72" r="3" fill="#111"/>
+        <text x="44" y="108" font-size="9.5" font-weight="700" text-anchor="middle" fill="#111">VECTOR (Vertices)</text>
+      </g>
+    </svg>`
+  }
+];
+
+const UNITS = [
+  { unit: "Unit 1", range: "01–40", title: "Geomorphology", desc: "40 landform & crustal models", href: "geomorphology_3d_maps.html" },
+  { unit: "Unit 2", range: "41–85", title: "Climatology", desc: "45 atmospheric & climate models", href: "climatology_3d_maps.html" },
+  { unit: "Unit 3", range: "86–112", title: "Oceanography", desc: "27 marine & ocean floor models", href: "oceanography_3d_maps.html" },
+  { unit: "Unit 4", range: "113–145", title: "Biogeography", desc: "33 ecosystem & biodiversity models", href: "biogeography_3d_maps.html" },
+  { unit: "Unit 5", range: "146–166", title: "Environmental Geography", desc: "21 environment & sustainability models", href: "environmental_geography_3d_maps.html" },
+  { unit: "Unit 6", range: "167–190", title: "Population Geography", desc: "24 demographic & migration models", href: "population_geography_3d_maps.html" },
+  { unit: "Unit 8", range: "216–232", title: "Settlement Geography", desc: "17 rural, hierarchy & fringe models", href: "settlement_geography_3d_maps.html" },
+  { unit: "Unit 9", range: "233–258", title: "Urban Geography", desc: "26 urban structure, bid-rent & smart city models", href: "urban_geography_3d_maps.html" },
+  { unit: "Unit 10", range: "259–280", title: "Economic Geography", desc: "22 industrial, trade & network models", href: "economic_geography_3d_maps.html" },
+  { unit: "Unit 11", range: "281–300", title: "Agricultural Geography", desc: "20 Von Thünen, Boserup & farming models", href: "agricultural_geography_3d_maps.html" },
+  { unit: "Unit 12", range: "301–320", title: "Political Geography & Geopolitics", desc: "20 Heartland, Rimland & boundary models", href: "political_geography_3d_maps.html" },
+  { unit: "Unit 13", range: "321–360", title: "Cartography", desc: "40 scales, projections & relief models", href: "cartography_3d_maps.html" },
+  { unit: "Unit 14", range: "361–378", title: "Surveying Techniques", desc: "18 field survey, levelling & GNSS models", href: "surveying_techniques_3d_maps.html" },
+  { unit: "Unit 15", range: "379–406", title: "Remote Sensing", desc: "28 EMR, sensor, NDVI & LiDAR models", href: "remote_sensing_3d_maps.html" },
+  { unit: "Unit 16", range: "407–430", title: "Geographic Information System (GIS)", desc: "24 raster, vector, overlay & DEM models", href: "gis_3d_maps.html" },
+  { unit: "Unit 17", range: "431–465", title: "Regional Geography & India", desc: "35 physiography, monsoon & India models", href: "regional_india_geography_3d_maps.html" },
+  { unit: "Unit 18", range: "466–480", title: "Disaster Management & Applied Geography", desc: "15 hazard, early warning & GIS risk models", href: "disaster_management_3d_maps.html" }
+];
+
+const STORAGE_KEY = "geo_exam_diag_mastered_v1";
+let mastered = new Set();
+try {
+  mastered = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
+} catch (e) { /* storage blocked or corrupt: start empty */ }
+let activeFilter = "all";
+let searchQuery = "";
+
+function saveMastered() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([...mastered]));
+  } catch (e) { /* storage blocked: progress lasts until the page closes */ }
+}
+
+function updateProgress() {
+  const count = mastered.size;
+  const pct = Math.round((count / CATEGORIES.length) * 100);
+  document.getElementById("progText").textContent = `${count} / ${CATEGORIES.length} Mastered`;
+  document.getElementById("progFill").style.width = `${pct}%`;
+}
+
+function renderCards() {
+  const grid = document.getElementById("cardsGrid");
+  const q = searchQuery.trim().toLowerCase();
+  const filtered = CATEGORIES.filter(c => {
+    if (activeFilter === "pending" && mastered.has(c.id)) return false;
+    if (activeFilter !== "all" && activeFilter !== "pending" && c.group !== activeFilter) return false;
+    if (!q) return true;
+    return (c.title + " " + c.prepare + " " + c.examples + " " + c.checklist.join(" ")).toLowerCase().includes(q);
+  });
+
+  grid.innerHTML = filtered.map(c => {
+    const isDone = mastered.has(c.id);
+    return `
+      <article class="card ${isDone ? "mastered" : ""}">
+        <div class="card-top">
+          <div>
+            <span class="cat-num">${c.num}</span>
+            <h3>${c.title}</h3>
+          </div>
+          <button class="check-btn ${isDone ? "done" : ""}" data-id="${c.id}">
+            ${isDone ? "✓ Mastered" : "Mark Mastered"}
+          </button>
+        </div>
+        <div class="svg-frame">${c.svg}</div>
+        <div class="card-body">
+          <div class="meta-block">
+            <div class="meta-label">What to Prepare</div>
+            <div>${c.prepare}</div>
+          </div>
+          <div class="meta-block">
+            <div class="meta-label">Important Exam Examples</div>
+            <div>${c.examples}</div>
+          </div>
+          <div class="meta-block">
+            <div class="meta-label">CUET PG &amp; UPSC Drawing Checklist</div>
+            <ul class="checklist">${c.checklist.map(i => `<li>${i}</li>`).join("")}</ul>
+          </div>
+          <div class="model-tags">
+            ${c.links.map(l => `<a class="mtag" href="${l.href}">${l.label}</a>`).join("")}
+          </div>
+        </div>
+      </article>
+    `;
+  }).join("") || `<p style="color:var(--muted);padding:12px;">No diagram categories match your current filter.</p>`;
+
+  grid.querySelectorAll(".check-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.id;
+      if (mastered.has(id)) mastered.delete(id);
+      else mastered.add(id);
+      saveMastered();
+      updateProgress();
+      renderCards();
+    });
+  });
+}
+
+function renderHub() {
+  const hub = document.getElementById("hubGrid");
+  hub.innerHTML = UNITS.map(u => `
+    <a class="unit-card" href="${u.href}">
+      <div class="unit-top">
+        <span>${u.unit}</span>
+        <span class="unit-range">Models ${u.range}</span>
+      </div>
+      <h4>${u.title}</h4>
+      <p>${u.desc}</p>
+    </a>
+  `).join("");
+}
+
+document.getElementById("searchInput").addEventListener("input", e => {
+  searchQuery = e.target.value;
+  renderCards();
+});
+
+document.getElementById("filterPills").addEventListener("click", e => {
+  const btn = e.target.closest(".pill");
+  if (!btn) return;
+  document.querySelectorAll(".pill").forEach(p => p.classList.remove("active"));
+  btn.classList.add("active");
+  activeFilter = btn.dataset.filter;
+  renderCards();
+});
+
+renderCards();
+renderHub();
+updateProgress();
+</script>
+</body>
+</html>

@@ -1,0 +1,2261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>3D Interactive Surveying Techniques Atlas (18 Models · 361–378)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden;
+      font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+      background: #F9FAFB; color: #1E293B; user-select: none;
+    }
+    #canvas-container {
+      position: relative; width: 100%; height: 100%; overflow: hidden;
+      background: linear-gradient(180deg, #A7D8FF 0%, #D9EEFF 48%, #F5E6D3 100%);
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    #labels-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .pin-label {
+      position: absolute; transform: translate(-50%, -100%);
+      pointer-events: auto; cursor: pointer;
+      background: rgba(249, 250, 251, 0.95); backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(107, 175, 93, 0.72); color: #1E293B;
+      font-family: 'Poppins', sans-serif; font-size: 11px; font-weight: 600;
+      padding: 4px 10px; border-radius: 9999px; white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(30, 41, 59, 0.14);
+      transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+    }
+    .pin-label:hover { transform: translate(-50%, -108%) scale(1.06); border-color: #6BAF5D; background: #ffffff; }
+    .pin-label.active {
+      background: #6BAF5D; color: #ffffff; border-color: #46823b;
+      box-shadow: 0 8px 20px rgba(107, 175, 93, 0.45); z-index: 5;
+    }
+    .pin-label.active::after { border-color: #46823b transparent transparent transparent; }
+    .pin-label::after {
+      content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
+      border-width: 5px 4px 0 4px; border-style: solid;
+      border-color: rgba(107, 175, 93, 0.8) transparent transparent transparent;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(181, 122, 78, 0.28); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(181, 122, 78, 0.48); }
+    input[type="range"] { accent-color: #6BAF5D; }
+    #case-diagram-container svg, #diagram-modal-body svg { width: 100%; height: 100%; max-height: 100%; display: block; }
+    @keyframes mapPulse { 0% { r: 4; opacity: 0.9; } 100% { r: 12; opacity: 0; } }
+    .map-pulse { animation: mapPulse 1.8s ease-out infinite; }
+    /* Unified Mobile & Desktop Responsive Stylesheet for 3D Geography Atlases */
+/* =====================================================================
+       UNIFIED MOBILE & CROSS-DEVICE RESPONSIVE CSS (PHONES, TABLETS, DESKTOP)
+       ===================================================================== */
+    html, body {
+      height: 100dvh;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      height: 100dvh !important;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    #canvas-container, #canvas-container canvas {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    #info-panel, #topic-list, #mcq-modal .overflow-y-auto {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Tablet & Phone Drawer Adjustments */
+    @media (max-width: 1023px) {
+      #sidebar {
+        width: min(84vw, 310px);
+        max-width: 88vw;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+    }
+
+    /* Phone Portrait & Narrow Screens (< 768px) */
+    @media (max-width: 767px) {
+      header {
+        height: auto !important;
+        min-height: 3.25rem;
+        padding: 0.45rem 0.65rem !important;
+        gap: 0.4rem !important;
+      }
+      header > div:last-child {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        max-width: 58vw;
+        padding-bottom: 1px;
+      }
+      header > div:last-child::-webkit-scrollbar { display: none; }
+      header button {
+        min-height: 34px;
+        min-width: 34px;
+        flex-shrink: 0;
+      }
+      #topic-title {
+        font-size: 0.82rem !important;
+        max-width: 36vw;
+      }
+      #topic-badge {
+        font-size: 9px !important;
+        padding: 2px 7px !important;
+      }
+      /* Compact horizontally scrollable subtype pills */
+      #subtype-bar {
+        top: 0.5rem !important;
+        left: 0.5rem !important;
+        right: 6.8rem !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+      }
+      #subtype-bar::-webkit-scrollbar { display: none; }
+      #subtype-bar button {
+        white-space: nowrap;
+        font-size: 10.5px !important;
+        padding: 5px 10px !important;
+      }
+      /* Study Notes & Feature Note Card become clean mobile panels */
+      #info-panel, #feature-note-card {
+        width: calc(100vw - 1.25rem) !important;
+        max-width: calc(100vw - 1.25rem) !important;
+        max-height: 56dvh !important;
+        border-radius: 1rem !important;
+        padding: 0.75rem !important;
+      }
+      #case-diagram-container {
+        height: 7.5rem !important;
+      }
+      #example-map-container {
+        height: 6.25rem !important;
+      }
+      /* Compact 3D feature name tags for smaller screens */
+      .pin-label {
+        font-size: 9.5px !important;
+        padding: 3px 8px !important;
+        max-width: 44vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      /* Bottom process slider & legend bar with safe-area padding */
+      #canvas-container > div.absolute.bottom-3 {
+        bottom: max(0.5rem, env(safe-area-inset-bottom, 0.5rem)) !important;
+        left: 0.5rem !important;
+        right: 0.5rem !important;
+        gap: 0.4rem !important;
+      }
+      #canvas-container > div.absolute.bottom-3 > div:first-child {
+        padding: 0.5rem 0.75rem !important;
+        border-radius: 1rem !important;
+      }
+      #legend-panel {
+        max-width: calc(100vw - 1rem) !important;
+        width: 100%;
+        padding: 0.55rem 0.75rem !important;
+      }
+      /* Touch-friendly MCQ & Diagram Modals */
+      #mcq-modal, #diagram-modal {
+        padding: 0.5rem !important;
+        align-items: flex-end !important;
+      }
+      #mcq-modal > div, #diagram-modal > div {
+        max-height: 92dvh !important;
+        border-radius: 1.25rem 1.25rem 0.85rem 0.85rem !important;
+      }
+      #mcq-options button {
+        padding: 0.65rem 0.75rem !important;
+        min-height: 44px;
+      }
+    }
+
+  </style>
+</head>
+<body class="flex h-screen w-screen overflow-hidden bg-[#F9FAFB] text-slate-800">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 z-30 bg-slate-900/35 backdrop-blur-sm hidden lg:hidden"></div>
+
+  <!-- Sidebar Navigation -->
+  <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 sm:w-80 bg-[#F9FAFB] border-r border-[#E7DEC8] flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-sm">
+    <div class="p-4 border-b border-[#EFE6D5] flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-[#6BAF5D] text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="ruler" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h1 class="text-sm font-bold tracking-tight text-slate-900 leading-tight">SurveyAtlas 3D</h1>
+          <p class="text-[11px] text-[#B57A4E] font-medium">18 Surveying Models (361–378)</p>
+        </div>
+      </div>
+      <button id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-full text-slate-500 hover:text-slate-900 hover:bg-[#F5E6D3]" aria-label="Close menu">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Search Filter -->
+    <div class="p-3 border-b border-[#EFE6D5]">
+      <div class="relative">
+        <i data-lucide="search" class="w-3.5 h-3.5 text-[#B57A4E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input id="topic-search" type="text" placeholder="Search 18 surveying models..." class="w-full bg-[#F5E6D3]/55 border border-[#E5D4BD] rounded-full pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-500 focus:outline-none focus:border-[#6BAF5D] focus:bg-white transition-colors" />
+      </div>
+    </div>
+
+    <!-- Topic List -->
+    <a href="index.html" style="display:block;margin:8px 12px 0;padding:8px 12px;border-radius:12px;background:#F5E6D3;color:#7c4d2b;text-decoration:none;flex:none;font:600 12px Poppins,system-ui,sans-serif">← All subjects</a>
+    <nav id="topic-list" class="flex-1 overflow-y-auto p-2.5 space-y-3"></nav>
+    <div class="px-4 py-2.5 border-t border-[#EFE6D5] bg-[#F5E6D3]/35 text-[10.5px] text-slate-600 flex items-center justify-between gap-2 shrink-0">
+      <span class="font-semibold text-[#7c4d2b] truncate">Founded by Ankush Singh Adhikari</span>
+      <span class="text-slate-500 shrink-0">&copy; 2026</span>
+    </div>
+  </aside>
+
+  <!-- Main 3D Viewport Area -->
+  <main class="flex-1 flex flex-col min-w-0 h-full relative">
+
+    <!-- Top Header Bar -->
+    <header class="h-14 shrink-0 px-3 sm:px-5 bg-[#F9FAFB]/95 backdrop-blur border-b border-[#E7DEC8] flex items-center justify-between gap-2 z-20">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="open-sidebar-btn" class="lg:hidden p-2 rounded-full bg-[#F5E6D3] text-slate-700 hover:bg-[#ead4b8] shrink-0" aria-label="Open menu">
+          <i data-lucide="menu" class="w-4 h-4"></i>
+        </button>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="topic-badge" class="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#6BAF5D]/15 text-[#46823b] border border-[#6BAF5D]/35 shrink-0">361 / 378</span>
+            <h2 id="topic-title" class="text-sm sm:text-base font-bold text-slate-900 truncate">Chain Surveying</h2>
+          </div>
+          <p id="topic-subtitle" class="text-[11px] text-slate-500 truncate hidden sm:block">Baseline, chain line, tie line and offsets</p>
+        </div>
+      </div>
+
+      <!-- Quick Controls -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="prev-topic-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 flex items-center justify-center shadow-sm transition-colors" title="Previous model">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i><span class="sr-only">Prev</span>
+        </button>
+        <button id="next-topic-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 flex items-center justify-center shadow-sm transition-colors" title="Next model">
+          <i data-lucide="arrow-right" class="w-4 h-4"></i><span class="sr-only">Next</span>
+        </button>
+        <div class="w-px h-5 bg-[#E7DEC8] mx-1 hidden sm:block"></div>
+        <button id="open-mcq-btn" class="px-3.5 py-1.5 rounded-full bg-[#B57A4E] hover:bg-[#9c663e] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors" title="Practice CUET PG & UPSC PYQs">
+          <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i>
+          <span>MCQs</span>
+        </button>
+        <button id="toggle-labels-btn" class="px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle 3D feature labels">
+          <i data-lucide="tag" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Labels</span>
+        </button>
+        <button id="toggle-wireframe-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#6BAF5D]/40 text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle wireframe">
+          <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Mesh</span>
+        </button>
+        <button id="toggle-autorotate-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle smooth auto-rotation">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Spin</span>
+        </button>
+        <button id="reset-camera-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Reset 3D camera">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Reset</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 3D Canvas & Overlays -->
+    <div id="canvas-container" class="flex-1">
+      <div id="labels-layer"></div>
+
+      <!-- Subtype / Stage Selector Pills -->
+      <div id="subtype-bar" class="absolute top-3 left-3 right-3 sm:right-auto z-10 flex flex-wrap gap-1.5 pointer-events-auto"></div>
+
+      <!-- Info Drawer Toggle & Panel -->
+      <div class="absolute top-3 right-3 z-10 flex flex-col items-end gap-2 max-w-xs sm:max-w-sm">
+        <button id="toggle-info-btn" class="px-3 py-1.5 rounded-full bg-[#F9FAFB]/95 backdrop-blur border border-[#E2D6C3] hover:border-[#6BAF5D] text-xs font-semibold text-slate-700 flex items-center gap-1.5 shadow-md transition-colors">
+          <i data-lucide="book-open" class="w-3.5 h-3.5 text-[#6BAF5D]"></i>
+          <span>Study Notes</span>
+        </button>
+        <div id="feature-note-card" class="hidden w-72 sm:w-80 bg-[#F5E6D3]/95 backdrop-blur-md border-2 border-[#6BAF5D] rounded-2xl p-3.5 shadow-xl text-xs space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#6BAF5D] animate-pulse"></span>
+              <h4 id="feature-note-title" class="font-bold text-slate-900 text-xs">Selected Feature</h4>
+            </div>
+            <button id="close-feature-note" class="p-1 rounded-full hover:bg-white/70 text-slate-600" title="Clear highlight">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <p id="feature-note-body" class="text-slate-700 leading-relaxed"></p>
+        </div>
+        <div id="info-panel" class="hidden w-72 sm:w-80 max-h-[72vh] overflow-y-auto bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl p-3.5 shadow-xl text-xs space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <h3 id="info-heading" class="font-bold text-slate-900 text-sm">Chain Surveying</h3>
+            <span id="info-category" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F5E6D3] text-[#8d5b34] shrink-0">Chain, Plane Table & Traverse</span>
+          </div>
+          <!-- 2D Classic B&W Textbook Ink Diagram -->
+          <div class="rounded-xl bg-white border border-[#E7DEC8] overflow-hidden shadow-xs">
+            <div class="px-2.5 py-1 bg-[#F5E6D3]/55 border-b border-[#EFE6D5] flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34]">2D Textbook Ink Diagram</span>
+              <div class="flex items-center gap-2">
+                <button id="replay-diagram-btn" class="text-[10px] font-semibold text-[#B57A4E] hover:text-[#8d5b34] flex items-center gap-1" title="Replay step-by-step ink drawing">
+                  <i data-lucide="pen-tool" class="w-3 h-3"></i>
+                  <span>Draw</span>
+                </button>
+                <button id="expand-diagram-btn" class="text-[10px] font-semibold text-[#6BAF5D] hover:text-[#46823b] flex items-center gap-1" title="Enlarge diagram">
+                  <i data-lucide="maximize-2" class="w-3 h-3"></i>
+                  <span>Zoom</span>
+                </button>
+              </div>
+            </div>
+            <div id="case-diagram-container" class="w-full h-40 flex items-center justify-center p-1.5 bg-white"></div>
+          </div>
+          <!-- Real-World Example + Vector Location Map -->
+          <div class="rounded-xl bg-white border border-[#E7DEC8] overflow-hidden shadow-xs">
+            <div class="px-2.5 py-1 bg-[#F5E6D3]/55 border-b border-[#EFE6D5] flex items-center justify-between gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34] flex items-center gap-1">
+                <i data-lucide="map-pin" class="w-3 h-3 text-[#6BAF5D]"></i>
+                World Example
+              </span>
+              <span id="example-place-tag" class="text-[10px] font-semibold text-slate-700 truncate"></span>
+            </div>
+            <div id="example-map-container" class="w-full h-28 bg-[#dbeefe] relative flex items-center justify-center overflow-hidden"></div>
+            <p id="example-note" class="px-2.5 py-1.5 text-[10.5px] text-slate-600 bg-[#F9FAFB] border-t border-[#EFE6D5] leading-snug"></p>
+          </div>
+          <p id="info-description" class="text-slate-600 leading-relaxed"></p>
+          <div id="info-stage-note" class="rounded-xl px-2.5 py-2 bg-[#F5E6D3]/50 border border-[#E7DEC8] text-[10.5px] text-slate-700 leading-snug"></div>
+          <div id="info-terms" class="pt-2 border-t border-[#EFE6D5] flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Control Bar -->
+      <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pointer-events-none">
+        <div class="pointer-events-auto bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl px-4 py-2.5 flex items-center gap-3 shadow-lg max-w-md w-full sm:w-auto flex-1">
+          <button id="play-pause-btn" class="w-9 h-9 rounded-full bg-[#6BAF5D] hover:bg-[#5ca04f] text-white flex items-center justify-center shrink-0 shadow-sm transition-colors" title="Play / Pause live surveying process">
+            <i data-lucide="pause" class="w-4 h-4 fill-current"></i>
+          </button>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between text-[11px] mb-1 gap-2">
+              <span id="slider-label" class="font-semibold text-slate-700 truncate">Process Evolution</span>
+              <span id="slider-value" class="font-semibold text-[#6BAF5D] shrink-0">65% · Stage 2</span>
+            </div>
+            <input id="process-slider" type="range" min="0" max="100" value="65" class="w-full h-1.5 bg-[#E7DEC8] rounded-lg cursor-pointer" />
+          </div>
+        </div>
+
+        <div class="pointer-events-auto flex flex-col items-end gap-2">
+          <!-- Interactive Map Legend -->
+          <div id="legend-wrapper" class="flex flex-col items-end gap-1.5">
+            <div id="legend-panel" class="hidden bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl px-3.5 py-2.5 shadow-lg max-w-[260px] sm:max-w-xs">
+              <div class="flex items-center justify-between gap-3 mb-1.5 pb-1 border-b border-[#EFE6D5]">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34] flex items-center gap-1.5">
+                  <i data-lucide="layers" class="w-3 h-3 text-[#6BAF5D]"></i>
+                  Map Legend
+                </span>
+                <button id="toggle-legend-btn" class="text-[10px] font-semibold text-slate-500 hover:text-slate-900">Hide</button>
+              </div>
+              <div id="legend-items" class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] text-slate-700"></div>
+            </div>
+            <button id="show-legend-btn" class="px-3 py-1 rounded-full bg-[#F9FAFB]/95 border border-[#E7DEC8] hover:border-[#6BAF5D] text-[11px] font-semibold text-slate-700 shadow-md flex items-center gap-1.5">
+              <i data-lucide="layers" class="w-3 h-3 text-[#6BAF5D]"></i>
+              <span>Legend</span>
+            </button>
+          </div>
+
+          <div class="hidden md:flex items-center gap-2 bg-[#F9FAFB]/90 backdrop-blur border border-[#E7DEC8] rounded-full px-3.5 py-1.5 text-[11px] font-medium text-slate-600 shadow-md">
+            <i data-lucide="mouse" class="w-3.5 h-3.5 text-[#B57A4E]"></i>
+            <span>Drag to orbit · Scroll to zoom · Right-drag to pan</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CUET PG & UPSC MCQ Practice Modal -->
+    <div id="mcq-modal" class="fixed inset-0 z-50 hidden bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+      <div class="bg-[#F9FAFB] border border-[#E7DEC8] rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="px-5 py-4 bg-[#F5E6D3]/60 border-b border-[#E7DEC8] flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-[#B57A4E] text-white flex items-center justify-center shrink-0 shadow-sm">
+              <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-sm sm:text-base font-bold text-slate-900 truncate">CUET PG &amp; UPSC Surveying Techniques PYQs</h3>
+              <p class="text-[11px] text-[#8d5b34] font-medium truncate">Verified CUET PG &amp; UPSC CSE PYQs &amp; practice across all 18 models (361–378)</p>
+            </div>
+          </div>
+          <button id="close-mcq-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-600 flex items-center justify-center shrink-0" aria-label="Close MCQs">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="px-5 py-3 bg-white border-b border-[#EFE6D5] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="mcq-scope-topic" class="px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors">Current Model</button>
+            <button id="mcq-scope-all" class="px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors">All 18 Models</button>
+            <span class="w-px h-4 bg-[#E7DEC8] mx-0.5"></span>
+            <select id="mcq-exam-filter" class="bg-[#F9FAFB] border border-[#E2D6C3] rounded-full px-3 py-1 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#6BAF5D]">
+              <option value="ALL">All Exams</option>
+              <option value="CUET PG">CUET PG Geography</option>
+              <option value="UPSC">UPSC CSE</option>
+              <option value="DATED_PYQ">Verified Dated PYQs Only</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="mcq-score-pill" class="px-2.5 py-1 rounded-full bg-[#6BAF5D]/15 text-[#46823b] font-semibold">Score: 0 / 0</span>
+            <button id="mcq-reset-btn" class="text-[11px] font-medium text-[#B57A4E] hover:underline">Reset</button>
+          </div>
+        </div>
+
+        <div class="p-5 overflow-y-auto flex-1 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span id="mcq-exam-badge" class="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#B57A4E]/15 text-[#8d5b34] border border-[#B57A4E]/30">CUET PG PYQ</span>
+              <span id="mcq-topic-badge" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#A7D8FF]/40 text-sky-900">Chain Surveying</span>
+            </div>
+            <span id="mcq-counter" class="text-xs font-semibold text-slate-500">Question 1 of 3</span>
+          </div>
+
+          <p id="mcq-question" class="text-sm sm:text-[15px] font-semibold text-slate-900 leading-relaxed whitespace-pre-line"></p>
+          <div id="mcq-options" class="space-y-2.5"></div>
+
+          <div id="mcq-explanation" class="hidden rounded-2xl p-4 bg-[#F5E6D3]/55 border border-[#E5D4BD] text-xs space-y-1.5">
+            <div id="mcq-result-heading" class="font-bold text-slate-900">Explanation</div>
+            <p id="mcq-explanation-text" class="text-slate-700 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <div class="px-5 py-3.5 bg-white border-t border-[#EFE6D5] flex items-center justify-between gap-2">
+          <button id="mcq-view-3d-btn" class="px-3.5 py-1.5 rounded-full bg-[#F5E6D3] hover:bg-[#ebd4b7] text-[#7c4d2b] text-xs font-semibold flex items-center gap-1.5 transition-colors">
+            <i data-lucide="box" class="w-3.5 h-3.5"></i>
+            <span>View 3D Model</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <button id="mcq-prev-btn" class="px-3.5 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-semibold transition-colors">Previous</button>
+            <button id="mcq-next-btn" class="px-4 py-1.5 rounded-full bg-[#6BAF5D] hover:bg-[#5b9b4e] text-white text-xs font-semibold transition-colors">Next Question</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Enlarged 2D Diagram Modal -->
+    <div id="diagram-modal" class="fixed inset-0 z-50 hidden bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-[#F9FAFB] border border-[#E7DEC8] rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden">
+        <div class="px-5 py-3.5 bg-[#F5E6D3]/60 border-b border-[#E7DEC8] flex items-center justify-between">
+          <div>
+            <h3 id="diagram-modal-title" class="text-sm sm:text-base font-bold text-slate-900">2D Textbook Ink Diagram</h3>
+            <p class="text-[11px] text-[#8d5b34] font-medium">Classic B&amp;W surveying textbook diagram</p>
+          </div>
+          <button id="close-diagram-modal" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-600 flex items-center justify-center" aria-label="Close diagram">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div id="diagram-modal-body" class="p-4 sm:p-6 bg-white flex items-center justify-center min-h-[280px]"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const TOPICS = [{"id": "361", "num": "361", "title": "Chain Surveying", "category": "Chain, Plane Table & Traverse", "subtypes": ["Baseline, Chain Line & Tie Line", "Perpendicular & Oblique Offsets"], "sliderLabel": "Survey Progression", "sliderUnit": "%", "sliderDefault": 70, "summary": "Chain Surveying is the simplest linear land-surveying method using a 20 m or 30 m metric chain (or Gunter's 66 ft chain) to divide an area into well-conditioned triangles (angles 30°–120°) anchored on a central baseline, check lines, tie lines, and offsets.", "processes": ["Stage 1 (Reconnaissance & Baseline): Select main stations (A, B, C) forming well-conditioned triangles and measure the longest central Baseline accurately.", "Stage 2 (Chain, Tie & Check Lines): Run main chain lines along triangle sides, tie lines to capture interior details, and check lines to verify plotting accuracy.", "Stage 3 (Offsets & Field Book): Measure perpendicular (<15 m, via optical square/cross-staff) or oblique offsets from chain lines to boundaries and record in the field book."], "legend": [{"color": "#DC2626", "label": "Main Baseline & Chain Lines"}, {"color": "#2563EB", "label": "Tie Line & Check Line"}, {"color": "#16A34A", "label": "Perpendicular / Oblique Offsets"}, {"color": "#F59E0B", "label": "Ranging Rods & Main Stations"}], "features": [{"pos": [0.0, -1.6, 0.2], "title": "Baseline (Longest Line)", "note": "Central skeleton line measured twice with high precision to control the entire survey framework."}, {"pos": [-2.8, -1.4, -1.0], "title": "Well-Conditioned Triangle", "note": "No interior angle < 30° or > 120° so plotting intersections remain sharp and error-free."}, {"pos": [2.2, -1.4, 0.8], "title": "Tie Line & Check Line", "note": "Tie line links tie stations to pick up interior detail; check line verifies triangle geometry."}, {"pos": [0.4, -1.2, 2.0], "title": "Lateral Offsets", "note": "Short lateral distances (perpendicular or oblique) locating irregular boundaries from the chain line."}]}, {"id": "362", "num": "362", "title": "Plane Table Surveying", "category": "Chain, Plane Table & Traverse", "subtypes": ["Board, Tripod, Alidade & Plumbing Fork", "Centring, Levelling & Orientation"], "sliderLabel": "Station Setup & Plotting", "sliderUnit": "%", "sliderDefault": 72, "summary": "Plane Table Surveying is a graphical field-surveying technique in which field observations and map plotting occur simultaneously on a drawing sheet mounted on a levelled, centred, and oriented wooden board using an alidade.", "processes": ["Stage 1 (Centring & Levelling): Position the board over the ground peg using a U-shaped plumbing fork with plumb bob, and level it using a spirit level.", "Stage 2 (Orientation): Align the board parallel to its previous meridian using a trough compass (magnetic north) or backsighting along a plotted ray.", "Stage 3 (Sighting & Simultaneous Plotting): Pivot the fiducial edge of the alidade at the plotted station, sight each target through the vane slits, and draw rays directly to scale."], "legend": [{"color": "#B45309", "label": "Drawing Board & Tripod"}, {"color": "#2563EB", "label": "Alidade Sighting Rule"}, {"color": "#DC2626", "label": "Plumbing Fork & Plumb Bob"}, {"color": "#16A34A", "label": "Trough Compass & Spirit Level"}], "features": [{"pos": [0.0, 0.4, 0.0], "title": "Drawing Board & Sheet", "note": "Seasoned pine/teak board (typically 750 × 600 mm) holding the map sheet during live plotting."}, {"pos": [1.4, 0.9, 0.2], "title": "Plain / Telescopic Alidade", "note": "Straightedge with object vane (horsehair) and sight vane (slit) for aligning rays along the fiducial edge."}, {"pos": [0.0, -1.5, 0.0], "title": "Plumbing Fork & Plumb Bob", "note": "Transfers the exact ground station point vertically onto the plotted pin point on the drawing sheet."}, {"pos": [-1.8, 0.7, -0.8], "title": "Trough Compass & Spirit Level", "note": "Trough compass orients the table to Magnetic North; spirit level ensures horizontal plane."}]}, {"id": "363", "num": "363", "title": "Radiation Method", "category": "Chain, Plane Table & Traverse", "subtypes": ["Central Station & Radiating Rays", "Radial Distance Scaling & Polygon Plot"], "sliderLabel": "Radial Sighting Sweep", "sliderUnit": "%", "sliderDefault": 74, "summary": "The Radiation Method is a plane-table technique ideal for small, open areas where all boundary points (A, B, C, D, E) are visible and accessible from a single central instrument station O; rays are drawn outward and scaled by taped distances.", "processes": ["Stage 1 (Single Central Setup): Set up, centre, level, and orient the plane table at station O commanding a clear view of all target corners.", "Stage 2 (Draw Radiating Rays): Pivot the alidade against pin 'o', sight each ranging rod (A–E), and draw thin radiating rays along the fiducial edge.", "Stage 3 (Measure & Scale): Tape ground distances OA, OB, OC, OD, OE, plot them to map scale along each ray, and join a-b-c-d-e to form the plan."], "legend": [{"color": "#DC2626", "label": "Central Instrument Station (O)"}, {"color": "#2563EB", "label": "Radiating Sighting Rays"}, {"color": "#16A34A", "label": "Taped Ground Distances"}, {"color": "#F59E0B", "label": "Plotted Boundary Polygon"}], "features": [{"pos": [0.0, 0.3, 0.0], "title": "Instrument Station O", "note": "Single centrally located setup; eliminates repeated table shifting and orientation errors."}, {"pos": [2.8, -0.5, 1.4], "title": "Radiating Sight Rays", "note": "Rays drawn outward from plotted pin 'o' toward each visible target point on the ground."}, {"pos": [-2.8, -1.2, 1.2], "title": "Chained Radial Distances", "note": "Ground distances OA–OE are measured with a tape and scaled directly onto each ray."}, {"pos": [0.0, -1.5, -2.2], "title": "Closed Boundary Plan", "note": "Connecting the scaled endpoints a-b-c-d-e immediately produces the finished site map."}]}, {"id": "364", "num": "364", "title": "Intersection Method", "category": "Chain, Plane Table & Traverse", "subtypes": ["Two Baseline Stations & Intersecting Rays", "Inaccessible Point Triangulation"], "sliderLabel": "Dual-Station Sighting", "sliderUnit": "%", "sliderDefault": 72, "summary": "The Intersection Method (graphical triangulation) locates distant or inaccessible objects (across rivers, ravines, or hills) by measuring only a single baseline AB and sighting the target from both stations A and B; the ray intersection fixes its position without taping to the object.", "processes": ["Stage 1 (Measure Baseline AB): Choose two intervisible stations A and B, measure AB accurately with a tape, and plot line 'ab' to scale on the sheet.", "Stage 2 (Sight from Station A): Set up at A, backsight B to orient, and draw rays toward all target features (P, Q, R).", "Stage 3 (Shift to B & Intersect): Shift to B, orient by backsighting A, and draw corresponding rays; intersections p, q, r fix each inaccessible point."], "legend": [{"color": "#DC2626", "label": "Measured Baseline (A–B)"}, {"color": "#2563EB", "label": "Rays from Station A"}, {"color": "#16A34A", "label": "Rays from Station B"}, {"color": "#F59E0B", "label": "Fixed Inaccessible Targets (P, Q)"}], "features": [{"pos": [-3.2, -1.3, 1.6], "title": "Station A (First Setup)", "note": "Initial setup where baseline AB is oriented and first set of rays is drawn toward distant targets."}, {"pos": [3.2, -1.3, 1.6], "title": "Station B (Second Setup)", "note": "Oriented by backsighting A; second set of rays intersects rays from A."}, {"pos": [0.0, -1.5, 1.6], "title": "Measured Baseline AB", "note": "Only linear measurement required in the entire method; determines the map scale."}, {"pos": [0.0, 0.2, -2.0], "title": "Intersection Fix (Across River)", "note": "Targets across barriers are located graphically where rays from A and B cross at 30°–120°."}]}, {"id": "365", "num": "365", "title": "Traversing", "category": "Chain, Plane Table & Traverse", "subtypes": ["Closed Traverse & Bowditch Adjustment", "Open Traverse (Corridor / Route Survey)"], "sliderLabel": "Traverse Progression", "sliderUnit": "%", "sliderDefault": 74, "summary": "Traversing connects a series of consecutive survey stations by measuring both the lengths (legs) and directions (bearings or included angles) of each line. Closed traverses form a loop enabling mathematical error checks, whereas open traverses follow linear corridors like highways or rivers.", "processes": ["Stage 1 (Station-to-Station Legs): Measure each traverse leg length (L₁, L₂, ..., Lₙ) and its bearing or included angle sequentially.", "Stage 2 (Latitude & Departure): Compute ΔN = L·cos(θ) and ΔE = L·sin(θ) for every leg; in a closed traverse, ΣΔN = 0 and ΣΔE = 0 ideally.", "Stage 3 (Closing Error Adjustment): Distribute any closing error e = √(ΣΔN² + ΣΔE²) proportionally using Bowditch's (Compass) or Transit Rule."], "legend": [{"color": "#2563EB", "label": "Traverse Survey Legs"}, {"color": "#16A34A", "label": "Survey Stations & Angles"}, {"color": "#DC2626", "label": "Closing Error Vector (e)"}, {"color": "#F59E0B", "label": "Adjusted Closed / Open Path"}], "features": [{"pos": [-3.2, -1.2, 1.4], "title": "Starting Station A", "note": "Origin of the traverse; in a closed loop, the final leg returns to A to reveal closing error."}, {"pos": [0.0, -1.2, -1.8], "title": "Included Angles (2n − 4) × 90°", "note": "Sum of interior angles of an n-sided closed traverse must equal (2n − 4) × 90°."}, {"pos": [3.2, -1.2, 0.4], "title": "Closing Error & Bowditch Rule", "note": "Linear misclosure e is distributed proportionally to each leg's length relative to total perimeter."}, {"pos": [0.0, -1.4, 2.0], "title": "Open Corridor Traverse", "note": "Used for roads, canals, railways, and pipelines where endpoints do not return to the origin."}]}, {"id": "366", "num": "366", "title": "Compass Surveying", "category": "Compass & Levelling", "subtypes": ["Whole Circle Bearing (WCB) & Fore/Back Bearing", "Quadrantal Bearing (RB) & Magnetic Declination"], "sliderLabel": "Azimuth / Bearing Angle", "sliderUnit": "°", "sliderDefault": 62, "summary": "Compass Surveying determines horizontal directions of survey lines relative to the Magnetic Meridian using bearings — either Whole Circle Bearing (0°–360° clockwise from North) or Reduced/Quadrantal Bearing (0°–90° from N or S) — corrected for magnetic declination and local attraction.", "processes": ["Stage 1 (Meridian & Declination): Establish Magnetic North and apply Magnetic Declination (East positive, West negative) to convert Magnetic Bearing to True Bearing.", "Stage 2 (Fore & Back Bearing): Measure Fore Bearing (FB) forward along line AB and Back Bearing (BB) from B to A; free of local attraction, |FB − BB| = 180°.", "Stage 3 (Local Attraction Correction): Detect metallic/magnetic disturbances when |FB − BB| ≠ 180° and adjust affected stations from an unaffected base line."], "legend": [{"color": "#DC2626", "label": "Magnetic North Meridian"}, {"color": "#2563EB", "label": "True North Meridian"}, {"color": "#16A34A", "label": "Fore Bearing (FB) Ray"}, {"color": "#F59E0B", "label": "Back Bearing (BB = FB ± 180°)"}], "features": [{"pos": [0.0, 0.8, -2.4], "title": "True vs Magnetic North", "note": "Horizontal angle between True Meridian and Magnetic Meridian is Magnetic Declination (δ)."}, {"pos": [2.2, -0.8, -1.0], "title": "Whole Circle Bearing (WCB)", "note": "Measured strictly clockwise from North (0° to 360°); used directly in prismatic compasses."}, {"pos": [-2.2, -0.8, 1.4], "title": "Fore & Back Bearing Check", "note": "BB = FB ± 180° (+ if FB < 180°, − if FB > 180°); deviation signals local attraction."}, {"pos": [0.0, -1.4, 2.2], "title": "Quadrantal / Reduced Bearing", "note": "Measured from North or South toward East or West (e.g., N 45° E, S 30° W), never exceeding 90°."}]}, {"id": "367", "num": "367", "title": "Prismatic Compass", "category": "Compass & Levelling", "subtypes": ["Brass Box, Graduated Ring & Reading Prism", "Simultaneous Sighting & Inverted Ring Optics"], "sliderLabel": "Sighting & Ring Rotation", "sliderUnit": "%", "sliderDefault": 68, "summary": "The Prismatic Compass (invented by Charles Schmalcalder, 1812) is a portable magnetic instrument with an aluminium graduated ring attached to the magnetic needle and a 45° reflecting prism, allowing the surveyor to sight a target and read its Whole Circle Bearing simultaneously.", "processes": ["Stage 1 (Needle & Floating Ring): A broad magnetic needle balanced on an agate pivot carries the graduated aluminium ring marked 0°–360° inverted (0° at South).", "Stage 2 (Simultaneous Sighting): Looking through the prism eye-vane slit, align the object-vane horsehair with the ranging rod while the prism reflects the graduations directly underneath.", "Stage 3 (Damping & Lifting Lever): Press the brake pin to steady ring oscillation; folding the object vane actuates the lifting lever to lift the needle off the jewel pivot."], "legend": [{"color": "#D97706", "label": "Brass Compass Box & Agate Pivot"}, {"color": "#2563EB", "label": "Graduated Aluminium Ring (0°–360°)"}, {"color": "#DC2626", "label": "45° Reflecting Prism & Eye Vane"}, {"color": "#16A34A", "label": "Object Vane, Mirror & Horsehair"}], "features": [{"pos": [0.0, 0.2, 0.0], "title": "Agate Pivot & Graduated Ring", "note": "Ring is fixed to the needle (not the box), graduated clockwise with 0° at South and 180° at North."}, {"pos": [0.0, 1.2, 2.3], "title": "45° Reflecting Prism", "note": "Magnifies and erects the inverted ring graduations at the South end for instant WCB reading."}, {"pos": [0.0, 1.5, -2.3], "title": "Object Vane & Horsehair", "note": "Hinged frame with vertical horsehair and adjustable mirror for sighting elevated or depressed objects."}, {"pos": [2.2, 0.0, 0.4], "title": "Brake Pin & Lifting Lever", "note": "Brake pin damps needle swing; lifting lever protects the fine pivot tip during transport."}]}, {"id": "368", "num": "368", "title": "Dumpy Level", "category": "Compass & Levelling", "subtypes": ["Telescope, Bubble Tube & Levelling Head", "Line of Collimation & Staff Reading"], "sliderLabel": "Levelling & Staff Sight", "sliderUnit": "%", "sliderDefault": 70, "summary": "The Dumpy Level (invented by William Gravatt, 1832) is a rugged, compact optical levelling instrument whose telescope is rigidly fixed to its supports, establishing a precise horizontal Line of Collimation via a sensitive spirit bubble tube and three foot-screws to read a graduated levelling staff.", "processes": ["Stage 1 (Temporary Adjustment — Levelling): Rotate the telescope parallel to two foot-screws and turn them inward/outward to centre the bubble, then turn 90° and centre using the third screw.", "Stage 2 (Eliminating Parallax): Focus the eyepiece for crisp diaphragm crosshairs and adjust the focusing screw so the staff image falls exactly on the crosshair plane.", "Stage 3 (Horizontal Line of Sight): Sight the vertical Sopwith/metric levelling staff (4 m folding) and read the graduation cut by the central horizontal crosshair."], "legend": [{"color": "#1E3A8A", "label": "Rigid Telescope & Objective Lens"}, {"color": "#22C55E", "label": "Longitudinal Bubble Tube"}, {"color": "#D97706", "label": "Tribrach & 3 Foot Screws"}, {"color": "#DC2626", "label": "Horizontal Line of Collimation & Staff"}], "features": [{"pos": [-1.8, 1.2, 0.0], "title": "Rigidly Fixed Telescope", "note": "Cannot be detached or rotated in its collars, giving superior stability and fewer permanent adjustments."}, {"pos": [-1.8, 1.85, 0.0], "title": "Spirit Bubble Tube", "note": "Bubble axis is permanently parallel to the Line of Collimation so a centred bubble guarantees level sight."}, {"pos": [-1.8, 0.2, 0.0], "title": "Tribrach & Three Foot-Screws", "note": "Levelling head mounted on tripod allowing rapid horizontal levelling in two perpendicular axes."}, {"pos": [4.2, 0.4, 0.0], "title": "Graduated Levelling Staff", "note": "4 m metric telescopic staff (least count 5 mm) held vertically on the station to read elevation offset."}]}, {"id": "369", "num": "369", "title": "Differential Levelling", "category": "Compass & Levelling", "subtypes": ["BS, IS, FS & Change Point (CP) Leapfrog", "Height of Instrument (HI) vs Rise & Fall"], "sliderLabel": "Levelling Run Progress", "sliderUnit": "%", "sliderDefault": 74, "summary": "Differential (Compound) Levelling determines the elevation difference between distant or hilly points using a chain of level setups linked by Change Points (Turning Points), recording Back Sight (BS), Intermediate Sight (IS), and Fore Sight (FS) readings from a known Benchmark (BM).", "processes": ["Stage 1 (Back Sight on BM): Set up the level and take the first reading (BS) on a Benchmark of known Reduced Level (RL) to compute Height of Instrument: HI = RL_BM + BS.", "Stage 2 (Intermediate & Fore Sights): Take Intermediate Sights (IS) on detail points, then take the final reading before moving (FS) on a stable Change Point (CP): RL_CP = HI − FS.", "Stage 3 (Arithmetic Check): Shift instrument ahead, take a new BS on CP, and verify the booking with ΣBS − ΣFS = Last RL − First RL."], "legend": [{"color": "#16A34A", "label": "Back Sight (BS — Plus Sight)"}, {"color": "#F59E0B", "label": "Intermediate Sight (IS)"}, {"color": "#DC2626", "label": "Fore Sight (FS — Minus Sight)"}, {"color": "#2563EB", "label": "Height of Instrument (HI) Plane"}], "features": [{"pos": [-4.6, -1.2, 0.0], "title": "Benchmark (BM) & Back Sight", "note": "First staff reading taken on a point of known elevation; establishes HI = RL + BS."}, {"pos": [-1.4, -0.5, 0.0], "title": "Intermediate Sight (IS)", "note": "Any staff reading taken between BS and FS from the same setup to capture terrain points."}, {"pos": [1.2, -0.2, 0.0], "title": "Change Point (CP / TP)", "note": "Stable point receiving both an FS from Setup 1 and a BS from Setup 2 to carry elevation forward."}, {"pos": [4.4, 0.6, 0.0], "title": "Arithmetic Check", "note": "Mandatory verification: ΣBS − ΣFS = ΣRise − ΣFall = Last RL − First RL."}]}, {"id": "370", "num": "370", "title": "Contouring by Grid Method", "category": "Contouring & Angular Surveying", "subtypes": ["Square Grid Spot Heights & 3D Surface", "Linear Contour Interpolation Between Nodes"], "sliderLabel": "Contour Interpolation", "sliderUnit": "%", "sliderDefault": 72, "summary": "The Grid (Square) Method is an indirect contouring technique best suited to gentle, open, small-to-medium terrain: the site is divided into uniform squares (5–30 m), spot elevations are levelled at every grid intersection, and contour lines are interpolated linearly between adjacent nodes.", "processes": ["Stage 1 (Lay Out Uniform Grid): Peg out a regular rectangular or square grid (A1–E5) across the project area using tape, ranging rods, and optical square.", "Stage 2 (Determine Spot Heights): Measure Reduced Levels (RL) at every grid corner with a dumpy level or total station and plot the values on the grid plan.", "Stage 3 (Interpolate Contours): Locate exact contour crossings along each grid edge proportionally (d = L × (C − h₁)/(h₂ − h₁)) and connect smooth isolines."], "legend": [{"color": "#64748B", "label": "Surveyed Square Grid Lines"}, {"color": "#2563EB", "label": "Spot-Height Grid Nodes (RL)"}, {"color": "#DC2626", "label": "Interpolated Contour Isolines"}, {"color": "#16A34A", "label": "Terrain Relief Surface"}], "features": [{"pos": [-3.2, -1.0, 2.0], "title": "Grid Intersections (Pegs)", "note": "Regular square spacing (5 m to 30 m) chosen inversely to terrain ruggedness and required scale."}, {"pos": [0.0, 0.8, 0.0], "title": "Spot-Height Elevation Field", "note": "Each grid node stores a levelled Reduced Level (RL), sampling the continuous terrain surface."}, {"pos": [2.2, 0.2, -1.2], "title": "Linear Interpolation", "note": "Assumes uniform slope between adjacent nodes to place contour crossings mathematically."}, {"pos": [-2.0, 0.4, -1.6], "title": "Smooth Contour Isolines", "note": "Equal-elevation curves never cross (except overhangs) and space closer on steeper slopes."}]}, {"id": "371", "num": "371", "title": "Contouring by Cross-section", "category": "Contouring & Angular Surveying", "subtypes": ["Longitudinal Centreline & Cross Profiles", "Strip Contour Plotting for Route Corridors"], "sliderLabel": "Corridor Profile Sweep", "sliderUnit": "%", "sliderDefault": 74, "summary": "Contouring by Cross-Section is an indirect route-surveying method used for narrow linear corridors (highways, railways, canals, pipelines): elevations are levelled along a longitudinal centreline and along perpendicular transverse sections at regular chainages to plot corridor contours and earthwork cut-and-fill.", "processes": ["Stage 1 (Longitudinal Centreline): Peg out the route alignment at uniform chainage intervals (e.g., every 20 m or 50 m) and level the longitudinal profile.", "Stage 2 (Transverse Cross-Sections): Set out perpendicular cross-section lines on both left and right sides of each chainage peg, levelling break-of-slope points.", "Stage 3 (Corridor Contours & Cut/Fill): Interpolate contour points along each cross-section and join equal-elevation points across stations to map the strip topography."], "legend": [{"color": "#DC2626", "label": "Longitudinal Centreline (Chainage)"}, {"color": "#2563EB", "label": "Perpendicular Cross-Sections"}, {"color": "#16A34A", "label": "Corridor Contour Lines"}, {"color": "#F59E0B", "label": "Cut / Fill Earthwork Grade"}], "features": [{"pos": [0.0, -0.8, 0.0], "title": "Longitudinal Profile (L-Section)", "note": "Elevation profile directly along the proposed road, railway, or canal centreline."}, {"pos": [-2.8, -0.4, 1.8], "title": "Transverse Cross-Sections", "note": "Perpendicular ribs spaced at 20–100 m capturing side-hill slopes left and right of centreline."}, {"pos": [2.6, 0.2, -1.4], "title": "Strip Contour Map", "note": "Interpolated contours connecting equal elevations across successive cross-section lines."}, {"pos": [0.0, 0.9, 1.6], "title": "Cut & Fill Optimization", "note": "Cross-sectional areas determine excavation (cut) and embankment (fill) earthwork volumes."}]}, {"id": "372", "num": "372", "title": "Theodolite", "category": "Contouring & Angular Surveying", "subtypes": ["Transit Theodolite (Horizontal & Vertical Circles)", "Face Left / Face Right & Transiting"], "sliderLabel": "Horizontal & Vertical Sweep", "sliderUnit": "°", "sliderDefault": 68, "summary": "A Transit Theodolite is the precision optical instrument of angular surveying, capable of measuring both horizontal angles (0°–360° on the lower/upper plate circle) and vertical elevation/depression angles (on the vertical circle) to 20″ or 1″ accuracy, with a telescope that transits 180° in the vertical plane.", "processes": ["Stage 1 (Centring & Levelling): Centre over the station peg using the optical plummet or plumb bob and level the plate bubble via the three foot-screws.", "Stage 2 (Horizontal Angle — Repetition/Reiteration): Clamp the lower plate, bisect target A (0°00′00″), unclamp upper plate, swing clockwise to B, and read verniers A & B.", "Stage 3 (Vertical Angle & Face-Left/Right): Sight the elevated target in Face Left, transit the telescope 180° and swing 180° for Face Right; averaging cancels collimation and trunnion-axis errors."], "legend": [{"color": "#2563EB", "label": "Horizontal Graduated Circle (Azimuth)"}, {"color": "#DC2626", "label": "Vertical Circle & Trunnion Axis"}, {"color": "#16A34A", "label": "Transiting Optical Telescope"}, {"color": "#F59E0B", "label": "A-Frame Standards & Tribrach"}], "features": [{"pos": [0.0, 1.4, 0.0], "title": "Telescope & Trunnion Axis", "note": "Rotates full 360° vertically (transiting) about the horizontal trunnion axis mounted on A-frame standards."}, {"pos": [0.0, 0.2, 0.0], "title": "Horizontal Circle & Verniers", "note": "Lower & upper horizontal plates with dual diametrically opposite verniers (A & B) eliminating eccentricity."}, {"pos": [1.1, 1.4, 0.0], "title": "Vertical Circle", "note": "Rigidly attached to the telescope to read altitude (+α) or depression (−α) angles."}, {"pos": [0.0, -1.6, 0.0], "title": "Fundamental Axes Alignment", "note": "Vertical axis ⊥ horizontal trunnion axis ⊥ line of collimation for error-free angular work."}]}, {"id": "373", "num": "373", "title": "Total Station", "category": "Contouring & Angular Surveying", "subtypes": ["Integrated EDM + Electronic Theodolite + Prism", "3D Coordinate Computation (E, N, Z)"], "sliderLabel": "EDM Laser & Angle Scan", "sliderUnit": "%", "sliderDefault": 76, "summary": "A Total Station integrates an electronic digital theodolite, a coaxial Electronic Distance Measurement (EDM) unit, and an onboard microprocessor into one instrument, measuring slope distance (S), horizontal angle (θ), and zenith angle (ζ) simultaneously to compute instant 3D coordinates (E, N, Z).", "processes": ["Stage 1 (Station Setup & Backsight): Level over known station (E₀, N₀, Z₀), enter instrument height (HI) and target prism height (HT), and orient to a backsight azimuth.", "Stage 2 (Coaxial EDM & Encoder Readout): Aim at the corner-cube retroreflector prism (or reflectorless wall); infrared EDM measures slope distance S while optical encoders read θ and ζ.", "Stage 3 (Real-Time 3D Reduction): Onboard CPU resolves Horizontal Distance H = S·sin(ζ), ΔZ = S·cos(ζ) + HI − HT, and logs (E, N, Z) directly to GIS/CAD."], "legend": [{"color": "#F59E0B", "label": "Total Station Housing & Microprocessor"}, {"color": "#DC2626", "label": "Coaxial Infrared EDM Laser Beam"}, {"color": "#2563EB", "label": "Corner-Cube Retroreflector Prism"}, {"color": "#16A34A", "label": "Resolved 3D Vector (ΔE, ΔN, ΔZ)"}], "features": [{"pos": [-3.4, 0.9, 0.0], "title": "Coaxial EDM + Electronic Encoders", "note": "Combines phase-shift/pulse infrared distance measurement with 1″–5″ digital angle encoders."}, {"pos": [0.2, 0.9, 0.0], "title": "Slope Distance & Zenith Angle", "note": "Measures slope range S and zenith angle ζ in < 1 second, automatically reducing to horizontal distance."}, {"pos": [3.8, 0.7, 0.0], "title": "Corner-Cube Retroreflector Prism", "note": "Reflects the incident infrared beam strictly parallel back to the Total Station receiver."}, {"pos": [-3.4, -0.4, 1.2], "title": "Onboard Data Collector (E, N, Z)", "note": "Computes Northing, Easting, and Elevation directly and exports DXF/CSV/GIS point clouds."}]}, {"id": "374", "num": "374", "title": "Trilateration", "category": "Geodetic Control & GNSS / EDM", "subtypes": ["Distance-Only Side Network (EDM / Radar)", "Circle-Intersection Geometry & Law of Cosines"], "sliderLabel": "EDM Side Measurements", "sliderUnit": "%", "sliderDefault": 74, "summary": "Trilateration is a horizontal geodetic control method that determines the exact positions of survey stations by measuring ONLY the side lengths of connected triangles (using EDM, laser, or satellite ranging) and computing interior angles via the Law of Cosines.", "processes": ["Stage 1 (Measure All Triangle Sides): Deploy EDM instruments across a network of intervisible control monuments to measure every side length (a, b, c) directly.", "Stage 2 (Compute Angles by Law of Cosines): Derive each interior angle analytically from cos(C) = (a² + b² − c²) / (2ab) without using a theodolite.", "Stage 3 (Circle Intersection & Adjustment): Each new station lies at the intersection of range arcs from two or more known points; redundant diagonals allow least-squares adjustment."], "legend": [{"color": "#DC2626", "label": "EDM-Measured Triangle Sides"}, {"color": "#2563EB", "label": "Range-Circle Intersection Arcs"}, {"color": "#16A34A", "label": "Known Control Monuments"}, {"color": "#F59E0B", "label": "Computed New Station & Angles"}], "features": [{"pos": [-3.6, -1.2, 1.4], "title": "Known Control Point A", "note": "Origin of range arc r₁ measured directly via Electronic Distance Measurement (EDM)."}, {"pos": [3.6, -1.2, 1.4], "title": "Known Control Point B", "note": "Second control point emitting range arc r₂; intersection with r₁ fixes unknown point C."}, {"pos": [0.0, -1.2, -2.0], "title": "Computed Station C", "note": "Position fixed purely from measured distances (a, b, c); angles calculated via Law of Cosines."}, {"pos": [0.0, -0.4, 0.2], "title": "Braced Quadrilateral Network", "note": "Measuring both diagonals adds geometric redundancy for high-order geodetic least-squares adjustment."}]}, {"id": "375", "num": "375", "title": "Triangulation", "category": "Geodetic Control & GNSS / EDM", "subtypes": ["Baseline & Chain of Measured Angles", "Sine-Rule Propagation & Great Arc Network"], "sliderLabel": "Triangulation Chain Growth", "sliderUnit": "%", "sliderDefault": 76, "summary": "Triangulation is the classical geodetic control method (exemplified by the Great Trigonometrical Survey of India) that measures a single high-precision Baseline and ALL interior horizontal angles of a chain of overlapping triangles using a precision theodolite, computing all remaining sides via the Sine Rule.", "processes": ["Stage 1 (Precision Baseline): Measure one flat baseline AB (e.g., with invar tapes/bars) to extreme precision, plus a distant Check Base at the chain's end.", "Stage 2 (Measure All Angles): Occupy every hill-top triangulation pillar with a 1″ theodolite to measure all three interior angles of every well-conditioned triangle (30°–120°).", "Stage 3 (Sine-Rule Propagation): Compute unknown sides sequentially using a/sin(A) = b/sin(B) = c/sin(C), propagating national geodetic coordinates across continents."], "legend": [{"color": "#DC2626", "label": "Measured Geodetic Baseline"}, {"color": "#2563EB", "label": "Theodolite-Measured Angles"}, {"color": "#16A34A", "label": "Computed Triangle Sides (Sine Rule)"}, {"color": "#F59E0B", "label": "Hilltop Triangulation Pillars"}], "features": [{"pos": [-4.6, -1.4, 1.2], "title": "Measured Baseline AB", "note": "Flat-valley baseline measured to millimetre precision; forms the sole scale anchor of the chain."}, {"pos": [-1.4, 0.4, -1.4], "title": "Well-Conditioned Triangles", "note": "Angles kept between 30° and 120° (ideally equilateral ~60°) to minimize Sine-Rule error growth."}, {"pos": [1.8, 0.2, 1.3], "title": "Sine-Rule Propagation", "note": "Each computed side becomes the base for the next triangle: b = c · sin(B) / sin(C)."}, {"pos": [4.6, -1.0, -1.2], "title": "Check Base Verification", "note": "Second measured baseline at the end of the chain verifies cumulative scale accuracy."}]}, {"id": "376", "num": "376", "title": "GPS/GNSS Positioning", "category": "Geodetic Control & GNSS / EDM", "subtypes": ["4-Satellite 3D Trilateration & Pseudorange", "DGPS / RTK Differential Error Correction"], "sliderLabel": "Satellite Lock & Fix", "sliderUnit": "%", "sliderDefault": 76, "summary": "GPS/GNSS Positioning fixes a ground receiver's 3D coordinates (Latitude, Longitude, Altitude) and clock bias (Δt) via satellite trilateration: measuring microwave signal travel times (pseudoranges ρ = c·Δt) from at least 4 Medium Earth Orbit (MEO) satellites simultaneously.", "processes": ["Stage 1 (Pseudorange Measurement): Each satellite broadcasts atomic-clock timestamps and ephemeris; receiver measures signal travel time Δt to compute range ρ = c · Δt.", "Stage 2 (4-Satellite Sphere Intersection): Three satellites narrow location to a 3D point, while the 4th satellite resolves receiver quartz-clock bias (4 unknowns: X, Y, Z, Δt).", "Stage 3 (DGPS / RTK Refinement): A stationary base station at a known monument broadcasts atmospheric/orbital corrections to the rover, tightening accuracy from ~5 m to ~1–2 cm."], "legend": [{"color": "#F59E0B", "label": "GNSS Satellites (MEO ~20,200 km)"}, {"color": "#2563EB", "label": "Microwave Range Spheres / Beams"}, {"color": "#16A34A", "label": "Ground Receiver / Rover"}, {"color": "#DC2626", "label": "Fixed 3D Point (X, Y, Z) & DGPS Base"}], "features": [{"pos": [-3.6, 2.2, -0.8], "title": "4+ Visible Satellites", "note": "Minimum 4 satellites required simultaneously to solve 4 unknowns: X, Y, Z, and receiver clock error Δt."}, {"pos": [3.4, 2.1, 0.8], "title": "Atomic Clock & Pseudorange", "note": "Onboard rubidium/caesium clocks ensure nanosecond precision (1 ns error ≈ 30 cm range error)."}, {"pos": [0.0, -1.2, 0.0], "title": "3D Sphere Intersection", "note": "Intersection of spherical range shells pinpoints the receiver on the WGS-84 ellipsoid."}, {"pos": [2.8, -1.4, 1.4], "title": "DGPS / RTK Base Station", "note": "Cancels ionospheric, tropospheric, and ephemeris errors to achieve centimetre-level surveying accuracy."}]}, {"id": "377", "num": "377", "title": "GPS Three-Segment Structure", "category": "Geodetic Control & GNSS / EDM", "subtypes": ["Space, Control & User Segments Architecture", "6 Orbital Planes & Master Control Uplink Loop"], "sliderLabel": "System Data Loop", "sliderUnit": "%", "sliderDefault": 74, "summary": "The Global Positioning System (GPS) operates through three interdependent segments: the Space Segment (24+ satellites in 6 MEO orbital planes at ~20,200 km, 55° inclination), the Control Segment (Master Control Station, Monitor Stations, Ground Antennas), and the User Segment (civilian, survey, and military receivers).", "processes": ["Stage 1 (Space Segment): 24–31 active satellites distributed across 6 orbital planes (inclined 55°, 11h 58m period) continuously broadcast L1/L2/L5 navigation signals worldwide.", "Stage 2 (Control Segment): Worldwide Monitor Stations track satellite orbits and clocks; the Master Control Station (Schriever SFB, Colorado) computes updated ephemeris and uploads via Ground Antennas.", "Stage 3 (User Segment): Passive receivers (handhelds, geodetic RTK rovers, aircraft, smartphones) receive signals from 4+ satellites without transmitting back, supporting unlimited simultaneous users."], "legend": [{"color": "#F59E0B", "label": "Space Segment (6 MEO Planes)"}, {"color": "#DC2626", "label": "Control Segment (MCS & Antennas)"}, {"color": "#16A34A", "label": "User Segment (Survey & Mobile Receivers)"}, {"color": "#2563EB", "label": "Navigation Downlink & Ephemeris Uplink"}], "features": [{"pos": [0.0, 2.2, 0.0], "title": "Space Segment (24+ Sats)", "note": "6 MEO planes at 20,200 km altitude, 55° inclination guaranteeing ≥4 satellites visible anywhere on Earth."}, {"pos": [-3.6, -1.3, 1.0], "title": "Control Segment (MCS)", "note": "Monitor Stations + Master Control Station + Ground Antennas maintain orbital ephemeris and clock sync."}, {"pos": [3.6, -1.3, 1.0], "title": "User Segment (Passive)", "note": "Unlimited passive receivers decode L1 (1575.42 MHz) and L2 (1227.60 MHz) signals for PNT."}, {"pos": [0.0, 0.0, 0.0], "title": "Earth & Geocentric WGS-84", "note": "All GNSS coordinates are referenced to the Earth-Centred Earth-Fixed (ECEF) WGS-84 datum."}]}, {"id": "378", "num": "378", "title": "EDM Principle", "category": "Geodetic Control & GNSS / EDM", "subtypes": ["Phase-Shift Wave Transmission & Return", "Pulse Time-of-Flight (D = c·Δt / 2)"], "sliderLabel": "Signal Propagation Cycle", "sliderUnit": "%", "sliderDefault": 76, "summary": "Electronic Distance Measurement (EDM) measures ground distances with millimetre precision by transmitting a modulated electromagnetic wave (infrared, laser, or microwave) to a retroreflector prism and analysing either the phase difference (Δφ) or round-trip pulse travel time (Δt) via D = (n·λ + Δφ/2π·λ)/2 or D = c·Δt/2.", "processes": ["Stage 1 (Modulated Signal Emission): The EDM emitter transmits an amplitude-modulated infrared/laser carrier wave of known modulation wavelength λ toward the reflector.", "Stage 2 (Retroreflection & Return): The corner-cube prism reflects the wave directly back to the EDM receiver across a total round-trip path of 2D.", "Stage 3 (Phase / Time-of-Flight Resolution): Multiple modulation frequencies resolve the integer wavelength count n plus fractional phase Δφ, applying atmospheric (T, P) corrections to output D."], "legend": [{"color": "#2563EB", "label": "Transmitted Wave (Outward D)"}, {"color": "#DC2626", "label": "Reflected Return Wave (Return D)"}, {"color": "#16A34A", "label": "Phase Shift (Δφ) / Half-Wavelength"}, {"color": "#F59E0B", "label": "EDM Emitter & Corner-Cube Prism"}], "features": [{"pos": [-4.4, 0.2, 0.0], "title": "EDM Emitter & Phase Detector", "note": "Modulates infrared/laser carrier waves and compares transmitted vs returned phase (Δφ)."}, {"pos": [0.0, 1.1, 0.4], "title": "Round-Trip Path (2D = nλ + Δλ)", "note": "Signal traverses distance D twice; therefore single-way distance D = (n·λ + (Δφ/2π)·λ) / 2."}, {"pos": [4.4, 0.2, 0.0], "title": "Retroreflector Prism", "note": "Three mutually perpendicular glass faces return the beam parallel to the incoming ray."}, {"pos": [0.0, -1.3, 0.0], "title": "Atmospheric PPM Correction", "note": "Temperature and barometric pressure alter light velocity in air, requiring ppm correction."}]}];
+    const EXAMPLES_18 = {"361": {"lat": 51.5, "lon": -0.1, "place": "Gunter's Chain Cadastral Surveys (England, 1620)", "region": "Europe", "note": "Edmund Gunter's 66 ft (100-link) chain standardized agricultural land surveying (10 sq chains = 1 acre)."}, "362": {"lat": 30.3, "lon": 78.0, "place": "Survey of India Field Parties (Dehradun, India)", "region": "South Asia", "note": "Plane-table topographical mapping produced the iconic 1:50,000 Survey of India Toposheet series."}, "363": {"lat": 28.6, "lon": 77.2, "place": "Lutyens' Delhi Park & Estate Cadastral Plans", "region": "South Asia", "note": "Small open grounds and circular plazas are rapidly plotted by single-station plane-table radiation."}, "364": {"lat": 27.1, "lon": 78.0, "place": "Yamuna Riverfront Monument Mapping (Agra, India)", "region": "South Asia", "note": "Plane-table intersection locates inaccessible riverbank piers and domes across wide channels without crossing."}, "365": {"lat": 34.0, "lon": -118.2, "place": "Interstate Highway & Urban Cadastral Traverses (USA)", "region": "North America", "note": "Closed traverses bound city blocks with Bowditch adjustment; open traverses lay out highway corridors."}, "366": {"lat": 22.5, "lon": 88.3, "place": "Sundarbans & Dense Forest Reconnaissance (India)", "region": "South Asia", "note": "Magnetic compass surveying excels for rapid reconnaissance along winding forest trails where chain triangulation fails."}, "367": {"lat": 51.5, "lon": -0.13, "place": "Schmalcalder Prismatic Compass (London, 1812)", "region": "Europe", "note": "Patented in London, the prismatic compass revolutionized rapid Whole Circle Bearing (0°–360°) field mapping."}, "368": {"lat": 51.48, "lon": 0.0, "place": "Ordnance Survey Bench Marks (United Kingdom)", "region": "Europe", "note": "William Gravatt's Dumpy Level (1832) established thousands of national levelling benchmarks across Britain."}, "369": {"lat": 9.1, "lon": -79.7, "place": "Panama Canal Trans-Isthmian Levelling", "region": "Central America", "note": "Precise differential levelling across the continental divide established lock elevations between Atlantic and Pacific."}, "370": {"lat": 28.5, "lon": 77.0, "place": "NCR Urban Township Grading & Drainage Grids (India)", "region": "South Asia", "note": "Square-grid levelling at 10–20 m intervals generates detailed contour maps for flat alluvial urban development."}, "371": {"lat": 31.4, "lon": 76.4, "place": "Bhakra–Nangal Canal & Himalayan Highway Corridors", "region": "South Asia", "note": "Longitudinal and cross-section contouring guides canal alignments, hill-road curves, and cut-fill earthworks."}, "372": {"lat": 27.99, "lon": 86.93, "place": "Peak XV / Mount Everest Theodolite Survey (1852)", "region": "South Asia", "note": "Radhanath Sikdar computed Mount Everest's height (29,002 ft) from precision 36-inch Great Theodolite vertical angles."}, "373": {"lat": 47.4, "lon": 9.6, "place": "Modern Robotic Total Station Engineering (Heerbrugg, Switzerland)", "region": "Europe", "note": "Swiss optical-EDM engineering pioneered modern integrated Total Stations for millimetre 3D infrastructure surveys."}, "374": {"lat": 38.9, "lon": -77.0, "place": "US National Geodetic Survey (NGS) EDM Trilateration", "region": "North America", "note": "Post-1950s Tellurometer and Geodimeter EDM networks replaced angle-only chains with high-speed trilateration."}, "375": {"lat": 24.1, "lon": 77.7, "place": "Great Trigonometrical Survey of India (Sironj & Great Arc)", "region": "South Asia", "note": "Lambton & Everest's 2,400 km Great Arc triangulation chain from Cape Comorin to the Himalayas mapped India's geodesy."}, "376": {"lat": 30.3, "lon": 78.0, "place": "Survey of India CORS Network (Centimetre RTK-GNSS)", "region": "South Asia", "note": "Continuously Operating Reference Stations (CORS) provide real-time differential corrections for cm-accurate GNSS surveying."}, "377": {"lat": 38.8, "lon": -104.5, "place": "Schriever Space Force Base (Colorado Springs, USA)", "region": "North America", "note": "Home of the GPS Master Control Station orchestrating the Space, Control, and User segments globally."}, "378": {"lat": 59.3, "lon": 18.1, "place": "Erik Bergstrand's Geodimeter (Stockholm, 1947)", "region": "Europe", "note": "First electro-optical EDM instrument using modulated light phase-shift to measure geodetic baselines directly."}};
+    const MCQ_BANK = [{"id": "surv_361", "topicId": "361", "exam": "CUET PG", "year": "2023", "tag": "CUET PG Geography PYQ", "q": "In Chain Surveying, a 'well-conditioned triangle' is one in which no interior angle is less than ________ or greater than ________:", "options": ["15° and 150°", "30° and 120°", "45° and 90°", "20° and 160°"], "ans": 1, "exp": "A well-conditioned triangle has all angles between 30° and 120° (ideally equilateral ~60°) so vertex intersections are sharp and plotting errors are minimized."}, {"id": "surv_361b", "topicId": "361", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In Chain Surveying, a line joining two stations on the main survey lines to pick up interior details is called a:", "options": ["Base line", "Check line", "Tie line", "Contour line"], "ans": 2, "exp": "A Tie Line joins tie stations on main survey lines to bring interior details within short offset range; a Check Line verifies triangle plotting accuracy."}, {"id": "surv_362", "topicId": "362", "exam": "CUET PG", "year": "2024", "tag": "CUET PG Geography PYQ", "q": "Which accessory in Plane Table Surveying is used to transfer the exact ground station point vertically onto the drawing sheet (centring)?", "options": ["Trough compass", "Alidade", "U-shaped plumbing fork with plumb bob", "Optical square"], "ans": 2, "exp": "The U-fork (plumbing fork) with a suspended plumb bob aligns the plotted pin point on the board directly over the ground station peg."}, {"id": "surv_363", "topicId": "363", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "The Radiation method of Plane Table Surveying is most suitable when:", "options": ["Points are inaccessible across a wide river", "All boundary points are visible and accessible from a single central station", "Surveying a 50 km highway corridor", "Establishing a national geodetic datum"], "ans": 1, "exp": "Radiation requires only one central station O from which rays are drawn to all visible points and ground distances are taped directly."}, {"id": "surv_364", "topicId": "364", "exam": "CUET PG", "year": "2022", "tag": "CUET PG Geography PYQ", "q": "Which plane-table method locates distant or inaccessible objects across a river by measuring only a single baseline AB?", "options": ["Radiation", "Intersection", "Traversing", "Resection"], "ans": 1, "exp": "Intersection (graphical triangulation) requires only one measured baseline AB; rays sighted from both A and B intersect to fix inaccessible targets."}, {"id": "surv_365", "topicId": "365", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "The sum of interior angles of an n-sided closed traverse must mathematically equal:", "options": ["(n − 2) × 90°", "(2n − 4) × 90°", "(2n + 4) × 90°", "n × 180°"], "ans": 1, "exp": "For any closed polygon of n sides, the theoretical sum of interior angles is (2n − 4) × 90° = (n − 2) × 180°."}, {"id": "surv_365b", "topicId": "365", "exam": "UPSC", "year": "", "tag": "UPSC Practice", "q": "Which adjustment rule distributes the closing error of a closed compass traverse proportionally to the length of each survey line?", "options": ["Simpson's Rule", "Bowditch's (Compass) Rule", "Trapezoidal Rule", "Bessel's Rule"], "ans": 1, "exp": "Bowditch's Rule assumes angular and linear measurements have equal precision and distributes latitude/departure closing errors proportionally to each leg's length."}, {"id": "surv_366", "topicId": "366", "exam": "CUET PG", "year": "2023", "tag": "CUET PG Geography PYQ", "q": "If the Fore Bearing (FB) of a survey line AB is 65°30′ and there is no local attraction, its Back Bearing (BB) will be:", "options": ["114°30′", "245°30′", "155°30′", "294°30′"], "ans": 1, "exp": "Back Bearing = Fore Bearing ± 180°. Since FB (65°30′) < 180°, BB = 65°30′ + 180° = 245°30′."}, {"id": "surv_367", "topicId": "367", "exam": "CUET PG", "year": "2024", "tag": "CUET PG Geography PYQ", "q": "In a Prismatic Compass, the 0° graduation on the aluminium ring is marked at the ________ end so that Whole Circle Bearings can be read directly through the prism:", "options": ["North", "South", "East", "West"], "ans": 1, "exp": "Because the prism sits at the observer's (South) end of the sight line, 0° is marked at South and 180° at North, with figures engraved inverted so the prism reflects them upright."}, {"id": "surv_368", "topicId": "368", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "The distinguishing structural feature of a Dumpy Level compared to a Wye (Y) Level is that its telescope is:", "options": ["Free to rotate 360° vertically", "Rigidly fixed to its supports and cannot be detached", "Mounted without a spirit bubble tube", "Used exclusively for horizontal angle measurement"], "ans": 1, "exp": "In a Dumpy Level, the telescope is rigidly attached to the spindle supports, providing rugged stability and requiring fewer permanent adjustments."}, {"id": "surv_369", "topicId": "369", "exam": "CUET PG", "year": "2025", "tag": "CUET PG Geography PYQ", "q": "In Differential Levelling, the first staff reading taken on a Benchmark (BM) after setting up the instrument is called:", "options": ["Fore Sight (FS)", "Intermediate Sight (IS)", "Back Sight (BS)", "Change Sight (CS)"], "ans": 2, "exp": "Back Sight (BS) is always the first reading taken after setting up the level on a point of known elevation (BM or CP) to establish Height of Instrument (HI = RL + BS)."}, {"id": "surv_369b", "topicId": "369", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In the Height of Instrument (Collimation) method of levelling reduction, which arithmetic check verifies the calculations?", "options": ["ΣBS + ΣFS = Last RL − First RL", "ΣBS − ΣFS = Last RL − First RL", "ΣIS − ΣBS = First RL", "ΣFS − ΣBS = Last RL + First RL"], "ans": 1, "exp": "The standard arithmetic check for differential levelling is ΣBS − ΣFS = Last RL − First RL (and also equals ΣRise − ΣFall in the Rise & Fall method)."}, {"id": "surv_370", "topicId": "370", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Contouring by the Grid (Square) Method is best suited for:", "options": ["Steep Himalayan gorges", "Gentle, open terrain of small to medium area", "Submarine ocean trenches", "Dense tropical canopy with zero visibility"], "ans": 1, "exp": "The Grid Method divides gentle, unobstructed land into regular squares (5–30 m), levels spot heights at intersections, and linearly interpolates contours."}, {"id": "surv_371", "topicId": "371", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which contouring method is specifically designed for narrow linear engineering corridors such as highways, railways, and canals?", "options": ["Grid (Square) Method", "Cross-Section Method", "Tacheometric Radial Method", "Plane Table Resection"], "ans": 1, "exp": "The Cross-Section Method levels a longitudinal centreline plus perpendicular transverse profiles at regular chainages to plot strip contours and earthwork volumes."}, {"id": "surv_372", "topicId": "372", "exam": "CUET PG", "year": "2023", "tag": "CUET PG Geography PYQ", "q": "In a Transit Theodolite, turning the telescope 180° in the vertical plane about its horizontal (trunnion) axis is called:", "options": ["Swinging", "Transiting (Plunging)", "Orientation", "Centring"], "ans": 1, "exp": "Transiting (or plunging) rotates the telescope 180° in the vertical plane about the trunnion axis; swinging rotates it in the horizontal plane."}, {"id": "surv_373", "topicId": "373", "exam": "CUET PG", "year": "2025", "tag": "CUET PG Geography PYQ", "q": "A modern Total Station integrates which combination of surveying technologies into a single instrument?", "options": ["Prismatic compass + Chain + Alidade", "Electronic Theodolite + EDM + Onboard Microprocessor", "Dumpy Level + Plumbing Fork + Planimeter", "Stereoscope + Barometer + Clinometer"], "ans": 1, "exp": "A Total Station unites a digital electronic theodolite (horizontal/vertical angles), a coaxial EDM unit (slope distance), and a microprocessor computing 3D (E, N, Z) coordinates."}, {"id": "surv_374", "topicId": "374", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "How does Trilateration differ fundamentally from classical Triangulation in geodetic control surveying?", "options": ["Trilateration measures only triangle side lengths (distances) and computes angles", "Trilateration measures only vertical angles", "Trilateration uses a plane table without any distance measurement", "Trilateration cannot use EDM instruments"], "ans": 0, "exp": "Trilateration measures all side lengths directly (via EDM or satellite ranging) and derives angles using the Law of Cosines, whereas triangulation measures one baseline and all angles."}, {"id": "surv_375", "topicId": "375", "exam": "UPSC", "year": "", "tag": "UPSC Practice", "q": "The historic Great Trigonometrical Survey of India (1802–1871), which mapped the Indian subcontinent and measured Mount Everest, relied primarily on:", "options": ["Chain surveying with Gunter's chain", "Geodetic Triangulation using precision baselines and theodolite angles", "Satellite RTK-GNSS positioning", "Aerial LiDAR scanning"], "ans": 1, "exp": "Lambton and Everest's Great Arc used precision baselines and chains of well-conditioned triangles solved via the Sine Rule from 36-inch Great Theodolite observations."}, {"id": "surv_376", "topicId": "376", "exam": "UPSC", "year": "2018", "tag": "UPSC 2018 PYQ", "q": "To determine a receiver's exact 3D position (Latitude, Longitude, Altitude) and correct receiver clock bias, a GPS/GNSS receiver must track signals simultaneously from at least:", "options": ["2 satellites", "3 satellites", "4 satellites", "8 satellites"], "ans": 2, "exp": "Four satellites are required simultaneously to solve four unknowns: 3D position (X, Y, Z) plus the receiver's quartz clock offset (Δt)."}, {"id": "surv_377", "topicId": "377", "exam": "CUET PG", "year": "2024", "tag": "CUET PG Geography PYQ", "q": "Which of the following correctly lists the three operational segments of the Global Positioning System (GPS)?", "options": ["Orbital, Atmospheric, and Terrestrial Segments", "Space, Control, and User Segments", "Transmitter, Reflector, and Processor Segments", "Geodetic, Cartographic, and Photogrammetric Segments"], "ans": 1, "exp": "GPS consists of the Space Segment (24+ MEO satellites in 6 planes), the Control Segment (Master Control & Monitor Stations), and the User Segment (passive GNSS receivers)."}, {"id": "surv_378", "topicId": "378", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In Electronic Distance Measurement (EDM), if an electromagnetic pulse takes total round-trip time Δt to travel to a reflector prism and back at velocity c, the one-way distance D is:", "options": ["D = c · Δt", "D = (c · Δt) / 2", "D = 2 · c · Δt", "D = c / (2 · Δt)"], "ans": 1, "exp": "Because the signal travels distance D outward and D back (total path 2D = c · Δt), the one-way ground distance is D = (c · Δt) / 2."}];
+
+    
+    // =========================================================================
+    // 36 UNIQUE TEXTBOOK INK 2D DIAGRAMS (Classic B&W Line Art · Models 361-378)
+    // =========================================================================
+    function getDiagramSVG(topicId, sub) {
+      const s = sub || 0;
+      const defs = `
+        <defs>
+          <marker id="inkArr" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M 1 2 L 8.5 5 L 1 8" fill="none" stroke="#111827" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <pattern id="inkHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#111827" stroke-width="0.7" opacity="0.45"/>
+          </pattern>
+          <pattern id="inkDots" width="6" height="6" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="0.75" fill="#111827" opacity="0.45"/>
+          </pattern>
+        </defs>`;
+      const wrap = (inner) => `<svg viewBox="0 0 340 200" xmlns="http://www.w3.org/2000/svg" style="background:#ffffff">${defs}${inner}</svg>`;
+      const lbl = (x, y, txt, anchor='middle', sz=7.0) =>
+        `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Poppins,sans-serif" font-size="${sz}" font-weight="600" fill="#111827">${txt}</text>`;
+      const box = (x, y, w, h, t1, t2='', fill='#ffffff') =>
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${fill}" stroke="#111827" stroke-width="1.2"/>` +
+        lbl(x + w/2, t2 ? y + h/2 - 1.5 : y + h/2 + 2.5, t1, 'middle', 6.6) +
+        (t2 ? lbl(x + w/2, y + h/2 + 7.5, t2, 'middle', 5.6) : '');
+      const arr = (x1, y1, x2, y2, dash='') =>
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#111827" stroke-width="1.2" ${dash ? `stroke-dasharray="${dash}"` : ''} marker-end="url(#inkArr)"/>`;
+      const stn = (x, y, name, dx=0, dy=-9) =>
+        `<polygon points="${x},${y-5} ${x-4.5},${y+3.5} ${x+4.5},${y+3.5}" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>` +
+        `<circle cx="${x}" cy="${y+0.5}" r="1.2" fill="#111827"/>` +
+        (name ? lbl(x+dx, y+dy, name, 'middle', 6.8) : '');
+      const axes = (x0=42, y0=156, x1=312, y1=24, xl='', yl='') =>
+        `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="#111827" stroke-width="1.3" marker-end="url(#inkArr)"/>` +
+        `<line x1="${x0}" y1="${y0}" x2="${x0}" y2="${y1}" stroke="#111827" stroke-width="1.3" marker-end="url(#inkArr)"/>` +
+        (xl ? lbl((x0+x1)/2, y0+14, xl, 'middle', 6.6) : '') +
+        (yl ? `<text x="14" y="${(y0+y1)/2}" text-anchor="middle" font-family="Poppins,sans-serif" font-size="6.6" font-weight="600" fill="#111827" transform="rotate(-90 14 ${(y0+y1)/2})">${yl}</text>` : '');
+
+      switch (topicId) {
+        case '361': return s === 0 ? wrap(`
+          <polygon points="48,136 292,136 170,36" fill="none" stroke="#111827" stroke-width="1.6"/>
+          <line x1="48" y1="136" x2="292" y2="136" stroke="#111827" stroke-width="2.4"/>
+          <line x1="170" y1="36" x2="170" y2="136" stroke="#111827" stroke-width="1.2" stroke-dasharray="4,2"/>
+          <line x1="109" y1="86" x2="231" y2="86" stroke="#111827" stroke-width="1.2" stroke-dasharray="2,2"/>
+          <circle cx="109" cy="86" r="2.6" fill="#111827"/> <circle cx="231" cy="86" r="2.6" fill="#111827"/>
+          ${stn(48, 136, 'A', -10, 4)} ${stn(292, 136, 'B', 10, 4)} ${stn(170, 36, 'C', 0, -10)}
+          ${lbl(170, 151, 'MAIN BASELINE (A–B)', 'middle', 6.5)}
+          ${lbl(170, 79, 'TIE LINE (T₁–T₂)', 'middle', 6.1)}
+          ${lbl(202, 112, 'CHECK LINE', 'start', 6.0)}
+          ${lbl(86, 74, '30°–120°', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 361A: CHAIN SURVEY TRIANGULATION FRAMEWORK', 'middle', 6.4)}
+        `) : wrap(`
+          <line x1="36" y1="126" x2="304" y2="126" stroke="#111827" stroke-width="2.0"/>
+          <path d="M 36,68 Q 95,46 155,62 T 304,54" fill="none" stroke="#111827" stroke-width="1.5"/>
+          <line x1="88" y1="126" x2="88" y2="56" stroke="#111827" stroke-width="1.2"/>
+          <rect x="88" y="118" width="8" height="8" fill="none" stroke="#111827" stroke-width="1"/>
+          <line x1="168" y1="126" x2="168" y2="63" stroke="#111827" stroke-width="1.2"/>
+          <rect x="168" y="118" width="8" height="8" fill="none" stroke="#111827" stroke-width="1"/>
+          <line x1="224" y1="126" x2="254" y2="59" stroke="#111827" stroke-width="1.2" stroke-dasharray="4,2"/>
+          <line x1="282" y1="126" x2="254" y2="59" stroke="#111827" stroke-width="1.2" stroke-dasharray="4,2"/>
+          ${lbl(170, 141, 'CHAIN LINE (0 m → 30 m)', 'middle', 6.4)}
+          ${lbl(88, 44, '90° PERPENDICULAR', 'middle', 5.9)}
+          ${lbl(254, 46, 'OBLIQUE OFFSET', 'middle', 5.9)}
+          ${lbl(170, 162, 'Short Offsets < 15 m (Optical Square / Cross Staff)', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 361B: PERPENDICULAR & OBLIQUE OFFSETS', 'middle', 6.4)}
+        `);
+
+        case '362': return s === 0 ? wrap(`
+          <rect x="88" y="54" width="164" height="16" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.5"/>
+          <line x1="170" y1="70" x2="170" y2="150" stroke="#111827" stroke-width="1.1" stroke-dasharray="3,2"/>
+          <line x1="150" y1="70" x2="104" y2="156" stroke="#111827" stroke-width="1.8"/>
+          <line x1="190" y1="70" x2="236" y2="156" stroke="#111827" stroke-width="1.8"/>
+          <line x1="170" y1="70" x2="170" y2="148" stroke="#111827" stroke-width="1.5"/>
+          <rect x="116" y="42" width="108" height="12" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <line x1="122" y1="24" x2="122" y2="42" stroke="#111827" stroke-width="1.6"/>
+          <line x1="218" y1="24" x2="218" y2="42" stroke="#111827" stroke-width="1.6"/>
+          <path d="M 164,54 L 266,54 L 266,92 L 170,92" fill="none" stroke="#111827" stroke-width="1.3"/>
+          <polygon points="170,136 166,126 174,126" fill="#111827"/>
+          ${lbl(170, 20, 'ALIDADE (SIGHT VANE & OBJECT VANE)', 'middle', 6.1)}
+          ${lbl(276, 76, 'U-FORK', 'start', 6.0)}
+          ${lbl(202, 134, 'PLUMB BOB', 'start', 6.0)}
+          ${lbl(72, 64, 'BOARD', 'end', 6.0)}
+          ${lbl(170, 170, 'GROUND STATION PEG', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 362A: PLANE TABLE, ALIDADE, TRIPOD & U-FORK', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(24, 34, 88, 44, '1. CENTRING', 'U-Fork over Peg', 'url(#inkDots)')}
+          ${box(126, 34, 88, 44, '2. LEVELLING', 'Spirit Level Tube', 'url(#inkHatch)')}
+          ${box(228, 34, 88, 44, '3. ORIENTATION', 'Trough Compass / BS')}
+          ${arr(112, 56, 126, 56)} ${arr(214, 56, 228, 56)}
+          <rect x="76" y="106" width="188" height="54" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          <line x1="94" y1="122" x2="94" y2="148" stroke="#111827" stroke-width="1.3" marker-end="url(#inkArr)"/>
+          ${lbl(94, 118, 'N', 'middle', 6.4)}
+          <line x1="124" y1="146" x2="236" y2="120" stroke="#111827" stroke-width="1.4"/>
+          ${lbl(184, 124, 'FIDUCIAL EDGE RAY', 'middle', 6.0)}
+          ${lbl(184, 152, 'SIMULTANEOUS FIELD PLOTTING', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 362B: PLANE TABLE TEMPORARY ADJUSTMENTS', 'middle', 6.4)}
+        `);
+
+        case '363': return s === 0 ? wrap(`
+          <polygon points="84,48 242,40 286,108 214,154 72,138" fill="url(#inkDots)" fill-opacity="0.35" stroke="#111827" stroke-width="1.5"/>
+          <line x1="172" y1="98" x2="84" y2="48" stroke="#111827" stroke-width="1.2" marker-end="url(#inkArr)"/>
+          <line x1="172" y1="98" x2="242" y2="40" stroke="#111827" stroke-width="1.2" marker-end="url(#inkArr)"/>
+          <line x1="172" y1="98" x2="286" y2="108" stroke="#111827" stroke-width="1.2" marker-end="url(#inkArr)"/>
+          <line x1="172" y1="98" x2="214" y2="154" stroke="#111827" stroke-width="1.2" marker-end="url(#inkArr)"/>
+          <line x1="172" y1="98" x2="72" y2="138" stroke="#111827" stroke-width="1.2" marker-end="url(#inkArr)"/>
+          ${stn(172, 98, 'O (STATION)', 0, 14)}
+          ${lbl(76, 44, 'A', 'end', 6.8)} ${lbl(250, 38, 'B', 'start', 6.8)} ${lbl(294, 111, 'C', 'start', 6.8)} ${lbl(218, 165, 'D', 'start', 6.8)} ${lbl(64, 144, 'E', 'end', 6.8)}
+          ${lbl(170, 189, 'FIG 363A: RADIATION FROM SINGLE CENTRAL STATION O', 'middle', 6.4)}
+        `) : wrap(`
+          <rect x="34" y="34" width="124" height="118" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          <circle cx="96" cy="94" r="3" fill="#111827"/>
+          <line x1="96" y1="94" x2="54" y2="54" stroke="#111827" stroke-width="1.1"/>
+          <line x1="96" y1="94" x2="138" y2="58" stroke="#111827" stroke-width="1.1"/>
+          <line x1="96" y1="94" x2="140" y2="128" stroke="#111827" stroke-width="1.1"/>
+          <line x1="96" y1="94" x2="56" y2="130" stroke="#111827" stroke-width="1.1"/>
+          <polygon points="54,54 138,58 140,128 56,130" fill="none" stroke="#111827" stroke-width="1.4" stroke-dasharray="3,2"/>
+          ${lbl(96, 46, 'PLOTTED SHEET (1:500)', 'middle', 6.0)}
+          ${arr(164, 92, 198, 92)}
+          ${box(204, 42, 112, 34, 'TAPED DISTANCES', 'OA, OB, OC, OD')}
+          ${box(204, 90, 112, 34, 'SCALE CONVERSION', 'oa = OA / RF', 'url(#inkHatch)')}
+          ${lbl(260, 144, 'Best for Small Open Plots', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 363B: RADIAL SCALING & POLYGON CONSTRUCTION', 'middle', 6.4)}
+        `);
+
+        case '364': return s === 0 ? wrap(`
+          <line x1="68" y1="146" x2="272" y2="146" stroke="#111827" stroke-width="2.4"/>
+          <path d="M 32,96 Q 110,84 170,96 T 308,94" fill="none" stroke="#111827" stroke-width="1.1" stroke-dasharray="4,2"/>
+          <path d="M 32,108 Q 110,96 170,108 T 308,106" fill="none" stroke="#111827" stroke-width="1.1" stroke-dasharray="4,2"/>
+          <line x1="68" y1="146" x2="136" y2="46" stroke="#111827" stroke-width="1.3"/>
+          <line x1="272" y1="146" x2="136" y2="46" stroke="#111827" stroke-width="1.3" stroke-dasharray="5,2"/>
+          <line x1="68" y1="146" x2="232" y2="54" stroke="#111827" stroke-width="1.3"/>
+          <line x1="272" y1="146" x2="232" y2="54" stroke="#111827" stroke-width="1.3" stroke-dasharray="5,2"/>
+          ${stn(68, 146, 'A', -10, 4)} ${stn(272, 146, 'B', 10, 4)}
+          <circle cx="136" cy="46" r="3.5" fill="#111827"/> ${lbl(136, 36, 'P (INACCESSIBLE)', 'middle', 6.2)}
+          <circle cx="232" cy="54" r="3.5" fill="#111827"/> ${lbl(232, 44, 'Q', 'middle', 6.4)}
+          ${lbl(170, 104, 'RIVER / BARRIER', 'middle', 5.8)}
+          ${lbl(170, 162, 'MEASURED BASELINE AB (ONLY LINEAR TAPE)', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 364A: PLANE TABLE INTERSECTION FROM STATIONS A & B', 'middle', 6.4)}
+        `) : wrap(`
+          <polygon points="56,144 156,144 106,54" fill="url(#inkDots)" fill-opacity="0.3" stroke="#111827" stroke-width="1.5"/>
+          <polygon points="196,144 294,144 245,112" fill="url(#inkHatch)" fill-opacity="0.3" stroke="#111827" stroke-width="1.4"/>
+          ${lbl(106, 44, 'STRONG FIX (60°)', 'middle', 6.3)}
+          ${lbl(106, 158, '30° ≤ θ ≤ 120°', 'middle', 6.1)}
+          ${lbl(245, 102, 'WEAK FIX (< 30°)', 'middle', 6.3)}
+          ${lbl(245, 158, 'High Intersection Error', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 364B: INTERSECTION ANGLE STRENGTH & FIX PRECISION', 'middle', 6.4)}
+        `);
+
+        case '365': return s === 0 ? wrap(`
+          <polygon points="74,132 104,54 226,46 270,116 176,154" fill="url(#inkDots)" fill-opacity="0.3" stroke="#111827" stroke-width="1.6"/>
+          <line x1="74" y1="132" x2="86" y2="122" stroke="#111827" stroke-width="1.8" stroke-dasharray="2,2"/>
+          ${stn(74, 132, 'A', -10, 4)} ${stn(104, 54, 'B', -10, -4)} ${stn(226, 46, 'C', 10, -4)} ${stn(270, 116, 'D', 10, 4)} ${stn(176, 154, 'E', 0, 12)}
+          ${lbl(170, 96, 'CLOSED TRAVERSE', 'middle', 6.8)}
+          ${lbl(170, 108, 'ΣΔN = 0 · ΣΔE = 0', 'middle', 6.2)}
+          ${lbl(170, 120, 'Σθ = (2n − 4) × 90°', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 365A: CLOSED TRAVERSE & BOWDITCH ERROR CHECK', 'middle', 6.4)}
+        `) : wrap(`
+          <polyline points="36,128 96,76 164,116 232,62 302,102" fill="none" stroke="#111827" stroke-width="1.8"/>
+          ${stn(36, 128, 'A', 0, 14)} ${stn(96, 76, 'B', 0, -10)} ${stn(164, 116, 'C', 0, 14)} ${stn(232, 62, 'D', 0, -10)} ${stn(302, 102, 'E', 0, 14)}
+          ${arr(96, 76, 96, 44, '3,2')} ${arr(232, 62, 232, 32, '3,2')}
+          ${lbl(96, 40, 'N', 'middle', 6.0)} ${lbl(232, 28, 'N', 'middle', 6.0)}
+          ${lbl(170, 154, 'OPEN TRAVERSE: Highways, Canals, Railways & Pipelines', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 365B: OPEN CORRIDOR TRAVERSE (NO GEOMETRIC CLOSURE)', 'middle', 6.4)}
+        `);
+
+        case '366': return s === 0 ? wrap(`
+          <line x1="94" y1="146" x2="94" y2="34" stroke="#111827" stroke-width="1.3" marker-end="url(#inkArr)"/>
+          <line x1="234" y1="116" x2="234" y2="28" stroke="#111827" stroke-width="1.3" marker-end="url(#inkArr)"/>
+          <line x1="94" y1="126" x2="234" y2="86" stroke="#111827" stroke-width="1.9"/>
+          <path d="M 94,96 A 30,30 0 0,1 122,118" fill="none" stroke="#111827" stroke-width="1.2"/>
+          <path d="M 234,62 A 24,24 0 1,1 211,93" fill="none" stroke="#111827" stroke-width="1.2" stroke-dasharray="3,2"/>
+          ${lbl(94, 28, 'N', 'middle', 6.8)} ${lbl(234, 22, 'N', 'middle', 6.8)}
+          ${lbl(84, 134, 'A', 'end', 6.8)} ${lbl(244, 90, 'B', 'start', 6.8)}
+          ${lbl(130, 100, 'FB = 74°', 'start', 6.3)}
+          ${lbl(266, 108, 'BB = 254°', 'start', 6.3)}
+          ${lbl(170, 164, 'CHECK: |FB − BB| = 180° (No Local Attraction)', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 366A: WHOLE CIRCLE BEARING (WCB) — FORE & BACK', 'middle', 6.4)}
+        `) : wrap(`
+          <circle cx="170" cy="96" r="56" fill="none" stroke="#111827" stroke-width="1.3"/>
+          <line x1="170" y1="28" x2="170" y2="164" stroke="#111827" stroke-width="1.2"/>
+          <line x1="102" y1="96" x2="238" y2="96" stroke="#111827" stroke-width="1.2"/>
+          <line x1="170" y1="96" x2="196" y2="36" stroke="#111827" stroke-width="1.3" stroke-dasharray="4,2" marker-end="url(#inkArr)"/>
+          <line x1="170" y1="96" x2="218" y2="62" stroke="#111827" stroke-width="1.8" marker-end="url(#inkArr)"/>
+          ${lbl(170, 22, 'TRUE N', 'middle', 6.2)} ${lbl(208, 34, 'MAG N', 'start', 6.0)}
+          ${lbl(170, 174, 'S', 'middle', 6.4)} ${lbl(94, 99, 'W', 'end', 6.4)} ${lbl(246, 99, 'E', 'start', 6.4)}
+          ${lbl(236, 62, 'N 52° E', 'start', 6.3)}
+          ${lbl(52, 54, 'δ = Declination', 'middle', 6.0)}
+          ${lbl(52, 66, 'TB = MB ± δ', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 366B: QUADRANTAL BEARING & MAGNETIC DECLINATION', 'middle', 6.4)}
+        `);
+
+        case '367': return s === 0 ? wrap(`
+          <circle cx="170" cy="96" r="56" fill="#ffffff" stroke="#111827" stroke-width="1.8"/>
+          <circle cx="170" cy="96" r="46" fill="none" stroke="#111827" stroke-width="1.1" stroke-dasharray="2,2"/>
+          <polygon points="170,56 164,96 170,136 176,96" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          <circle cx="170" cy="96" r="3" fill="#111827"/>
+          <rect x="160" y="148" width="20" height="14" fill="url(#inkDots)" stroke="#111827" stroke-width="1.3"/>
+          <rect x="164" y="28" width="12" height="14" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          ${lbl(170, 50, '180° (N)', 'middle', 5.8)} ${lbl(170, 146, '0° (S)', 'middle', 5.8)}
+          ${lbl(212, 99, '270°', 'middle', 5.6)} ${lbl(128, 99, '90°', 'middle', 5.6)}
+          ${lbl(254, 42, 'OBJECT VANE', 'start', 6.0)} ${arr(252, 40, 178, 35)}
+          ${lbl(254, 158, '45° PRISM & EYE', 'start', 6.0)} ${arr(252, 155, 182, 155)}
+          ${lbl(72, 96, 'AGATE PIVOT', 'end', 6.0)} ${arr(76, 96, 164, 96)}
+          ${lbl(170, 189, 'FIG 367A: PRISMATIC COMPASS PLAN (GRADUATED RING)', 'middle', 6.4)}
+        `) : wrap(`
+          <rect x="70" y="102" width="188" height="36" fill="none" stroke="#111827" stroke-width="1.5"/>
+          <line x1="94" y1="114" x2="234" y2="114" stroke="#111827" stroke-width="2.0"/>
+          <line x1="164" y1="114" x2="164" y2="138" stroke="#111827" stroke-width="1.5"/>
+          <polygon points="56,74 78,74 78,104" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.3"/>
+          <line x1="248" y1="42" x2="248" y2="102" stroke="#111827" stroke-width="1.8"/>
+          <line x1="56" y1="78" x2="306" y2="78" stroke="#111827" stroke-width="1.2" stroke-dasharray="4,2" marker-end="url(#inkArr)"/>
+          <polyline points="74,112 74,88 54,88" fill="none" stroke="#111827" stroke-width="1.2" marker-end="url(#inkArr)"/>
+          ${lbl(38, 86, 'EYE', 'middle', 6.2)}
+          ${lbl(248, 34, 'HORSEHAIR', 'middle', 6.0)}
+          ${lbl(164, 152, 'INVERTED RING GRADUATIONS REFLECTED UPRIGHT', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 367B: SIMULTANEOUS SIGHTING & PRISM OPTICS', 'middle', 6.4)}
+        `);
+
+        case '368': return s === 0 ? wrap(`
+          <rect x="64" y="62" width="136" height="24" fill="url(#inkDots)" stroke="#111827" stroke-width="1.5"/>
+          <rect x="52" y="66" width="12" height="16" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          <rect x="200" y="60" width="10" height="28" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          <rect x="96" y="48" width="72" height="10" rx="4" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <ellipse cx="132" cy="53" rx="10" ry="3.5" fill="url(#inkHatch)" stroke="#111827" stroke-width="1"/>
+          <rect x="96" y="86" width="72" height="14" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          <rect x="86" y="106" width="92" height="10" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.3"/>
+          <line x1="100" y1="100" x2="100" y2="118" stroke="#111827" stroke-width="2.2"/>
+          <line x1="164" y1="100" x2="164" y2="118" stroke="#111827" stroke-width="2.2"/>
+          <line x1="108" y1="116" x2="80" y2="160" stroke="#111827" stroke-width="1.6"/>
+          <line x1="156" y1="116" x2="184" y2="160" stroke="#111827" stroke-width="1.6"/>
+          <rect x="278" y="34" width="16" height="126" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.4"/>
+          <line x1="210" y1="74" x2="278" y2="74" stroke="#111827" stroke-width="1.2" stroke-dasharray="4,2" marker-end="url(#inkArr)"/>
+          ${lbl(132, 42, 'BUBBLE TUBE', 'middle', 6.0)}
+          ${lbl(244, 68, 'COLLIMATION', 'middle', 5.7)}
+          ${lbl(286, 26, 'STAFF', 'middle', 6.2)}
+          ${lbl(224, 114, 'FOOT SCREWS', 'start', 5.9)} ${arr(222, 112, 178, 112)}
+          ${lbl(170, 189, 'FIG 368A: DUMPY LEVEL TELESCOPE, BUBBLE & STAFF', 'middle', 6.4)}
+        `) : wrap(`
+          <circle cx="96" cy="94" r="46" fill="#ffffff" stroke="#111827" stroke-width="1.5"/>
+          <line x1="50" y1="94" x2="142" y2="94" stroke="#111827" stroke-width="1.3"/>
+          <line x1="96" y1="48" x2="96" y2="140" stroke="#111827" stroke-width="1.3"/>
+          <line x1="78" y1="76" x2="114" y2="76" stroke="#111827" stroke-width="0.9"/>
+          <line x1="78" y1="112" x2="114" y2="112" stroke="#111827" stroke-width="0.9"/>
+          ${lbl(96, 38, 'DIAPHRAGM CROSSHAIRS', 'middle', 6.1)}
+          ${lbl(96, 152, 'Upper / Central / Lower Stadia', 'middle', 5.8)}
+          <rect x="206" y="42" width="44" height="106" fill="#ffffff" stroke="#111827" stroke-width="1.4"/>
+          ${[52,64,76,88,100,112,124,136].map((y, i) => `<rect x="206" y="${y}" width="${i%2===0?20:12}" height="6" fill="#111827"/>`).join('')}
+          <line x1="184" y1="91" x2="266" y2="91" stroke="#111827" stroke-width="1.3" stroke-dasharray="3,2"/>
+          ${lbl(276, 94, '1.425 m', 'start', 6.4)}
+          ${lbl(228, 34, 'METRIC STAFF (5 mm)', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 368B: RETICLE CROSSHAIR & STAFF GRADUATION READ', 'middle', 6.4)}
+        `);
+
+        case '369': return s === 0 ? wrap(`
+          <path d="M 24,148 Q 120,136 176,120 T 316,86" fill="none" stroke="#111827" stroke-width="1.8"/>
+          <rect x="44" y="96" width="7" height="50" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.1"/>
+          <rect x="116" y="108" width="7" height="24" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.1"/>
+          <rect x="172" y="74" width="7" height="46" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.1"/>
+          <rect x="292" y="48" width="7" height="42" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.1"/>
+          <line x1="48" y1="104" x2="174" y2="104" stroke="#111827" stroke-width="1.2" stroke-dasharray="4,2"/>
+          <line x1="176" y1="78" x2="294" y2="78" stroke="#111827" stroke-width="1.2" stroke-dasharray="4,2"/>
+          ${stn(96, 128, 'L₁', 0, 13)} ${stn(236, 102, 'L₂', 0, 13)}
+          ${lbl(48, 89, 'BM (BS₁)', 'middle', 5.9)}
+          ${lbl(120, 100, 'IS', 'middle', 5.9)}
+          ${lbl(176, 66, 'CP (FS₁/BS₂)', 'middle', 5.9)}
+          ${lbl(294, 41, 'FS₂', 'middle', 6.0)}
+          ${lbl(106, 98, 'HI₁', 'middle', 5.8)} ${lbl(236, 72, 'HI₂', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 369A: DIFFERENTIAL LEVELLING (BS, IS, FS & CP)', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(26, 32, 134, 52, 'HEIGHT OF INSTRUMENT', 'HI = RL_BM + BS · RL = HI − FS', 'url(#inkDots)')}
+          ${box(180, 32, 134, 52, 'RISE & FALL METHOD', 'BS − FS > 0 (Rise) · < 0 (Fall)', 'url(#inkHatch)')}
+          ${box(48, 106, 244, 48, 'MANDATORY ARITHMETIC CHECK', 'ΣBS − ΣFS = ΣRise − ΣFall = Last RL − First RL')}
+          ${arr(93, 84, 130, 106)} ${arr(247, 84, 210, 106)}
+          ${lbl(170, 189, 'FIG 369B: LEVEL BOOK REDUCTION & ARITHMETIC CHECK', 'middle', 6.4)}
+        `);
+
+        case '370': return s === 0 ? wrap(`
+          ${[66,118,170,222,274].map(x => `<line x1="${x}" y1="34" x2="${x}" y2="154" stroke="#111827" stroke-width="0.9"/>`).join('')}
+          ${[34,74,114,154].map(y => `<line x1="66" y1="${y}" x2="274" y2="${y}" stroke="#111827" stroke-width="0.9"/>`).join('')}
+          <path d="M 66,132 C 122,126 168,94 222,68 C 246,56 262,50 274,48" fill="none" stroke="#111827" stroke-width="1.8"/>
+          <path d="M 66,94 C 118,86 156,64 204,34" fill="none" stroke="#111827" stroke-width="1.5" stroke-dasharray="4,2"/>
+          <path d="M 118,154 C 170,136 226,114 274,92" fill="none" stroke="#111827" stroke-width="1.5" stroke-dasharray="4,2"/>
+          ${lbl(60, 32, '104', 'end', 5.6)} ${lbl(118, 29, '103', 'middle', 5.6)} ${lbl(170, 29, '101', 'middle', 5.6)} ${lbl(222, 29, '99', 'middle', 5.6)} ${lbl(280, 32, '97', 'start', 5.6)}
+          ${lbl(282, 50, '100 m', 'start', 6.1)} ${lbl(282, 94, '98 m', 'start', 6.1)}
+          ${lbl(170, 168, 'Uniform Grid (5–30 m Squares) with Levelled Spot RLs', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 370A: CONTOURING BY SQUARE GRID METHOD', 'middle', 6.4)}
+        `) : wrap(`
+          <line x1="60" y1="116" x2="280" y2="116" stroke="#111827" stroke-width="1.8"/>
+          <circle cx="60" cy="116" r="4" fill="#111827"/> <circle cx="280" cy="116" r="4" fill="#111827"/>
+          <circle cx="192" cy="116" r="4.5" fill="#ffffff" stroke="#111827" stroke-width="1.8"/>
+          <line x1="192" y1="54" x2="192" y2="144" stroke="#111827" stroke-width="1.3" stroke-dasharray="4,2"/>
+          ${arr(60, 136, 192, 136)} ${arr(192, 136, 60, 136)}
+          ${lbl(60, 102, 'RL₁ = 98.8 m', 'middle', 6.2)} ${lbl(280, 102, 'RL₂ = 100.8 m', 'middle', 6.2)}
+          ${lbl(192, 46, '100.0 m CONTOUR CROSSING', 'middle', 6.3)}
+          ${lbl(126, 148, 'd = L × (100.0 − 98.8) / (100.8 − 98.8) = 0.6 L', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 370B: LINEAR INTERPOLATION BETWEEN GRID NODES', 'middle', 6.4)}
+        `);
+
+        case '371': return s === 0 ? wrap(`
+          <line x1="36" y1="96" x2="304" y2="96" stroke="#111827" stroke-width="2.0"/>
+          ${[66,118,170,222,274].map((x,i) => `
+            <line x1="${x}" y1="42" x2="${x}" y2="150" stroke="#111827" stroke-width="1.2" stroke-dasharray="3,2"/>
+            ${lbl(x, 162, `CH ${i*20}m`, 'middle', 5.6)}
+          `).join('')}
+          <path d="M 48,62 Q 150,74 288,52" fill="none" stroke="#111827" stroke-width="1.4"/>
+          <path d="M 48,132 Q 160,118 288,138" fill="none" stroke="#111827" stroke-width="1.4"/>
+          ${lbl(170, 34, 'TRANSVERSE CROSS-SECTIONS (L & R)', 'middle', 6.2)}
+          ${lbl(170, 90, 'LONGITUDINAL CENTRELINE', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 371A: PLAN VIEW OF CROSS-SECTION CONTOURING', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 150, 308, 28, 'OFFSET DISTANCE FROM CENTRELINE (L ← 0 → R)', 'ELEVATION (m)')}
+          <path d="M 48,66 Q 116,74 174,102 T 300,126" fill="none" stroke="#111827" stroke-width="1.9"/>
+          <line x1="48" y1="102" x2="300" y2="102" stroke="#111827" stroke-width="1.3" stroke-dasharray="4,2"/>
+          <path d="M 48,66 Q 116,74 174,102 L 48,102 Z" fill="url(#inkHatch)" fill-opacity="0.5"/>
+          <path d="M 174,102 Q 236,118 300,126 L 300,102 Z" fill="url(#inkDots)" fill-opacity="0.6"/>
+          ${lbl(106, 92, 'CUT', 'middle', 6.5)} ${lbl(244, 116, 'FILL', 'middle', 6.5)}
+          ${lbl(256, 94, 'FORMATION GRADE', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 371B: TRANSVERSE PROFILE & EARTHWORK CUT / FILL', 'middle', 6.4)}
+        `);
+
+        case '372': return s === 0 ? wrap(`
+          <ellipse cx="170" cy="134" rx="58" ry="14" fill="url(#inkDots)" stroke="#111827" stroke-width="1.4"/>
+          <line x1="170" y1="134" x2="170" y2="34" stroke="#111827" stroke-width="1.1" stroke-dasharray="3,2"/>
+          <path d="M 134,126 L 146,66 M 206,126 L 194,66" stroke="#111827" stroke-width="1.8"/>
+          <line x1="132" y1="68" x2="208" y2="68" stroke="#111827" stroke-width="1.4"/>
+          <circle cx="196" cy="68" r="18" fill="url(#inkHatch)" fill-opacity="0.4" stroke="#111827" stroke-width="1.4"/>
+          <rect x="122" y="59" width="76" height="18" fill="#ffffff" stroke="#111827" stroke-width="1.5" transform="rotate(-18 160 68)"/>
+          ${lbl(254, 68, 'VERTICAL CIRCLE', 'start', 6.0)} ${arr(250, 68, 216, 68)}
+          ${lbl(254, 136, 'HORIZONTAL PLATE', 'start', 6.0)} ${arr(250, 134, 230, 134)}
+          ${lbl(86, 68, 'TELESCOPE', 'end', 6.0)} ${arr(90, 68, 120, 74)}
+          ${lbl(170, 26, 'VERTICAL AXIS', 'middle', 6.0)}
+          ${lbl(170, 166, 'A-Frame Standards · Trunnion Axis · Dual Verniers (A & B)', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 372A: TRANSIT THEODOLITE STRUCTURE & CIRCLES', 'middle', 6.4)}
+        `) : wrap(`
+          <circle cx="94" cy="96" r="44" fill="none" stroke="#111827" stroke-width="1.3"/>
+          <line x1="94" y1="96" x2="128" y2="60" stroke="#111827" stroke-width="1.6" marker-end="url(#inkArr)"/>
+          <line x1="94" y1="96" x2="136" y2="112" stroke="#111827" stroke-width="1.6" marker-end="url(#inkArr)"/>
+          <path d="M 116,74 A 30,30 0 0,1 122,106" fill="none" stroke="#111827" stroke-width="1.2"/>
+          ${lbl(94, 42, 'HORIZONTAL ANGLE (θ)', 'middle', 6.1)}
+          ${lbl(132, 92, 'θ', 'start', 6.8)}
+          <line x1="196" y1="126" x2="306" y2="126" stroke="#111827" stroke-width="1.3" stroke-dasharray="3,2"/>
+          <line x1="196" y1="126" x2="294" y2="56" stroke="#111827" stroke-width="1.6" marker-end="url(#inkArr)"/>
+          <path d="M 244,126 A 48,48 0 0,0 236,98" fill="none" stroke="#111827" stroke-width="1.2"/>
+          ${lbl(256, 44, 'VERTICAL ANGLE (+α)', 'middle', 6.1)}
+          ${lbl(256, 114, '+α', 'start', 6.6)}
+          ${lbl(170, 164, 'Mean of Face Left (FL) & Face Right (FR) Cancels Index Error', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 372B: HORIZONTAL & VERTICAL ANGLE OBSERVATION', 'middle', 6.4)}
+        `);
+
+        case '373': return s === 0 ? wrap(`
+          <rect x="44" y="64" width="44" height="52" rx="4" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.5"/>
+          <line x1="56" y1="116" x2="40" y2="158" stroke="#111827" stroke-width="1.6"/>
+          <line x1="76" y1="116" x2="92" y2="158" stroke="#111827" stroke-width="1.6"/>
+          <polygon points="274,64 294,76 274,88" fill="#ffffff" stroke="#111827" stroke-width="1.5"/>
+          <line x1="284" y1="88" x2="284" y2="158" stroke="#111827" stroke-width="1.8"/>
+          <line x1="88" y1="84" x2="274" y2="76" stroke="#111827" stroke-width="1.6" marker-end="url(#inkArr)"/>
+          <line x1="274" y1="80" x2="88" y2="88" stroke="#111827" stroke-width="1.1" stroke-dasharray="3,2" marker-end="url(#inkArr)"/>
+          ${lbl(66, 54, 'TOTAL STATION', 'middle', 6.2)}
+          ${lbl(284, 54, 'PRISM POLE', 'middle', 6.2)}
+          ${lbl(180, 68, 'COAXIAL INFRARED EDM BEAM (S)', 'middle', 6.0)}
+          ${lbl(180, 116, 'Electronic Angle Encoders + EDM + Onboard CPU', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 373A: TOTAL STATION & RETROREFLECTOR PRISM', 'middle', 6.4)}
+        `) : wrap(`
+          <line x1="62" y1="142" x2="276" y2="142" stroke="#111827" stroke-width="1.4" stroke-dasharray="4,2"/>
+          <line x1="276" y1="142" x2="276" y2="52" stroke="#111827" stroke-width="1.4"/>
+          <line x1="62" y1="142" x2="276" y2="52" stroke="#111827" stroke-width="1.9"/>
+          <line x1="62" y1="142" x2="62" y2="48" stroke="#111827" stroke-width="1.1" stroke-dasharray="3,2"/>
+          <path d="M 62,106 A 36,36 0 0,1 96,128" fill="none" stroke="#111827" stroke-width="1.2"/>
+          ${lbl(86, 102, 'ζ (Zenith)', 'start', 6.1)}
+          ${lbl(160, 88, 'SLOPE DIST (S)', 'middle', 6.2)}
+          ${lbl(170, 156, 'H = S · sin(ζ)', 'middle', 6.3)}
+          ${lbl(284, 100, 'ΔZ = S·cos(ζ)', 'start', 6.1)}
+          ${lbl(170, 32, 'E = E₀ + H·sin(θ) · N = N₀ + H·cos(θ) · Z = Z₀ + ΔZ + HI − HT', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 373B: REAL-TIME 3D COORDINATE REDUCTION (E, N, Z)', 'middle', 6.4)}
+        `);
+
+        case '374': return s === 0 ? wrap(`
+          <polygon points="62,140 278,140 170,46" fill="none" stroke="#111827" stroke-width="2.0"/>
+          <line x1="62" y1="140" x2="224" y2="93" stroke="#111827" stroke-width="1.2" stroke-dasharray="4,2"/>
+          ${stn(62, 140, 'A (KNOWN)', -4, 14)} ${stn(278, 140, 'B (KNOWN)', 4, 14)} ${stn(170, 46, 'C (FIXED)', 0, -10)}
+          ${lbl(170, 154, 'c (MEASURED EDM)', 'middle', 6.2)}
+          ${lbl(104, 86, 'b (EDM)', 'end', 6.2)}
+          ${lbl(236, 86, 'a (EDM)', 'start', 6.2)}
+          ${lbl(170, 114, 'cos(C) = (a² + b² − c²) / 2ab', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 374A: TRILATERATION (ALL SIDES MEASURED BY EDM)', 'middle', 6.4)}
+        `) : wrap(`
+          <circle cx="116" cy="116" r="64" fill="none" stroke="#111827" stroke-width="1.3" stroke-dasharray="4,2"/>
+          <circle cx="224" cy="116" r="64" fill="none" stroke="#111827" stroke-width="1.3" stroke-dasharray="4,2"/>
+          <line x1="116" y1="116" x2="170" y2="82" stroke="#111827" stroke-width="1.5"/>
+          <line x1="224" y1="116" x2="170" y2="82" stroke="#111827" stroke-width="1.5"/>
+          ${stn(116, 116, 'A', -10, 4)} ${stn(224, 116, 'B', 10, 4)}
+          <circle cx="170" cy="82" r="4" fill="#111827"/> ${lbl(170, 72, 'P (INTERSECTION)', 'middle', 6.2)}
+          ${lbl(136, 94, 'r₁', 'end', 6.3)} ${lbl(204, 94, 'r₂', 'start', 6.3)}
+          ${lbl(170, 189, 'FIG 374B: RANGE-CIRCLE INTERSECTION GEOMETRY', 'middle', 6.4)}
+        `);
+
+        case '375': return s === 0 ? wrap(`
+          <polygon points="44,142 116,142 80,54" fill="url(#inkDots)" fill-opacity="0.3" stroke="#111827" stroke-width="1.5"/>
+          <polygon points="116,142 198,142 158,54 80,54" fill="none" stroke="#111827" stroke-width="1.4"/>
+          <line x1="116" y1="142" x2="158" y2="54" stroke="#111827" stroke-width="1.3"/>
+          <polygon points="198,142 292,142 246,54 158,54" fill="none" stroke="#111827" stroke-width="1.4"/>
+          <line x1="198" y1="142" x2="246" y2="54" stroke="#111827" stroke-width="1.3"/>
+          <line x1="44" y1="142" x2="116" y2="142" stroke="#111827" stroke-width="3.0"/>
+          <line x1="246" y1="54" x2="292" y2="142" stroke="#111827" stroke-width="2.6"/>
+          ${lbl(80, 157, 'BASELINE AB', 'middle', 6.2)}
+          ${lbl(274, 88, 'CHECK BASE', 'start', 5.9)}
+          ${lbl(160, 42, 'CHAIN OF WELL-CONDITIONED TRIANGLES (30°–120°)', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 375A: GEODETIC TRIANGULATION CHAIN & CHECK BASE', 'middle', 6.4)}
+        `) : wrap(`
+          <polygon points="68,144 272,144 170,42" fill="none" stroke="#111827" stroke-width="1.8"/>
+          <path d="M 92,144 A 24,24 0 0,0 85,127" fill="none" stroke="#111827" stroke-width="1.2"/>
+          <path d="M 248,144 A 24,24 0 0,1 255,127" fill="none" stroke="#111827" stroke-width="1.2"/>
+          <path d="M 154,58 A 22,22 0 0,0 186,58" fill="none" stroke="#111827" stroke-width="1.2"/>
+          ${lbl(100, 134, '∠A', 'start', 6.5)} ${lbl(240, 134, '∠B', 'end', 6.5)} ${lbl(170, 74, '∠C', 'middle', 6.5)}
+          ${lbl(170, 158, 'c (MEASURED BASELINE)', 'middle', 6.3)}
+          ${lbl(170, 108, 'a / sin(A) = b / sin(B) = c / sin(C)', 'middle', 6.4)}
+          ${lbl(170, 189, 'FIG 375B: SINE-RULE SIDE COMPUTATION FROM ANGLES', 'middle', 6.4)}
+        `);
+
+        case '376': return s === 0 ? wrap(`
+          <path d="M 40,154 Q 170,126 300,154" fill="url(#inkDots)" fill-opacity="0.35" stroke="#111827" stroke-width="1.5"/>
+          ${[[58,42,'SV-1'],[132,30,'SV-2'],[212,32,'SV-3'],[284,46,'SV-4']].map(([x,y,t]) => `
+            <rect x="${x-12}" y="${y-5}" width="24" height="10" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+            <line x1="${x}" y1="${y+5}" x2="170" y2="136" stroke="#111827" stroke-width="1.1" stroke-dasharray="3,2" marker-end="url(#inkArr)"/>
+            ${lbl(x, y-9, t, 'middle', 6.0)}
+          `).join('')}
+          ${stn(170, 138, 'RECEIVER (X, Y, Z, Δt)', 0, 18)}
+          ${lbl(170, 96, 'ρᵢ = c · Δtᵢ (4 SATELLITES)', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 376A: 4-SATELLITE GNSS 3D TRILATERATION', 'middle', 6.4)}
+        `) : wrap(`
+          <rect x="148" y="24" width="44" height="14" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          ${lbl(170, 34, 'GNSS SV', 'middle', 6.0)}
+          <line x1="164" y1="38" x2="80" y2="132" stroke="#111827" stroke-width="1.2" stroke-dasharray="3,2" marker-end="url(#inkArr)"/>
+          <line x1="176" y1="38" x2="260" y2="132" stroke="#111827" stroke-width="1.2" stroke-dasharray="3,2" marker-end="url(#inkArr)"/>
+          <line x1="94" y1="138" x2="246" y2="138" stroke="#111827" stroke-width="1.6" marker-end="url(#inkArr)"/>
+          ${stn(80, 138, 'BASE (KNOWN)', 0, 16)} ${stn(260, 138, 'ROVER (1–2 cm)', 0, 16)}
+          ${lbl(170, 128, 'RTK / DGPS CORRECTION LINK', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 376B: DIFFERENTIAL GPS (DGPS / RTK) CORRECTION', 'middle', 6.4)}
+        `);
+
+        case '377': return s === 0 ? wrap(`
+          ${box(106, 22, 128, 38, 'SPACE SEGMENT', '24+ Sats · 6 Planes · 20,200 km', 'url(#inkDots)')}
+          ${box(22, 114, 132, 42, 'CONTROL SEGMENT', 'MCS · Monitor · Ground Ant.', 'url(#inkHatch)')}
+          ${box(186, 114, 132, 42, 'USER SEGMENT', 'Passive GNSS Receivers (PNT)')}
+          ${arr(136, 60, 88, 114)} ${arr(104, 114, 152, 60, '3,2')}
+          ${arr(204, 60, 252, 114)}
+          ${lbl(86, 86, 'TRACK / UPLINK', 'end', 5.7)}
+          ${lbl(256, 86, 'L1 / L2 DOWNLINK', 'start', 5.7)}
+          ${lbl(170, 189, 'FIG 377A: GPS THREE-SEGMENT SYSTEM ARCHITECTURE', 'middle', 6.4)}
+        `) : wrap(`
+          <circle cx="170" cy="96" r="24" fill="url(#inkDots)" stroke="#111827" stroke-width="1.5"/>
+          <ellipse cx="170" cy="96" rx="88" ry="34" fill="none" stroke="#111827" stroke-width="1.2" transform="rotate(55 170 96)"/>
+          <ellipse cx="170" cy="96" rx="88" ry="34" fill="none" stroke="#111827" stroke-width="1.2" transform="rotate(-55 170 96)"/>
+          <ellipse cx="170" cy="96" rx="88" ry="34" fill="none" stroke="#111827" stroke-width="1.1" stroke-dasharray="3,2"/>
+          <circle cx="118" cy="48" r="4" fill="#111827"/> <circle cx="222" cy="48" r="4" fill="#111827"/>
+          <circle cx="256" cy="96" r="4" fill="#111827"/> <circle cx="84" cy="96" r="4" fill="#111827"/>
+          ${lbl(170, 99, 'EARTH', 'middle', 6.2)}
+          ${lbl(266, 42, '55° INCLINATION', 'middle', 5.9)}
+          ${lbl(266, 54, '11h 58m PERIOD', 'middle', 5.9)}
+          ${lbl(72, 154, '6 MEO PLANES (20,200 km)', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 377B: 6-PLANE MEO GPS CONSTELLATION GEOMETRY', 'middle', 6.4)}
+        `);
+
+        case '378': return s === 0 ? wrap(`
+          ${box(24, 62, 54, 48, 'EDM', 'Emitter')}
+          <polygon points="286,66 312,86 286,106" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.5"/>
+          <path d="M 78,76 Q 94,54 110,76 T 142,76 T 174,76 T 206,76 T 238,76 T 270,76 L 286,76" fill="none" stroke="#111827" stroke-width="1.6"/>
+          <path d="M 286,96 Q 270,118 254,96 T 222,96 T 190,96 T 158,96 T 126,96 T 94,96 L 78,96" fill="none" stroke="#111827" stroke-width="1.3" stroke-dasharray="4,2"/>
+          ${arr(116, 134, 246, 134)} ${arr(246, 134, 116, 134)}
+          ${lbl(180, 148, 'D = (n·λ + (Δφ / 2π)·λ) / 2', 'middle', 6.4)}
+          ${lbl(298, 56, 'PRISM', 'middle', 6.1)}
+          ${lbl(180, 44, 'OUTWARD WAVE (D) + RETURN WAVE (D) = 2D', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 378A: EDM PHASE-SHIFT ELECTROMAGNETIC PRINCIPLE', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 148, 308, 28, 'TIME (t)', 'SIGNAL PULSE AMPLITUDE')}
+          <path d="M 48,148 L 76,148 L 82,64 L 94,64 L 100,148 L 222,148 L 228,82 L 240,82 L 246,148 L 298,148" fill="url(#inkHatch)" fill-opacity="0.35" stroke="#111827" stroke-width="1.7"/>
+          ${arr(88, 52, 234, 52)} ${arr(234, 52, 88, 52)}
+          ${lbl(88, 44, 'TX PULSE', 'middle', 6.0)} ${lbl(234, 44, 'RX ECHO', 'middle', 6.0)}
+          ${lbl(161, 46, 'ROUND-TRIP Δt', 'middle', 6.2)}
+          ${lbl(175, 116, 'D = (c · Δt) / 2', 'middle', 6.8)}
+          ${lbl(170, 189, 'FIG 378B: PULSE TIME-OF-FLIGHT EDM DISTANCE FORMULA', 'middle', 6.4)}
+        `);
+
+        default: return wrap(lbl(170, 100, 'Surveying Techniques Diagram'));
+      }
+    }
+    
+
+    // =========================================================================
+    // THREE.JS SCENE, CAMERA, ORBIT CONTROLS & BEACON
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const labelsLayer = document.getElementById('labels-layer');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(44, container.clientWidth / Math.max(container.clientHeight, 1), 0.1, 200);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.insertBefore(renderer.domElement, container.firstChild);
+
+    // Lighting
+    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+    const sunLight = new THREE.DirectionalLight(0xfff7e6, 0.92);
+    sunLight.position.set(12, 18, 14);
+    sunLight.castShadow = true;
+    scene.add(sunLight);
+    const fillLight = new THREE.DirectionalLight(0x90caf9, 0.42);
+    fillLight.position.set(-12, 8, -10);
+    scene.add(fillLight);
+
+    // Ground grid (subtle warm grid matching Unit 1 & 2)
+    const gridHelper = new THREE.GridHelper(24, 24, 0xcabca6, 0xe3d8c6);
+    gridHelper.position.y = -3.22;
+    scene.add(gridHelper);
+
+    const modelGroup = new THREE.Group();
+    const processActorsGroup = new THREE.Group();
+    scene.add(modelGroup);
+    scene.add(processActorsGroup);
+
+    // Pulsing 3D Beacon for clicked feature pins
+    const beaconGroup = new THREE.Group();
+    beaconGroup.visible = false;
+    const beaconSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0x6BAF5D })
+    );
+    const beaconRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.24, 0.34, 28),
+      new THREE.MeshBasicMaterial({ color: 0x6BAF5D, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+    );
+    beaconRing.rotation.x = -Math.PI / 2;
+    beaconGroup.add(beaconSphere, beaconRing);
+    scene.add(beaconGroup);
+
+    
+    // =========================================================================
+    // 18 DEDICATED ANIMATED 3D SURVEYING TECHNIQUES BUILDERS (36 VIEWS)
+    // =========================================================================
+    function makeSurvMat(color, opts={}) {
+      return new THREE.MeshStandardMaterial({
+        color, roughness: opts.roughness ?? 0.48, metalness: opts.metalness ?? 0.12,
+        transparent: !!opts.transparent, opacity: opts.opacity ?? 1,
+        side: opts.double ? THREE.DoubleSide : THREE.FrontSide
+      });
+    }
+
+    function addGroundSlab(w=13.0, h=0.55, d=6.2, y=-2.3, col=0xd8ceb8) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), makeSurvMat(col, { roughness: 0.85 }));
+      m.position.y = y; modelGroup.add(m); return m;
+    }
+
+    function addRangingRod(x, z, yBase=-2.0, h=2.4) {
+      const g = new THREE.Group();
+      const segs = 4, sh = h / segs;
+      for (let i = 0; i < segs; i++) {
+        const seg = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.065, 0.065, sh, 10),
+          makeSurvMat(i % 2 === 0 ? 0xdc2626 : 0xf8fafc, { roughness: 0.35 })
+        );
+        seg.position.y = sh * (i + 0.5);
+        g.add(seg);
+      }
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.28, 12), makeSurvMat(0xf59e0b));
+      cone.position.y = h + 0.16; g.add(cone);
+      g.position.set(x, yBase, z);
+      modelGroup.add(g);
+      return g;
+    }
+
+    function addTripod(x, z, yTop=0.2, yBase=-2.0, spread=1.15, col=0x92400e) {
+      const g = new THREE.Group();
+      for (let i = 0; i < 3; i++) {
+        const ang = (i * 2 * Math.PI) / 3 + 0.3;
+        const bx = Math.cos(ang) * spread, bz = Math.sin(ang) * spread;
+        const p1 = new THREE.Vector3(0, yTop, 0), p2 = new THREE.Vector3(bx, yBase, bz);
+        const dir = new THREE.Vector3().subVectors(p2, p1);
+        const len = dir.length();
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.04, len, 8), makeSurvMat(col));
+        leg.position.copy(p1).add(p2).multiplyScalar(0.5);
+        leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        g.add(leg);
+      }
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.4, 0.14, 16), makeSurvMat(0x475569, { metalness: 0.5 }));
+      head.position.y = yTop; g.add(head);
+      g.position.set(x, 0, z);
+      modelGroup.add(g);
+      return g;
+    }
+
+    function addSurveyRay(pts, color=0x2563eb, radius=0.06, count=5, speed=0.28) {
+      const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, radius, 8, false), makeSurvMat(color, { transparent: true, opacity: 0.78 }));
+      modelGroup.add(tube);
+      for (let i = 0; i < count; i++) {
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.9, 10, 10), new THREE.MeshBasicMaterial({ color }));
+        bead.userData = { flowCurve: curve, offset: i / count, speed };
+        processActorsGroup.add(bead);
+      }
+      return curve;
+    }
+
+    function addLevellingStaff(x, z, yBase=-2.0, h=3.2) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, h, 0.1), makeSurvMat(0xf8fafc));
+      body.position.y = h / 2; g.add(body);
+      for (let i = 0; i < 8; i++) {
+        const tick = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, 0.12), makeSurvMat(i % 2 === 0 ? 0x111827 : 0xdc2626));
+        tick.position.y = 0.24 + i * (h / 8.5);
+        g.add(tick);
+      }
+      g.position.set(x, yBase, z);
+      modelGroup.add(g);
+      return g;
+    }
+
+    function addSatelliteMesh(color=0xf59e0b) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.34), makeSurvMat(color, { metalness: 0.45 }));
+      const pL = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.04, 0.32), makeSurvMat(0x1d4ed8, { metalness: 0.3 }));
+      pL.position.x = -0.62;
+      const pR = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.04, 0.32), makeSurvMat(0x1d4ed8, { metalness: 0.3 }));
+      pR.position.x = 0.62;
+      const dish = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.18, 12), makeSurvMat(0xe2e8f0));
+      dish.position.y = -0.24; dish.rotation.x = Math.PI;
+      g.add(body, pL, pR, dish);
+      return g;
+    }
+
+    function buildSurvScene(topic, sub, val) {
+      const p = Math.max(0.08, Math.min(1, val / 100));
+      const id = topic.id;
+      const s = sub || 0;
+
+      if (id === '361') {
+        addGroundSlab(13.0, 0.55, 6.4, -2.3, 0xd8ceb8);
+        if (s === 0) {
+          // Baseline, Main Triangle, Tie Line & Check Line
+          const A = [-4.6, -1.9, 1.8], B = [4.6, -1.9, 1.8], C = [0.0, -1.9, -2.2];
+          addRangingRod(A[0], A[2]); addRangingRod(B[0], B[2]); addRangingRod(C[0], C[2]);
+          addSurveyRay([A, [A[0] + (B[0] - A[0]) * p, -1.9, 1.8]], 0xdc2626, 0.09, 6, 0.25);
+          addSurveyRay([A, C], 0x1e293b, 0.055, 4, 0.2);
+          addSurveyRay([B, C], 0x1e293b, 0.055, 4, 0.2);
+          if (p > 0.35) addSurveyRay([[-2.3, -1.9, -0.2], [2.3, -1.9, -0.2]], 0x2563eb, 0.06, 4, 0.24);
+          if (p > 0.6) addSurveyRay([C, [0.0, -1.9, 1.8]], 0x16a34a, 0.055, 4, 0.22);
+        } else {
+          // Chain Line with Perpendicular & Oblique Offsets to Curved Boundary
+          addRangingRod(-5.0, 1.4); addRangingRod(5.0, 1.4);
+          addSurveyRay([[-5.0, -1.9, 1.4], [5.0, -1.9, 1.4]], 0xdc2626, 0.085, 7, 0.26);
+          const bPts = [[-5.0,-1.85,-1.2],[-2.5,-1.85,-2.0],[0.0,-1.85,-1.4],[2.5,-1.85,-2.2],[5.0,-1.85,-1.3]];
+          const bCurve = new THREE.CatmullRomCurve3(bPts.map(q => new THREE.Vector3(q[0], q[1], q[2])));
+          modelGroup.add(new THREE.Mesh(new THREE.TubeGeometry(bCurve, 40, 0.08, 8, false), makeSurvMat(0x16a34a)));
+          const offsets = [[-3.2, -1.85], [-1.0, -1.65], [1.2, -1.78]];
+          offsets.forEach(([ox, oz], idx) => {
+            if (p > idx * 0.25) {
+              addSurveyRay([[ox, -1.9, 1.4], [ox, -1.9, oz]], 0x2563eb, 0.05, 3, 0.25);
+              const sq = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.32), makeSurvMat(0xf59e0b));
+              sq.position.set(ox + 0.18, -1.92, 1.22); modelGroup.add(sq);
+            }
+          });
+          if (p > 0.65) {
+            addSurveyRay([[2.6, -1.9, 1.4], [3.6, -1.9, -1.95]], 0xf59e0b, 0.05, 3, 0.26);
+            addSurveyRay([[4.4, -1.9, 1.4], [3.6, -1.9, -1.95]], 0xf59e0b, 0.05, 3, 0.26);
+          }
+        }
+      } else if (id === '362') {
+        addGroundSlab(12.4, 0.55, 6.0, -2.3, 0xd8ceb8);
+        if (s === 0) {
+          // Full Plane Table Assembly: Tripod, Board, Paper, Alidade, U-Fork & Plumb Bob
+          addTripod(0, 0, 0.35, -2.0, 1.5);
+          const board = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.16, 2.5), makeSurvMat(0xb45309));
+          board.position.set(0, 0.5, 0); modelGroup.add(board);
+          const sheet = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.03, 2.2), makeSurvMat(0xfefce8));
+          sheet.position.set(0, 0.6, 0); modelGroup.add(sheet);
+          const alidade = new THREE.Group();
+          const rule = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.07, 0.22), makeSurvMat(0x2563eb, { metalness: 0.4 }));
+          const v1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.72, 0.2), makeSurvMat(0x1e3a8a));
+          v1.position.set(-1.05, 0.38, 0);
+          const v2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.72, 0.2), makeSurvMat(0x1e3a8a));
+          v2.position.set(1.05, 0.38, 0);
+          alidade.add(rule, v1, v2);
+          alidade.position.set(0, 0.65, 0);
+          alidade.rotation.y = (p - 0.5) * 1.4;
+          alidade.userData = { oscY: 0.22 }; processActorsGroup.add(alidade);
+          // U-Fork & Plumb Bob
+          const uTop = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.06, 0.08), makeSurvMat(0xdc2626));
+          uTop.position.set(0.95, 0.65, 0.3); modelGroup.add(uTop);
+          const uSide = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.65, 0.08), makeSurvMat(0xdc2626));
+          uSide.position.set(1.9, 0.35, 0.3); modelGroup.add(uSide);
+          const uBot = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.06, 0.08), makeSurvMat(0xdc2626));
+          uBot.position.set(0.95, 0.05, 0.3); modelGroup.add(uBot);
+          const string = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.75, 6), makeSurvMat(0x111827));
+          string.position.set(0, -0.82, 0.3); modelGroup.add(string);
+          const bob = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.32, 12), makeSurvMat(0xf59e0b, { metalness: 0.6 }));
+          bob.position.set(0, -1.78, 0.3); bob.rotation.x = Math.PI; modelGroup.add(bob);
+        } else {
+          // Centring, Levelling (Spirit Level) & Magnetic Orientation (Trough Compass)
+          const board = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.25, 4.4), makeSurvMat(0xc2783a));
+          board.position.set(0, -0.4, 0); board.rotation.z = (1 - p) * 0.22; modelGroup.add(board);
+          const sheet = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.05, 3.9), makeSurvMat(0xffffff));
+          sheet.position.set(0, -0.25, 0); sheet.rotation.z = (1 - p) * 0.22; modelGroup.add(sheet);
+          // Trough Compass Box
+          const tBox = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.22, 0.55), makeSurvMat(0xd97706, { metalness: 0.5 }));
+          tBox.position.set(-2.0, -0.1, -1.2); modelGroup.add(tBox);
+          const needle = new THREE.Mesh(new THREE.ConeGeometry(0.12, 1.3, 4), makeSurvMat(0xdc2626));
+          needle.rotation.z = -Math.PI / 2; needle.position.set(-2.0, 0.06, -1.2);
+          needle.userData = { oscY: 0.14 }; processActorsGroup.add(needle);
+          // Spirit Level Tube with Glowing Bubble
+          const sTube = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.7, 14), makeSurvMat(0x22c55e, { transparent: true, opacity: 0.65 }));
+          sTube.rotation.z = Math.PI / 2; sTube.position.set(1.8, -0.05, 1.0); modelGroup.add(sTube);
+          const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+          bubble.position.set(1.8 + (1 - p) * 0.55, -0.02, 1.0); bubble.userData = { pulse: true }; processActorsGroup.add(bubble);
+          addSurveyRay([[0, -0.2, 0], [2.6, -0.2, -1.4]], 0x2563eb, 0.05, 5, 0.26);
+        }
+      } else if (id === '363') {
+        addGroundSlab(13.0, 0.55, 6.4, -2.3, 0xd8ceb8);
+        const corners = [[-4.4, -1.8], [0.4, -2.5], [4.6, -0.8], [3.2, 2.2], [-3.6, 2.0]];
+        if (s === 0) {
+          // Central Plane Table Station O + 5 Radiating Sight Rays to Ranging Rods
+          addTripod(0, 0, 0.1, -2.0, 0.95);
+          const tbl = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 1.2), makeSurvMat(0xb45309));
+          tbl.position.set(0, 0.22, 0); modelGroup.add(tbl);
+          const visCount = Math.max(1, Math.ceil(p * corners.length));
+          corners.forEach(([cx, cz], i) => {
+            addRangingRod(cx, cz);
+            if (i < visCount) {
+              addSurveyRay([[0, 0.3, 0], [cx, -0.8, cz]], 0x2563eb, 0.055, 4, 0.28);
+            }
+          });
+        } else {
+          // Scaled Radial Polygon Plot & Ground Perimeter
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.6, 16), makeSurvMat(0xdc2626));
+          pole.position.set(0, -1.2, 0); modelGroup.add(pole);
+          corners.forEach(([cx, cz], i) => {
+            const nxt = corners[(i + 1) % corners.length];
+            const sx = cx * p, sz = cz * p;
+            addSurveyRay([[0, -1.85, 0], [sx, -1.85, sz]], 0x16a34a, 0.05, 3, 0.24);
+            addSurveyRay([[sx, -1.85, sz], [nxt[0] * p, -1.85, nxt[1] * p]], 0xf59e0b, 0.08, 4, 0.22);
+            const mk = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), makeSurvMat(0x2563eb));
+            mk.position.set(sx, -1.7, sz); modelGroup.add(mk);
+          });
+        }
+      } else if (id === '364') {
+        addGroundSlab(13.0, 0.55, 6.4, -2.3, 0xd8ceb8);
+        if (s === 0) {
+          // Two Baseline Stations A & B Sighting Across a Blue River Barrier to Targets P & Q
+          const river = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.12, 1.65), makeSurvMat(0x0284c7, { transparent: true, opacity: 0.78 }));
+          river.position.set(0, -1.96, -0.15); modelGroup.add(river);
+          const A = [-3.6, -1.9, 1.9], B = [3.6, -1.9, 1.9], P = [-1.4, -1.9, -2.0], Q = [2.0, -1.9, -1.8];
+          addTripod(A[0], A[2], -0.4, -2.0, 0.7); addTripod(B[0], B[2], -0.4, -2.0, 0.7);
+          addSurveyRay([A, B], 0xdc2626, 0.09, 6, 0.24);
+          addSurveyRay([[A[0], -0.3, A[2]], [P[0], -1.2, P[2]]], 0x2563eb, 0.055, 5, 0.26);
+          addSurveyRay([[A[0], -0.3, A[2]], [Q[0], -1.2, Q[2]]], 0x2563eb, 0.055, 5, 0.26);
+          if (p > 0.4) {
+            addSurveyRay([[B[0], -0.3, B[2]], [P[0], -1.2, P[2]]], 0x16a34a, 0.055, 5, 0.26);
+            addSurveyRay([[B[0], -0.3, B[2]], [Q[0], -1.2, Q[2]]], 0x16a34a, 0.055, 5, 0.26);
+          }
+          [P, Q].forEach((pt) => {
+            const t = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), makeSurvMat(0xf59e0b));
+            t.position.set(pt[0], -1.1, pt[2]); t.userData = { pulse: true, spinY: 1.2 }; processActorsGroup.add(t);
+          });
+        } else {
+          // Strong (60°) vs Weak (<25°) Intersection Geometry Comparison
+          const leftBase = [[-5.2, -1.85, 1.6], [-1.0, -1.85, 1.6]], leftApex = [-3.1, -1.85, -1.8 * p - 0.2];
+          addSurveyRay([leftBase[0], leftBase[1]], 0xdc2626, 0.08, 4, 0.2);
+          addSurveyRay([leftBase[0], leftApex], 0x16a34a, 0.06, 4, 0.25);
+          addSurveyRay([leftBase[1], leftApex], 0x16a34a, 0.06, 4, 0.25);
+          const goodFix = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 14), makeSurvMat(0x16a34a));
+          goodFix.position.set(leftApex[0], -1.6, leftApex[2]); modelGroup.add(goodFix);
+
+          const rightBase = [[1.0, -1.85, 1.6], [5.2, -1.85, 1.6]], rightApex = [3.1, -1.85, 0.85];
+          addSurveyRay([rightBase[0], rightBase[1]], 0xdc2626, 0.08, 4, 0.2);
+          addSurveyRay([rightBase[0], rightApex], 0xf59e0b, 0.06, 4, 0.25);
+          addSurveyRay([rightBase[1], rightApex], 0xf59e0b, 0.06, 4, 0.25);
+          const errEll = new THREE.Mesh(new THREE.SphereGeometry(0.52, 14, 14), makeSurvMat(0xdc2626, { transparent: true, opacity: 0.45 }));
+          errEll.scale.set(1.8, 0.5, 0.7); errEll.position.set(rightApex[0], -1.65, rightApex[2]);
+          errEll.userData = { pulse: true }; processActorsGroup.add(errEll);
+        }
+      } else if (id === '365') {
+        addGroundSlab(13.0, 0.55, 6.4, -2.3, 0xd8ceb8);
+        if (s === 0) {
+          // Closed 5-Station Traverse Loop with Visible Closing Error & Bowditch Adjustment
+          const pts = [[-3.8, -1.85, 1.6], [-2.6, -1.85, -1.8], [2.2, -1.85, -2.1], [4.0, -1.85, 0.8], [0.4, -1.85, 2.2]];
+          pts.forEach((pt) => addRangingRod(pt[0], pt[2], -2.0, 1.8));
+          for (let i = 0; i < pts.length; i++) {
+            const nxt = i < pts.length - 1 ? pts[i + 1] : [pts[0][0] + (1 - p) * 1.1, -1.85, pts[0][2] - (1 - p) * 0.7];
+            addSurveyRay([pts[i], nxt], 0x2563eb, 0.07, 4, 0.24);
+          }
+          if (p < 0.92) {
+            const errEnd = [pts[0][0] + (1 - p) * 1.1, -1.85, pts[0][2] - (1 - p) * 0.7];
+            addSurveyRay([errEnd, pts[0]], 0xdc2626, 0.09, 3, 0.35);
+          }
+        } else {
+          // Open Corridor Traverse (Highway / Canal Alignment)
+          const pts = [[-5.2, -1.85, 1.5], [-2.6, -1.85, -1.2], [0.0, -1.85, 0.9], [2.6, -1.85, -1.4], [5.2, -1.85, 0.6]];
+          const nVis = Math.max(2, Math.ceil(p * pts.length));
+          for (let i = 0; i < nVis; i++) {
+            addRangingRod(pts[i][0], pts[i][2], -2.0, 1.9);
+            if (i < nVis - 1) {
+              addSurveyRay([pts[i], pts[i + 1]], 0xf59e0b, 0.09, 5, 0.28);
+            }
+          }
+        }
+      } else if (id === '366') {
+        addGroundSlab(12.6, 0.55, 6.2, -2.3, 0xd8ceb8);
+        const az = p * Math.PI * 1.75;
+        if (s === 0) {
+          // Whole Circle Bearing (WCB) Fore Bearing & Back Bearing Parallel North Meridians
+          const A = [-3.0, -1.85, 1.0], B = [-3.0 + Math.sin(az) * 4.8, -1.85, 1.0 - Math.cos(az) * 3.4];
+          addRangingRod(A[0], A[2]); addRangingRod(B[0], B[2]);
+          addSurveyRay([A, [A[0], -1.85, A[2] - 2.6]], 0xdc2626, 0.06, 4, 0.22);
+          addSurveyRay([B, [B[0], -1.85, B[2] - 2.6]], 0xdc2626, 0.06, 4, 0.22);
+          addSurveyRay([A, B], 0x16a34a, 0.085, 6, 0.28);
+          const ringA = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.05, 8, 32, az), makeSurvMat(0x2563eb));
+          ringA.rotation.x = Math.PI / 2; ringA.rotation.z = Math.PI / 2;
+          ringA.position.set(A[0], -1.8, A[2]); modelGroup.add(ringA);
+        } else {
+          // Quadrantal Compass Rose + Magnetic Declination Angle (True N vs Magnetic N)
+          const disc = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 0.14, 36), makeSurvMat(0xf8fafc));
+          disc.position.set(0, -1.9, 0); modelGroup.add(disc);
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.09, 10, 48), makeSurvMat(0x1e293b));
+          rim.rotation.x = Math.PI / 2; rim.position.set(0, -1.8, 0); modelGroup.add(rim);
+          addSurveyRay([[0, -1.75, 2.6], [0, -1.75, -2.8]], 0x2563eb, 0.06, 5, 0.22);
+          addSurveyRay([[-2.6, -1.75, 0], [2.6, -1.75, 0]], 0x64748b, 0.05, 4, 0.2);
+          const dec = (p - 0.5) * 0.7;
+          addSurveyRay([[0, -1.72, 0], [Math.sin(dec) * 2.8, -1.72, -Math.cos(dec) * 2.8]], 0xdc2626, 0.07, 5, 0.28);
+          const ndl = new THREE.Mesh(new THREE.ConeGeometry(0.18, 2.2, 4), makeSurvMat(0xf59e0b));
+          ndl.rotation.x = -Math.PI / 2; ndl.rotation.z = -dec; ndl.position.set(0, -1.55, 0);
+          ndl.userData = { oscY: 0.1 }; processActorsGroup.add(ndl);
+        }
+      } else if (id === '367') {
+        addGroundSlab(12.2, 0.55, 6.0, -2.3, 0xd8ceb8);
+        if (s === 0) {
+          // 3D Brass Prismatic Compass Box, Floating Graduated Ring, 45° Prism & Object Vane
+          const box = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.72, 36), makeSurvMat(0xd97706, { metalness: 0.65, roughness: 0.3 }));
+          box.position.set(0, -1.2, 0); modelGroup.add(box);
+          const inner = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.15, 0.76, 36), makeSurvMat(0x1e293b));
+          inner.position.set(0, -1.16, 0); modelGroup.add(inner);
+          const ringGroup = new THREE.Group();
+          const aluRing = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.16, 10, 48), makeSurvMat(0xe2e8f0, { metalness: 0.5 }));
+          aluRing.rotation.x = Math.PI / 2;
+          const needle = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 3.2), makeSurvMat(0x2563eb));
+          const northTip = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 4), makeSurvMat(0xdc2626));
+          northTip.rotation.x = -Math.PI / 2; northTip.position.z = -1.75;
+          ringGroup.add(aluRing, needle, northTip);
+          ringGroup.position.set(0, -0.75, 0);
+          ringGroup.rotation.y = p * Math.PI * 1.2;
+          ringGroup.userData = { oscY: 0.15 }; processActorsGroup.add(ringGroup);
+          // 45° Prism Housing at South (+Z) & Hinged Object Vane at North (-Z)
+          const prism = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.95, 0.55), makeSurvMat(0xdc2626));
+          prism.position.set(0, -0.6, 2.45); modelGroup.add(prism);
+          const objVane = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.2, 0.1), makeSurvMat(0x16a34a));
+          objVane.position.set(0, 0.15, -2.42); modelGroup.add(objVane);
+        } else {
+          // Cross-Sectional Optical Path: Eye -> 45° Prism -> Inverted Ring & Sight Line to Target
+          const base = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.5, 2.2), makeSurvMat(0xd97706, { metalness: 0.5 }));
+          base.position.set(-0.4, -1.5, 0); modelGroup.add(base);
+          const prism = new THREE.Mesh(new THREE.ConeGeometry(0.65, 0.9, 3), makeSurvMat(0x38bdf8, { transparent: true, opacity: 0.78 }));
+          prism.position.set(-2.6, -0.5, 0); prism.rotation.z = Math.PI / 4; modelGroup.add(prism);
+          const vane = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.4, 0.5), makeSurvMat(0x16a34a));
+          vane.position.set(2.2, -0.1, 0); modelGroup.add(vane);
+          addRangingRod(5.0, 0, -2.0, 2.8);
+          addSurveyRay([[-3.8, -0.4, 0], [5.0, -0.4, 0]], 0xdc2626, 0.055, 7, 0.32);
+          addSurveyRay([[-2.4, -1.2, 0], [-2.6, -0.5, 0], [-3.8, -0.5, 0]], 0x2563eb, 0.055, 5, 0.3);
+        }
+      } else if (id === '368') {
+        addGroundSlab(13.0, 0.55, 6.0, -2.3, 0xd8ceb8);
+        if (s === 0) {
+          // Full 3D Dumpy Level on Tripod + Spirit Bubble + Horizontal Line of Collimation to Staff
+          addTripod(-2.8, 0, -0.2, -2.0, 1.25);
+          const tribrach = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.68, 0.2, 18), makeSurvMat(0xd97706, { metalness: 0.5 }));
+          tribrach.position.set(-2.8, 0.0, 0); modelGroup.add(tribrach);
+          const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 2.6, 20), makeSurvMat(0x1e3a8a, { metalness: 0.35 }));
+          scope.rotation.z = Math.PI / 2; scope.position.set(-2.8, 0.85, 0); modelGroup.add(scope);
+          const bubbleTube = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.15, 12), makeSurvMat(0x22c55e, { transparent: true, opacity: 0.72 }));
+          bubbleTube.rotation.z = Math.PI / 2; bubbleTube.position.set(-2.8, 1.28, 0); modelGroup.add(bubbleTube);
+          const bbl = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+          bbl.position.set(-2.8 + (1 - p) * 0.3, 1.29, 0); bbl.userData = { pulse: true }; processActorsGroup.add(bbl);
+          addLevellingStaff(4.4, 0, -2.0, 3.6);
+          addSurveyRay([[-1.5, 0.85, 0], [4.3, 0.85, 0]], 0xdc2626, 0.05, 8, 0.34);
+        } else {
+          // Magnified Reticle Crosshair Ring + Graduated Metric Staff Elevation Read
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.14, 12, 48), makeSurvMat(0x1e293b));
+          ring.position.set(-2.4, 0.2, 0); modelGroup.add(ring);
+          const hHair = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.05, 0.05), makeSurvMat(0xdc2626));
+          hHair.position.set(-2.4, 0.2, 0.05); modelGroup.add(hHair);
+          const vHair = new THREE.Mesh(new THREE.BoxGeometry(0.05, 3.9, 0.05), makeSurvMat(0x111827));
+          vHair.position.set(-2.4, 0.2, 0.05); modelGroup.add(vHair);
+          const staff = addLevellingStaff(2.6, 0, -2.0, 4.2);
+          staff.scale.set(2.2, 1.0, 1.8);
+          const sightY = -1.2 + p * 2.8;
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.07, 0.5), makeSurvMat(0xdc2626));
+          bar.position.set(2.6, sightY, 0.2); bar.userData = { pulse: true }; processActorsGroup.add(bar);
+        }
+      } else if (id === '369') {
+        addGroundSlab(13.2, 0.55, 5.8, -2.3, 0xd8ceb8);
+        if (s === 0) {
+          // Two-Setup Leapfrog Differential Levelling (BM -> BS1 -> IS -> CP(FS1/BS2) -> FS2)
+          const slope1 = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.6, 4.4), makeSurvMat(0xc4b596));
+          slope1.position.set(-4.2, -1.75, 0); modelGroup.add(slope1);
+          const slope2 = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.25, 4.4), makeSurvMat(0xb6a584));
+          slope2.position.set(0.2, -1.42, 0); modelGroup.add(slope2);
+          const slope3 = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.95, 4.4), makeSurvMat(0xa89673));
+          slope3.position.set(4.6, -1.08, 0); modelGroup.add(slope3);
+          addLevellingStaff(-5.2, 0, -1.45, 2.4);
+          addLevellingStaff(-0.2, 0, -0.8, 2.4);
+          addLevellingStaff(5.0, 0, -0.1, 2.2);
+          addTripod(-2.7, 0, 0.45, -1.4, 0.65);
+          addSurveyRay([[-5.1, 0.55, 0], [-2.7, 0.55, 0]], 0x16a34a, 0.055, 4, 0.25);
+          addSurveyRay([[-2.7, 0.55, 0], [-0.3, 0.55, 0]], 0xdc2626, 0.055, 4, 0.25);
+          if (p > 0.45) {
+            addTripod(2.4, 0, 1.3, -0.8, 0.65);
+            addSurveyRay([[-0.1, 1.4, 0], [2.4, 1.4, 0]], 0x16a34a, 0.055, 4, 0.25);
+            addSurveyRay([[2.4, 1.4, 0], [4.9, 1.4, 0]], 0xdc2626, 0.055, 4, 0.25);
+          }
+        } else {
+          // Height of Instrument (HI) Plane vs Rise & Fall Step Bars
+          const rls = [1.0, 1.65, 1.35, 2.25, 2.9];
+          rls.forEach((h, i) => {
+            const hh = h * (0.4 + 0.6 * p);
+            const col = i === 0 ? 0x16a34a : (i === 2 ? 0xdc2626 : 0x2563eb);
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(1.4, hh, 1.6), makeSurvMat(col));
+            bar.position.set(-4.4 + i * 2.2, -2.0 + hh / 2, 0); modelGroup.add(bar);
+          });
+          const hiPlane = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.08, 2.6), makeSurvMat(0xf59e0b, { transparent: true, opacity: 0.6 }));
+          hiPlane.position.set(0, 0.9, 0); modelGroup.add(hiPlane);
+          addSurveyRay([[-4.4, 0.92, 0.9], [4.4, 0.92, 0.9]], 0xdc2626, 0.06, 8, 0.28);
+        }
+      } else if (id === '370') {
+        addGroundSlab(12.6, 0.5, 6.2, -2.35, 0xd8ceb8);
+        if (s === 0) {
+          // 5x5 Regular Survey Grid of Spot-Height Columns Forming Undulating Relief + Red Contours
+          for (let gx = -2; gx <= 2; gx++) {
+            for (let gz = -2; gz <= 2; gz++) {
+              const dist = Math.sqrt(gx * gx + gz * gz);
+              const h = Math.max(0.35, (2.6 - dist * 0.72) * (0.35 + 0.65 * p));
+              const col = h > 1.8 ? 0xdc2626 : (h > 1.1 ? 0xf59e0b : 0x16a34a);
+              const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, h, 10), makeSurvMat(col));
+              peg.position.set(gx * 2.1, -2.1 + h / 2, gz * 1.15); modelGroup.add(peg);
+            }
+          }
+          [0.9, 1.5, 2.1].forEach((ry, idx) => {
+            if (p > idx * 0.28) {
+              const cRing = new THREE.Mesh(new THREE.TorusGeometry(3.8 - idx * 1.15, 0.06, 8, 40), makeSurvMat(0x2563eb));
+              cRing.rotation.x = Math.PI / 2; cRing.scale.set(1.2, 0.65, 1);
+              cRing.position.set(0, -1.9 + ry * p, 0); modelGroup.add(cRing);
+            }
+          });
+        } else {
+          // Single Grid Cell Linear Contour Interpolation Prism
+          const cA = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.4, 14), makeSurvMat(0x2563eb));
+          cA.position.set(-4.0, -1.4, 0); modelGroup.add(cA);
+          const cB = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 3.4, 14), makeSurvMat(0x16a34a));
+          cB.position.set(4.0, -0.4, 0); modelGroup.add(cB);
+          addSurveyRay([[-4.0, -0.7, 0], [4.0, 1.3, 0]], 0x1e293b, 0.08, 6, 0.25);
+          const cutX = -4.0 + 8.0 * p;
+          const cutY = -0.7 + 2.0 * p;
+          const plane = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.08, 3.6), makeSurvMat(0xdc2626, { transparent: true, opacity: 0.45 }));
+          plane.position.set(0, cutY, 0); modelGroup.add(plane);
+          const node = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 14), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+          node.position.set(cutX, cutY, 0); node.userData = { pulse: true }; processActorsGroup.add(node);
+        }
+      } else if (id === '371') {
+        addGroundSlab(13.0, 0.5, 6.2, -2.35, 0xd8ceb8);
+        if (s === 0) {
+          // Longitudinal Route Centreline + 6 Transverse Cross-Section Profiles
+          addSurveyRay([[-5.4, -1.8, 0], [5.4, -1.8, 0]], 0xdc2626, 0.1, 8, 0.28);
+          for (let i = 0; i < 6; i++) {
+            const x = -4.5 + i * 1.8;
+            if (p > i * 0.14) {
+              const pts = [
+                [x, -0.3 + Math.sin(i) * 0.4, -2.5],
+                [x, -1.1 + Math.cos(i) * 0.3, -1.2],
+                [x, -1.8, 0],
+                [x, -1.2 - Math.sin(i) * 0.3, 1.2],
+                [x, -0.5 + Math.cos(i) * 0.3, 2.5]
+              ];
+              addSurveyRay(pts, 0x2563eb, 0.06, 4, 0.22);
+            }
+          }
+        } else {
+          // Transverse Cut-and-Fill Earthwork Profile Across Formation Grade
+          const grade = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.18, 2.8), makeSurvMat(0x1e293b));
+          grade.position.set(0, -0.4, 0); modelGroup.add(grade);
+          const cutBlk = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.6 * p + 0.3, 2.6), makeSurvMat(0xdc2626, { transparent: true, opacity: 0.72 }));
+          cutBlk.position.set(-2.4, -0.3 + (1.6 * p + 0.3) / 2, 0); modelGroup.add(cutBlk);
+          const fillBlk = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.4 * p + 0.3, 2.6), makeSurvMat(0x16a34a, { transparent: true, opacity: 0.72 }));
+          fillBlk.position.set(2.4, -0.5 - (1.4 * p + 0.3) / 2, 0); modelGroup.add(fillBlk);
+          addSurveyRay([[-2.4, 1.2, 1.4], [0, 1.5, 1.4], [2.4, -0.8, 1.4]], 0xf59e0b, 0.08, 7, 0.3);
+        }
+      } else if (id === '372') {
+        addGroundSlab(12.4, 0.55, 6.0, -2.3, 0xd8ceb8);
+        if (s === 0) {
+          // Full 3D Transit Theodolite: Tribrach, Horizontal Plate, A-Frame Standards, Vertical Circle & Transiting Telescope
+          addTripod(0, 0, -0.75, -2.0, 1.3);
+          const hPlate = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.5, 0.22, 32), makeSurvMat(0x2563eb, { metalness: 0.45 }));
+          hPlate.position.set(0, -0.55, 0); modelGroup.add(hPlate);
+          const stdL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.9, 0.32), makeSurvMat(0xf59e0b, { metalness: 0.4 }));
+          stdL.position.set(-0.85, 0.45, 0); modelGroup.add(stdL);
+          const stdR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.9, 0.32), makeSurvMat(0xf59e0b, { metalness: 0.4 }));
+          stdR.position.set(0.85, 0.45, 0); modelGroup.add(stdR);
+          const trunnion = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.1, 14), makeSurvMat(0x475569, { metalness: 0.6 }));
+          trunnion.rotation.z = Math.PI / 2; trunnion.position.set(0, 1.3, 0); modelGroup.add(trunnion);
+          const vCircle = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.08, 10, 32), makeSurvMat(0xdc2626));
+          vCircle.rotation.y = Math.PI / 2; vCircle.position.set(0.95, 1.3, 0); modelGroup.add(vCircle);
+          const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 2.6, 18), makeSurvMat(0x16a34a));
+          scope.rotation.x = Math.PI / 2 - (p - 0.5) * 1.1;
+          scope.position.set(0, 1.3, 0);
+          scope.userData = { oscX: 0.18 }; processActorsGroup.add(scope);
+        } else {
+          // Simultaneous Horizontal Azimuth Arc (θ) & Vertical Altitude Angle (+α) Sweeps
+          const hRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.07, 10, 48, p * Math.PI * 1.3), makeSurvMat(0x2563eb));
+          hRing.rotation.x = Math.PI / 2; hRing.position.set(-1.0, -1.7, 0); modelGroup.add(hRing);
+          addSurveyRay([[-1.0, -1.7, 0], [3.6, -1.7, 0]], 0x64748b, 0.06, 5, 0.24);
+          const elev = p * 0.95;
+          addSurveyRay([[-1.0, -1.7, 0], [-1.0 + Math.cos(elev) * 5.2, -1.7 + Math.sin(elev) * 4.4, 0]], 0xdc2626, 0.07, 6, 0.3);
+          const vArc = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.07, 10, 32, elev), makeSurvMat(0x16a34a));
+          vArc.position.set(-1.0, -1.7, 0); modelGroup.add(vArc);
+        }
+      } else if (id === '373') {
+        addGroundSlab(13.0, 0.55, 6.0, -2.3, 0xd8ceb8);
+        if (s === 0) {
+          // Robotic Total Station + Coaxial Red EDM Laser + Corner-Cube Retroreflector Prism on Pole
+          addTripod(-3.8, 0, -0.35, -2.0, 1.15);
+          const tsBody = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.35, 0.95), makeSurvMat(0xf59e0b, { metalness: 0.3 }));
+          tsBody.position.set(-3.8, 0.45, 0); modelGroup.add(tsBody);
+          const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.35, 16), makeSurvMat(0x1e293b));
+          lens.rotation.z = Math.PI / 2; lens.position.set(-3.2, 0.65, 0); modelGroup.add(lens);
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.0, 10), makeSurvMat(0xe2e8f0, { metalness: 0.6 }));
+          pole.position.set(4.0, -0.5, 0); modelGroup.add(pole);
+          const prism = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), makeSurvMat(0x2563eb, { metalness: 0.5 }));
+          prism.position.set(4.0, 1.1, 0); prism.userData = { spinY: 1.5 }; processActorsGroup.add(prism);
+          const reachX = -3.0 + 7.0 * p;
+          addSurveyRay([[-3.0, 0.65, 0], [reachX, 0.65 + 0.45 * p, 0]], 0xdc2626, 0.065, 8, 0.42);
+        } else {
+          // 3D Coordinate Vector Resolution (Slope S -> Horizontal H, ΔE, ΔN, ΔZ)
+          const o = [-3.6, -1.7, 1.6], t = [-3.6 + 7.2 * p, -1.7 + 3.2 * p, 1.6 - 3.4 * p];
+          addSurveyRay([o, t], 0xdc2626, 0.085, 7, 0.32);
+          addSurveyRay([o, [t[0], o[1], t[2]]], 0x2563eb, 0.065, 5, 0.25);
+          addSurveyRay([[t[0], o[1], t[2]], t], 0x16a34a, 0.065, 5, 0.25);
+          addSurveyRay([o, [t[0], o[1], o[2]]], 0xf59e0b, 0.05, 4, 0.22);
+          addSurveyRay([[t[0], o[1], o[2]], [t[0], o[1], t[2]]], 0xf59e0b, 0.05, 4, 0.22);
+          const pt = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 14), makeSurvMat(0xdc2626));
+          pt.position.set(t[0], t[1], t[2]); pt.userData = { pulse: true }; processActorsGroup.add(pt);
+        }
+      } else if (id === '374') {
+        addGroundSlab(13.0, 0.55, 6.4, -2.3, 0xd8ceb8);
+        if (s === 0) {
+          // Braced Quadrilateral Trilateration Network (All Sides + Diagonals Measured by EDM)
+          const q = [[-4.2, -1.85, 1.8], [4.2, -1.85, 1.8], [3.4, -1.85, -1.9], [-3.4, -1.85, -1.9]];
+          q.forEach((pt) => addRangingRod(pt[0], pt[2], -2.0, 2.0));
+          addSurveyRay([q[0], q[1]], 0xdc2626, 0.08, 5, 0.28);
+          addSurveyRay([q[1], q[2]], 0xdc2626, 0.08, 5, 0.28);
+          addSurveyRay([q[2], q[3]], 0xdc2626, 0.08, 5, 0.28);
+          addSurveyRay([q[3], q[0]], 0xdc2626, 0.08, 5, 0.28);
+          if (p > 0.45) {
+            addSurveyRay([q[0], q[2]], 0x2563eb, 0.065, 6, 0.32);
+            addSurveyRay([q[1], q[3]], 0x2563eb, 0.065, 6, 0.32);
+          }
+        } else {
+          // Expanding Range-Circle Intersection from Two Known Control Monuments
+          const r = 2.6 + 1.8 * p;
+          const c1 = new THREE.Mesh(new THREE.TorusGeometry(r, 0.07, 10, 48), makeSurvMat(0x2563eb));
+          c1.rotation.x = Math.PI / 2; c1.position.set(-2.5, -1.8, 0.8); modelGroup.add(c1);
+          const c2 = new THREE.Mesh(new THREE.TorusGeometry(r, 0.07, 10, 48), makeSurvMat(0x16a34a));
+          c2.rotation.x = Math.PI / 2; c2.position.set(2.5, -1.8, 0.8); modelGroup.add(c2);
+          addRangingRod(-2.5, 0.8, -2.0, 1.8); addRangingRod(2.5, 0.8, -2.0, 1.8);
+          const dz = Math.sqrt(Math.max(0.05, r * r - 2.5 * 2.5));
+          const fix = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), makeSurvMat(0xf59e0b));
+          fix.position.set(0, -1.3, 0.8 - dz); fix.userData = { pulse: true, spinY: 1.4 }; processActorsGroup.add(fix);
+        }
+      } else if (id === '375') {
+        addGroundSlab(13.2, 0.55, 6.4, -2.3, 0xd8ceb8);
+        if (s === 0) {
+          // Geodetic Triangulation Chain on Hilltop Pillars Anchored on Measured Baseline AB
+          const chain = [[-5.2, -1.8, 1.5], [-2.4, -1.8, 1.5], [-3.8, -0.5, -1.5], [0.2, -0.2, -1.6], [2.0, -0.7, 1.4], [4.8, -0.4, -1.4]];
+          chain.forEach(([x, y, z], i) => {
+            const hill = new THREE.Mesh(new THREE.ConeGeometry(1.1, y + 2.1, 14), makeSurvMat(0xa3957a));
+            hill.position.set(x, -2.05 + (y + 2.1) / 2, z); modelGroup.add(hill);
+            const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.6, 10), makeSurvMat(i < 2 ? 0xdc2626 : 0xf59e0b));
+            pil.position.set(x, y + 0.3, z); modelGroup.add(pil);
+          });
+          addSurveyRay([chain[0], chain[1]], 0xdc2626, 0.1, 6, 0.25);
+          const edges = [[0,2],[1,2],[1,3],[2,3],[1,4],[3,4],[3,5],[4,5]];
+          const nE = Math.max(2, Math.ceil(p * edges.length));
+          for (let i = 0; i < nE; i++) {
+            const [u, v] = edges[i];
+            addSurveyRay([chain[u], chain[v]], 0x2563eb, 0.055, 4, 0.26);
+          }
+        } else {
+          // Single Geodetic Triangle Showing Measured Baseline c + Three Angle Arcs (A, B, C)
+          const A = [-4.0, -1.8, 1.8], B = [4.0, -1.8, 1.8], C = [0.0, -1.8, -2.2];
+          addSurveyRay([A, B], 0xdc2626, 0.11, 6, 0.24);
+          addSurveyRay([A, C], 0x16a34a, 0.065, 5, 0.25);
+          addSurveyRay([B, C], 0x16a34a, 0.065, 5, 0.25);
+          [A, B, C].forEach((pt) => {
+            const arc = new THREE.Mesh(new THREE.TorusGeometry(0.95 * p + 0.25, 0.06, 8, 28), makeSurvMat(0x2563eb));
+            arc.rotation.x = Math.PI / 2; arc.position.set(pt[0], -1.72, pt[2]); modelGroup.add(arc);
+          });
+        }
+      } else if (id === '376') {
+        addGroundSlab(13.0, 0.5, 6.2, -2.35, 0xcbd5e1);
+        if (s === 0) {
+          // 4-Satellite 3D GNSS Trilateration Fixing Ground Receiver (X, Y, Z, Δt)
+          const sats = [[-4.4, 2.2, -1.2], [-1.4, 2.7, 1.2], [2.0, 2.6, -1.4], [4.6, 2.1, 1.1]];
+          const rx = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.55, 16), makeSurvMat(0x16a34a));
+          rx.position.set(0, -1.8, 0); modelGroup.add(rx);
+          const nS = Math.max(1, Math.ceil(p * 4));
+          sats.forEach((pos, i) => {
+            const sat = addSatelliteMesh(i < nS ? 0xf59e0b : 0x94a3b8);
+            sat.position.set(pos[0], pos[1], pos[2]);
+            sat.userData = { oscY: 0.25 }; processActorsGroup.add(sat);
+            if (i < nS) {
+              addSurveyRay([pos, [0, -1.5, 0]], 0x2563eb, 0.05, 6, 0.36);
+            }
+          });
+          const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.15 * p + 0.3, 20, 16), makeSurvMat(0x38bdf8, { transparent: true, opacity: 0.22 }));
+          sphere.position.set(0, -1.5, 0); modelGroup.add(sphere);
+        } else {
+          // DGPS / RTK Base Station + Rover Centimetre Correction Link
+          const sat = addSatelliteMesh(0xf59e0b);
+          sat.position.set(0, 2.5, 0); sat.userData = { spinY: 0.6 }; processActorsGroup.add(sat);
+          addTripod(-3.6, 0.4, -0.5, -2.0, 0.85);
+          const baseRx = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.35, 16), makeSurvMat(0xdc2626));
+          baseRx.position.set(-3.6, -0.25, 0.4); modelGroup.add(baseRx);
+          const roverPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 10), makeSurvMat(0x475569));
+          roverPole.position.set(3.6, -0.9, 0.4); modelGroup.add(roverPole);
+          const roverRx = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.35, 16), makeSurvMat(0x16a34a));
+          roverRx.position.set(3.6, 0.3, 0.4); modelGroup.add(roverRx);
+          addSurveyRay([[0, 2.2, 0], [-3.6, -0.1, 0.4]], 0x2563eb, 0.05, 6, 0.34);
+          addSurveyRay([[0, 2.2, 0], [3.6, 0.4, 0.4]], 0x2563eb, 0.05, 6, 0.34);
+          if (p > 0.35) addSurveyRay([[-3.6, -0.2, 0.4], [3.6, 0.25, 0.4]], 0xdc2626, 0.075, 7, 0.42);
+        }
+      } else if (id === '377') {
+        if (s === 0) {
+          // GPS Three-Segment Structure: Space Satellites (Top), Control Segment (Left), User Segment (Right)
+          addGroundSlab(13.0, 0.5, 6.0, -2.35, 0xd8ceb8);
+          const sat1 = addSatelliteMesh(0xf59e0b); sat1.position.set(-2.0, 2.1, 0); sat1.userData = { oscY: 0.2 }; processActorsGroup.add(sat1);
+          const sat2 = addSatelliteMesh(0xf59e0b); sat2.position.set(2.0, 2.1, 0); sat2.userData = { oscY: -0.2 }; processActorsGroup.add(sat2);
+          // Control Segment Dish (Left)
+          const mcs = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 1.6), makeSurvMat(0xdc2626));
+          mcs.position.set(-4.0, -1.5, 0); modelGroup.add(mcs);
+          const dish = new THREE.Mesh(new THREE.ConeGeometry(0.7, 0.5, 18), makeSurvMat(0xf8fafc));
+          dish.position.set(-4.0, -0.6, 0); dish.rotation.z = -0.5; modelGroup.add(dish);
+          // User Segment Receiver & Vehicle (Right)
+          const usr = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.9, 1.4), makeSurvMat(0x16a34a));
+          usr.position.set(4.0, -1.6, 0); modelGroup.add(usr);
+          addSurveyRay([[-3.8, -0.5, 0], [-2.0, 1.9, 0]], 0xdc2626, 0.065, 6, 0.35);
+          if (p > 0.35) addSurveyRay([[2.0, 1.9, 0], [4.0, -1.1, 0]], 0x2563eb, 0.065, 6, 0.35);
+        } else {
+          // Earth Sphere + 3 Inclined MEO Orbital Planes (55° Inclination) with Orbiting Satellites
+          const earth = new THREE.Mesh(new THREE.SphereGeometry(1.45, 28, 24), makeSurvMat(0x0284c7, { roughness: 0.55 }));
+          earth.userData = { spinY: 0.35 }; processActorsGroup.add(earth);
+          const tilts = [[0.96, 0], [0.96, Math.PI / 3], [0.96, (2 * Math.PI) / 3]];
+          tilts.forEach(([tx, ty], i) => {
+            const orbit = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.045, 8, 64), makeSurvMat(i === 0 ? 0xf59e0b : 0x38bdf8));
+            orbit.rotation.x = tx; orbit.rotation.y = ty; modelGroup.add(orbit);
+            const sat = addSatelliteMesh(0xf59e0b);
+            const ang = p * Math.PI * 2 + i * 2.1;
+            sat.position.set(Math.cos(ang) * 3.2, Math.sin(ang) * 2.6 * Math.sin(tx), Math.sin(ang) * 2.2);
+            sat.userData = { spinY: 1.2 }; processActorsGroup.add(sat);
+          });
+        }
+      } else if (id === '378') {
+        addGroundSlab(13.0, 0.5, 5.8, -2.35, 0xd8ceb8);
+        const emitter = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.5, 1.1), makeSurvMat(0xf59e0b));
+        emitter.position.set(-4.8, -1.2, 0); modelGroup.add(emitter);
+        const prism = new THREE.Mesh(new THREE.OctahedronGeometry(0.62), makeSurvMat(0x16a34a, { metalness: 0.45 }));
+        prism.position.set(4.8, -1.0, 0); prism.userData = { spinY: 1.3 }; processActorsGroup.add(prism);
+        if (s === 0) {
+          // Continuous Sinusoidal Outward Wave (Blue) & Phase-Shifted Return Wave (Red)
+          const ptsOut = [], ptsRet = [];
+          const steps = 48;
+          for (let i = 0; i <= steps; i++) {
+            const u = i / steps;
+            const x = -4.2 + u * 8.4;
+            ptsOut.push([x, 0.55 + Math.sin(u * Math.PI * 6) * 0.55, 0.45]);
+            ptsRet.push([4.2 - u * 8.4, -0.75 + Math.sin(u * Math.PI * 6 + p * Math.PI) * 0.55, -0.45]);
+          }
+          addSurveyRay(ptsOut, 0x2563eb, 0.065, 8, 0.36);
+          addSurveyRay(ptsRet, 0xdc2626, 0.065, 8, 0.36);
+        } else {
+          // Pulse Time-of-Flight Laser Packets Traversing Round-Trip 2D
+          addSurveyRay([[-4.2, -1.0, 0.3], [4.2, -1.0, 0.3]], 0x2563eb, 0.04, 4, 0.55);
+          addSurveyRay([[4.2, -1.0, -0.3], [-4.2, -1.0, -0.3]], 0xdc2626, 0.04, 4, 0.55);
+          const packet = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 0.35), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+          packet.position.set(-4.0 + 8.0 * p, 0.4, 0);
+          packet.userData = { pulse: true }; processActorsGroup.add(packet);
+        }
+      }
+    }
+
+    function update3DProcess(t) {
+      processActorsGroup.children.forEach((obj) => {
+        const u = obj.userData || {};
+        if (u.flowCurve) {
+          const frac = (u.offset + t * u.speed) % 1;
+          obj.position.copy(u.flowCurve.getPointAt(frac));
+        }
+        if (u.pulse) {
+          const sc = 1 + Math.sin(t * 3.2) * 0.11;
+          obj.scale.set(sc, sc, sc);
+        }
+        if (u.spinY) obj.rotation.y = t * u.spinY;
+        if (u.spinZ) obj.rotation.z = t * u.spinZ;
+        if (u.oscY) obj.rotation.y = Math.sin(t * 1.4) * u.oscY;
+        if (u.oscX) obj.rotation.x = Math.PI / 2 + Math.sin(t * 1.3) * u.oscX;
+      });
+    }
+    
+
+    // Orbit + Pan + Pinch Camera State
+    let camTheta = 0.52, camPhi = 1.06, camDist = 17.5;
+    let targetX = 0, targetY = 0.1, targetZ = 0;
+    let isDragging = false, isRightDrag = false, prevX = 0, prevY = 0;
+    let autoRotate = false, showLabels = true, wireframeMode = false;
+    let activePinIdx = -1;
+
+    function updateCamera() {
+      camPhi = Math.max(0.18, Math.min(Math.PI / 2 - 0.04, camPhi));
+      camDist = Math.max(7.5, Math.min(34, camDist));
+      camera.position.set(
+        targetX + camDist * Math.sin(camPhi) * Math.sin(camTheta),
+        targetY + camDist * Math.cos(camPhi),
+        targetZ + camDist * Math.sin(camPhi) * Math.cos(camTheta)
+      );
+      camera.lookAt(targetX, targetY, targetZ);
+    }
+    updateCamera();
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      isRightDrag = (e.button === 2);
+      prevX = e.clientX; prevY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevX, dy = e.clientY - prevY;
+      prevX = e.clientX; prevY = e.clientY;
+      if (isRightDrag) {
+        targetX -= dx * 0.015;
+        targetY += dy * 0.015;
+      } else {
+        camTheta -= dx * 0.007;
+        camPhi -= dy * 0.007;
+      }
+      updateCamera();
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; isRightDrag = false; });
+    renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+    renderer.domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camDist += e.deltaY * 0.012;
+      updateCamera();
+    }, { passive: false });
+
+    // Pinch-to-zoom for mobile phones
+    let lastPinchDist = null;
+    renderer.domElement.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const d = Math.hypot(dx, dy);
+        if (lastPinchDist !== null) {
+          camDist -= (d - lastPinchDist) * 0.045;
+          updateCamera();
+        }
+        lastPinchDist = d;
+      }
+    }, { passive: false });
+    renderer.domElement.addEventListener('touchend', () => { lastPinchDist = null; });
+
+    // =========================================================================
+    // APP STATE & UI BINDINGS
+    // =========================================================================
+    let currentTopicIdx = 0;
+    let currentSubIdx = 0;
+    let sliderVal = 65;
+    let isPlaying = true;
+    let pinElements = [];
+    let worldAtlasTopo = null;
+
+    function clearGroup(g) {
+      while (g.children.length) {
+        const c = g.children[0];
+        g.remove(c);
+        if (c.geometry) c.geometry.dispose();
+        if (c.material) {
+          if (Array.isArray(c.material)) c.material.forEach(m => m.dispose());
+          else c.material.dispose();
+        }
+      }
+    }
+
+    function applyWireframe() {
+      modelGroup.traverse(obj => {
+        if (obj.isMesh && obj.material && !Array.isArray(obj.material)) {
+          obj.material.wireframe = wireframeMode;
+        }
+      });
+    }
+
+    function animateInkDiagram(svgEl) {
+      if (!svgEl) return;
+      const strokes = svgEl.querySelectorAll('path, line, polyline, polygon, circle, ellipse, rect');
+      strokes.forEach((el, idx) => {
+        try {
+          const len = el.getTotalLength ? el.getTotalLength() : 160;
+          if (!len || !isFinite(len)) return;
+          el.style.transition = 'none';
+          el.style.strokeDasharray = `${len}`;
+          el.style.strokeDashoffset = `${len}`;
+          requestAnimationFrame(() => {
+            el.style.transition = `stroke-dashoffset 0.75s ease ${Math.min(idx * 22, 650)}ms`;
+            el.style.strokeDashoffset = '0';
+          });
+        } catch (err) {}
+      });
+    }
+
+    function renderDiagram(replay = true) {
+      const topic = TOPICS[currentTopicIdx];
+      const svgHTML = getDiagramSVG(topic.id, currentSubIdx);
+      const box = document.getElementById('case-diagram-container');
+      box.innerHTML = svgHTML;
+      if (replay) animateInkDiagram(box.querySelector('svg'));
+    }
+
+    // D3 Natural Earth World Example Map
+    function renderExampleMap(topic) {
+      const ex = EXAMPLES_18[topic.id] || { lat: 0, lon: 0, place: topic.title, region: 'Global Geodetic Network', note: topic.summary };
+      document.getElementById('example-place-tag').textContent = ex.place;
+      document.getElementById('example-note').textContent = ex.note;
+      const mapBox = document.getElementById('example-map-container');
+      mapBox.innerHTML = '';
+
+      const w = 290, h = 112;
+      const svg = d3.select(mapBox).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('class', 'w-full h-full');
+      svg.append('rect').attr('width', w).attr('height', h).attr('fill', '#d5ecff');
+
+      const projection = d3.geoNaturalEarth1().scale(52).translate([w / 2, h / 2 + 4]);
+      const path = d3.geoPath(projection);
+      svg.append('path').datum(d3.geoGraticule10()).attr('d', path).attr('fill', 'none').attr('stroke', '#b4d8f5').attr('stroke-width', 0.45);
+
+      const drawPin = () => {
+        const pt = projection([ex.lon, ex.lat]);
+        if (!pt) return;
+        svg.append('circle').attr('cx', pt[0]).attr('cy', pt[1]).attr('r', 4).attr('fill', 'none').attr('stroke', '#B57A4E').attr('stroke-width', 1.6).attr('class', 'map-pulse');
+        svg.append('circle').attr('cx', pt[0]).attr('cy', pt[1]).attr('r', 3.6).attr('fill', '#6BAF5D').attr('stroke', '#ffffff').attr('stroke-width', 1.2);
+      };
+
+      if (worldAtlasTopo) {
+        const land = topojson.feature(worldAtlasTopo, worldAtlasTopo.objects.land);
+        svg.append('path').datum(land).attr('d', path).attr('fill', '#e7d7bf').attr('stroke', '#b59a74').attr('stroke-width', 0.55);
+        drawPin();
+      } else {
+        drawPin();
+        fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json')
+          .then(r => r.json())
+          .then(topo => {
+            worldAtlasTopo = topo;
+            renderExampleMap(TOPICS[currentTopicIdx]);
+          }).catch(() => {});
+      }
+    }
+
+    function renderPins(topic) {
+      labelsLayer.innerHTML = '';
+      pinElements = [];
+      activePinIdx = -1;
+      beaconGroup.visible = false;
+      document.getElementById('feature-note-card').classList.add('hidden');
+
+      (topic.features || []).forEach((feat, idx) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'pin-label';
+        el.textContent = feat.title || feat.name;
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectFeature(idx);
+        });
+        labelsLayer.appendChild(el);
+        pinElements.push({ el, feat });
+      });
+
+      const termsEl = document.getElementById('info-terms');
+      termsEl.innerHTML = '';
+      (topic.features || []).forEach((feat, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'px-2 py-0.5 rounded-full bg-[#F5E6D3]/75 hover:bg-[#6BAF5D] hover:text-white text-[10.5px] font-medium text-slate-700 transition-colors';
+        b.textContent = feat.title || feat.name;
+        b.addEventListener('click', () => selectFeature(idx));
+        termsEl.appendChild(b);
+      });
+    }
+
+    function selectFeature(idx) {
+      const topic = TOPICS[currentTopicIdx];
+      const feat = (topic.features || [])[idx];
+      if (!feat) return;
+      activePinIdx = idx;
+      pinElements.forEach((p, i) => p.el.classList.toggle('active', i === idx));
+      beaconGroup.position.set(feat.pos[0], feat.pos[1], feat.pos[2]);
+      beaconGroup.visible = true;
+      document.getElementById('feature-note-title').textContent = feat.title || feat.name;
+      document.getElementById('feature-note-body').textContent = feat.note;
+      document.getElementById('feature-note-card').classList.remove('hidden');
+    }
+
+    function updateStageReadout() {
+      const topic = TOPICS[currentTopicIdx];
+      const stageIdx = sliderVal < 34 ? 0 : (sliderVal < 67 ? 1 : 2);
+      const stageName = `Stage ${stageIdx + 1}`;
+      document.getElementById('slider-label').textContent = topic.sliderLabel || 'Process Evolution';
+      document.getElementById('slider-value').textContent = `${Math.round(sliderVal)}${topic.sliderUnit || '%'} · ${stageName}`;
+      const procs = topic.processes || [];
+      document.getElementById('info-stage-note').textContent = procs[stageIdx] || '';
+    }
+
+    function rebuildCurrent3D() {
+      const topic = TOPICS[currentTopicIdx];
+      clearGroup(modelGroup);
+      clearGroup(processActorsGroup);
+      buildSurvScene(topic, currentSubIdx, sliderVal);
+      applyWireframe();
+    }
+
+    function renderSubtypePills(topic) {
+      const bar = document.getElementById('subtype-bar');
+      bar.innerHTML = '';
+      (topic.subtypes || []).forEach((label, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const active = idx === currentSubIdx;
+        btn.className = active
+          ? 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#6BAF5D] text-white shadow-md border border-[#5a9c4d] transition-colors'
+          : 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#A7D8FF]/75 hover:bg-white text-slate-800 shadow-sm border border-white/70 backdrop-blur transition-colors';
+        btn.textContent = label;
+        btn.addEventListener('click', () => {
+          currentSubIdx = idx;
+          renderSubtypePills(topic);
+          rebuildCurrent3D();
+          renderDiagram(true);
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    function renderLegend(topic) {
+      const box = document.getElementById('legend-items');
+      box.innerHTML = '';
+      (topic.legend || []).forEach((item) => {
+        const color = Array.isArray(item) ? item[0] : item.color;
+        const label = Array.isArray(item) ? item[1] : item.label;
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-1.5 min-w-0';
+        row.innerHTML = `<span class="w-2.5 h-2.5 rounded-sm shrink-0 border border-black/15" style="background:${color}"></span><span class="truncate">${label}</span>`;
+        box.appendChild(row);
+      });
+    }
+
+    function renderSidebar(filterText = '') {
+      const nav = document.getElementById('topic-list');
+      nav.innerHTML = '';
+      const q = filterText.trim().toLowerCase();
+      const cats = [];
+      const grouped = {};
+      TOPICS.forEach((t, idx) => {
+        if (q && !(t.title.toLowerCase().includes(q) || t.id.includes(q) || t.category.toLowerCase().includes(q) || t.summary.toLowerCase().includes(q))) return;
+        if (!grouped[t.category]) { grouped[t.category] = []; cats.push(t.category); }
+        grouped[t.category].push({ t, idx });
+      });
+      cats.forEach(cat => {
+        const sec = document.createElement('div');
+        sec.className = 'space-y-1';
+        sec.innerHTML = `<div class="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#B57A4E]">${cat}</div>`;
+        grouped[cat].forEach(({ t, idx }) => {
+          const active = idx === currentTopicIdx;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = active
+            ? 'w-full text-left px-2.5 py-2 rounded-xl bg-[#6BAF5D] text-white shadow-sm flex items-center gap-2 text-xs font-semibold transition-colors'
+            : 'w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F5E6D3]/70 text-slate-700 flex items-center gap-2 text-xs font-medium transition-colors';
+          btn.innerHTML = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${active ? 'bg-white/20 text-white' : 'bg-[#F5E6D3] text-[#8d5b34]'} shrink-0">${t.id}</span><span class="truncate">${t.title}</span>`;
+          btn.addEventListener('click', () => {
+            selectTopic(idx);
+            closeSidebar();
+          });
+          sec.appendChild(btn);
+        });
+        nav.appendChild(sec);
+      });
+    }
+
+    function selectTopic(idx) {
+      currentTopicIdx = (idx + TOPICS.length) % TOPICS.length;
+      currentSubIdx = 0;
+      const topic = TOPICS[currentTopicIdx];
+      sliderVal = topic.sliderDefault ?? 65;
+      document.getElementById('process-slider').value = sliderVal;
+
+      document.getElementById('topic-badge').textContent = `${topic.id} / 378`;
+      document.getElementById('topic-title').textContent = topic.title;
+      document.getElementById('topic-subtitle').textContent = topic.summary;
+      document.getElementById('info-heading').textContent = topic.title;
+      document.getElementById('info-category').textContent = topic.category;
+      document.getElementById('info-description').textContent = topic.summary;
+
+      renderSubtypePills(topic);
+      renderLegend(topic);
+      renderPins(topic);
+      updateStageReadout();
+      rebuildCurrent3D();
+      renderDiagram(true);
+      renderExampleMap(topic);
+      renderSidebar(document.getElementById('topic-search').value);
+    }
+
+    // Sidebar Mobile Drawer
+    function openSidebar() {
+      document.getElementById('sidebar').classList.remove('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.remove('hidden');
+    }
+    function closeSidebar() {
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.add('hidden');
+    }
+    document.getElementById('open-sidebar-btn').addEventListener('click', openSidebar);
+    document.getElementById('close-sidebar-btn').addEventListener('click', closeSidebar);
+    document.getElementById('sidebar-backdrop').addEventListener('click', closeSidebar);
+
+    // Header Controls
+    document.getElementById('prev-topic-btn').addEventListener('click', () => selectTopic(currentTopicIdx - 1));
+    document.getElementById('next-topic-btn').addEventListener('click', () => selectTopic(currentTopicIdx + 1));
+    document.getElementById('topic-search').addEventListener('input', (e) => renderSidebar(e.target.value));
+
+    document.getElementById('toggle-labels-btn').addEventListener('click', (e) => {
+      showLabels = !showLabels;
+      labelsLayer.style.display = showLabels ? 'block' : 'none';
+      const btn = e.currentTarget;
+      btn.className = showLabels
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('toggle-wireframe-btn').addEventListener('click', (e) => {
+      wireframeMode = !wireframeMode;
+      applyWireframe();
+      const btn = e.currentTarget;
+      btn.className = wireframeMode
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#6BAF5D]/40 text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('toggle-autorotate-btn').addEventListener('click', (e) => {
+      autoRotate = !autoRotate;
+      const btn = e.currentTarget;
+      btn.className = autoRotate
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('reset-camera-btn').addEventListener('click', () => {
+      camTheta = 0.52; camPhi = 1.06; camDist = 17.5; targetX = 0; targetY = 0.1; targetZ = 0;
+      updateCamera();
+    });
+
+    // Study Notes, Legend & Diagram Modals
+    document.getElementById('toggle-info-btn').addEventListener('click', () => {
+      document.getElementById('info-panel').classList.toggle('hidden');
+    });
+    document.getElementById('close-feature-note').addEventListener('click', () => {
+      document.getElementById('feature-note-card').classList.add('hidden');
+      beaconGroup.visible = false;
+      activePinIdx = -1;
+      pinElements.forEach(p => p.el.classList.remove('active'));
+    });
+    document.getElementById('toggle-legend-btn').addEventListener('click', () => {
+      document.getElementById('legend-panel').classList.add('hidden');
+      document.getElementById('show-legend-btn').classList.remove('hidden');
+    });
+    document.getElementById('show-legend-btn').addEventListener('click', () => {
+      document.getElementById('legend-panel').classList.remove('hidden');
+      document.getElementById('show-legend-btn').classList.add('hidden');
+    });
+    document.getElementById('replay-diagram-btn').addEventListener('click', () => renderDiagram(true));
+    document.getElementById('expand-diagram-btn').addEventListener('click', () => {
+      const topic = TOPICS[currentTopicIdx];
+      document.getElementById('diagram-modal-title').textContent = `${topic.id}. ${topic.title} — ${topic.subtypes[currentSubIdx] || ''}`;
+      const body = document.getElementById('diagram-modal-body');
+      body.innerHTML = getDiagramSVG(topic.id, currentSubIdx);
+      document.getElementById('diagram-modal').classList.remove('hidden');
+      animateInkDiagram(body.querySelector('svg'));
+    });
+    document.getElementById('close-diagram-modal').addEventListener('click', () => {
+      document.getElementById('diagram-modal').classList.add('hidden');
+    });
+
+    // Process Slider & Play/Pause
+    document.getElementById('process-slider').addEventListener('input', (e) => {
+      sliderVal = Number(e.target.value);
+      updateStageReadout();
+      rebuildCurrent3D();
+    });
+    document.getElementById('play-pause-btn').addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      document.getElementById('play-pause-btn').innerHTML = isPlaying
+        ? '<i data-lucide="pause" class="w-4 h-4 fill-current"></i>'
+        : '<i data-lucide="play" class="w-4 h-4 fill-current"></i>';
+      lucide.createIcons();
+    });
+
+    // =========================================================================
+    // UNIFIED CUET PG & UPSC MCQ MODAL (Identical to Unit 1 & Unit 2)
+    // =========================================================================
+    let mcqScope = 'all';
+    let mcqExam = 'ALL';
+    let mcqIdx = 0;
+    let mcqAnswers = {};
+
+    function getFilteredMcqs() {
+      const activeId = TOPICS[currentTopicIdx].id;
+      return MCQ_BANK.filter(item => {
+        if (mcqScope === 'topic' && item.topicId !== activeId) return false;
+        if (mcqExam === 'DATED_PYQ') { if (!item.year) return false; }
+        else if (mcqExam !== 'ALL' && item.exam !== mcqExam) return false;
+        return true;
+      });
+    }
+
+    function updateMcqScore() {
+      const attempted = Object.keys(mcqAnswers).length;
+      let correct = 0;
+      for (const [qid, chosen] of Object.entries(mcqAnswers)) {
+        const q = MCQ_BANK.find(x => x.id === qid);
+        if (q && q.ans === chosen) correct++;
+      }
+      document.getElementById('mcq-score-pill').textContent = `Score: ${correct} / ${attempted}`;
+    }
+
+    function renderMcq() {
+      const list = getFilteredMcqs();
+      updateMcqScore();
+      const optBox = document.getElementById('mcq-options');
+      const expBox = document.getElementById('mcq-explanation');
+      if (!list.length) {
+        document.getElementById('mcq-counter').textContent = '0 questions';
+        document.getElementById('mcq-question').textContent = 'No questions match this filter for the current model. Switch to "All 18 Models" or "All Exams".';
+        optBox.innerHTML = '';
+        expBox.classList.add('hidden');
+        return;
+      }
+      if (mcqIdx >= list.length) mcqIdx = 0;
+      if (mcqIdx < 0) mcqIdx = list.length - 1;
+      const item = list[mcqIdx];
+      const topicObj = TOPICS.find(t => t.id === item.topicId);
+
+      document.getElementById('mcq-exam-badge').textContent = item.tag || item.exam;
+      document.getElementById('mcq-topic-badge').textContent = topicObj ? `${topicObj.id}. ${topicObj.title}` : `Model ${item.topicId}`;
+      document.getElementById('mcq-counter').textContent = `Question ${mcqIdx + 1} of ${list.length}`;
+      document.getElementById('mcq-question').textContent = item.q;
+
+      const chosen = mcqAnswers[item.id];
+      const answered = chosen !== undefined;
+      optBox.innerHTML = '';
+      item.options.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        let cls = 'w-full text-left px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-medium transition-colors flex items-start gap-2.5 ';
+        if (!answered) {
+          cls += 'bg-white hover:bg-[#F5E6D3]/60 border-[#E2D6C3] text-slate-800';
+        } else if (i === item.ans) {
+          cls += 'bg-[#6BAF5D]/15 border-[#6BAF5D] text-[#2f6327] font-semibold';
+        } else if (i === chosen) {
+          cls += 'bg-rose-50 border-rose-400 text-rose-800';
+        } else {
+          cls += 'bg-white/60 border-[#E7DEC8] text-slate-500';
+        }
+        btn.className = cls;
+        btn.innerHTML = `<span class="w-5 h-5 rounded-full bg-[#F5E6D3] text-[#7c4d2b] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${String.fromCharCode(65 + i)}</span><span>${opt}</span>`;
+        btn.addEventListener('click', () => {
+          mcqAnswers[item.id] = i;
+          renderMcq();
+        });
+        optBox.appendChild(btn);
+      });
+
+      if (answered) {
+        expBox.classList.remove('hidden');
+        document.getElementById('mcq-result-heading').textContent = chosen === item.ans ? 'Correct! Explanation:' : 'Incorrect — Explanation:';
+        document.getElementById('mcq-explanation-text').textContent = item.exp;
+      } else {
+        expBox.classList.add('hidden');
+      }
+    }
+
+    function syncScopeButtons() {
+      document.getElementById('mcq-scope-topic').className = mcqScope === 'topic'
+        ? 'px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors'
+        : 'px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors';
+      document.getElementById('mcq-scope-all').className = mcqScope === 'all'
+        ? 'px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors'
+        : 'px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors';
+    }
+
+    document.getElementById('open-mcq-btn').addEventListener('click', () => {
+      document.getElementById('mcq-modal').classList.remove('hidden');
+      syncScopeButtons();
+      renderMcq();
+    });
+    document.getElementById('close-mcq-btn').addEventListener('click', () => {
+      document.getElementById('mcq-modal').classList.add('hidden');
+    });
+    document.getElementById('mcq-scope-topic').addEventListener('click', () => { mcqScope = 'topic'; mcqIdx = 0; syncScopeButtons(); renderMcq(); });
+    document.getElementById('mcq-scope-all').addEventListener('click', () => { mcqScope = 'all'; mcqIdx = 0; syncScopeButtons(); renderMcq(); });
+    document.getElementById('mcq-exam-filter').addEventListener('change', (e) => { mcqExam = e.target.value; mcqIdx = 0; renderMcq(); });
+    document.getElementById('mcq-reset-btn').addEventListener('click', () => { mcqAnswers = {}; renderMcq(); });
+    document.getElementById('mcq-prev-btn').addEventListener('click', () => { mcqIdx--; renderMcq(); });
+    document.getElementById('mcq-next-btn').addEventListener('click', () => { mcqIdx++; renderMcq(); });
+    document.getElementById('mcq-view-3d-btn').addEventListener('click', () => {
+      const list = getFilteredMcqs();
+      if (list[mcqIdx]) {
+        const tIdx = TOPICS.findIndex(t => t.id === list[mcqIdx].topicId);
+        if (tIdx >= 0) selectTopic(tIdx);
+      }
+      document.getElementById('mcq-modal').classList.add('hidden');
+    });
+
+    // =========================================================================
+    // ANIMATION LOOP & RESIZE
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let elapsed = 0;
+
+    function projectPins() {
+      if (!showLabels) return;
+      const w = container.clientWidth, h = container.clientHeight;
+      pinElements.forEach(({ el, feat }) => {
+        const v = new THREE.Vector3(feat.pos[0], feat.pos[1], feat.pos[2]).project(camera);
+        if (v.z > 1) { el.style.opacity = '0'; return; }
+        el.style.opacity = '1';
+        el.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+        el.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+      });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      if (isPlaying) {
+        elapsed += dt;
+        update3DProcess(elapsed);
+      }
+      if (autoRotate && !isDragging) {
+        camTheta += dt * 0.28;
+        updateCamera();
+      }
+      if (beaconGroup.visible) {
+        const pulse = 1 + Math.sin(performance.now() * 0.006) * 0.35;
+        beaconRing.scale.set(pulse, pulse, 1);
+      }
+      projectPins();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      const w = container.clientWidth, h = Math.max(container.clientHeight, 1);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+
+    // Initialize
+    lucide.createIcons();
+    selectTopic(0);
+    animate();
+  </script>
+</body>
+</html>

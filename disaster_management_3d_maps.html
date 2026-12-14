@@ -1,0 +1,3649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Disaster Management &amp; Applied Geography — 3D Interactive Models (466–480)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --bg-header: #ffffff;
+    --bg-cream: #fdfbf5;
+    --bg-beige: #f4ebd8;
+    --bg-beige-hover: #ebe0c7;
+    --green-main: #5da649;
+    --green-dark: #478636;
+    --green-soft: #e9f5e6;
+    --green-border: #8ec980;
+    --brown-mcq: #a66f42;
+    --brown-mcq-hover: #8f5c33;
+    --blue-pill: #d9ecff;
+    --blue-pill-border: #9bc8f5;
+    --blue-pill-text: #224a73;
+    --text-primary: #1a2433;
+    --text-secondary: #5c6878;
+    --border-light: #e5e8ec;
+    --shadow-sm: 0 2px 8px rgba(20, 35, 55, 0.08);
+    --shadow-md: 0 6px 20px rgba(20, 35, 55, 0.12);
+    --shadow-lg: 0 14px 36px rgba(20, 35, 55, 0.18);
+    --radius-pill: 999px;
+    --radius-card: 16px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text-primary);
+    background: #d8ecff;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  /* Layout */
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Top Header Bar */
+  .topbar {
+    height: 62px;
+    min-height: 62px;
+    background: var(--bg-header);
+    border-bottom: 1px solid var(--border-light);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    gap: 12px;
+    z-index: 30;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .icon-btn {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    border-radius: 50%;
+    border: 1px solid var(--border-light);
+    background: #ffffff;
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease, color 0.16s ease;
+  }
+  .icon-btn:hover {
+    background: #f5f7fa;
+    border-color: #cfd6df;
+  }
+  .icon-btn:active {
+    transform: scale(0.95);
+  }
+  .icon-btn.menu-btn {
+    background: var(--bg-beige);
+    border-color: #e6d7b9;
+    color: #3a3123;
+  }
+  .icon-btn.menu-btn:hover {
+    background: var(--bg-beige-hover);
+  }
+  .icon-btn.active {
+    background: var(--green-main);
+    border-color: var(--green-main);
+    color: #ffffff;
+  }
+  .icon-btn.active:hover {
+    background: var(--green-dark);
+  }
+
+  .title-block {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .counter-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--green-soft);
+    border: 1px solid #c5e3bf;
+    color: var(--green-dark);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+
+  .model-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .model-subtitle {
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1px;
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .divider-v {
+    width: 1px;
+    height: 24px;
+    background: var(--border-light);
+    margin: 0 2px;
+  }
+
+  .pill-btn {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: var(--radius-pill);
+    border: 1px solid transparent;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+  }
+  .pill-btn:active {
+    transform: scale(0.97);
+  }
+
+  .pill-btn.mcq-btn {
+    background: var(--brown-mcq);
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(166, 111, 66, 0.28);
+  }
+  .pill-btn.mcq-btn:hover {
+    background: var(--brown-mcq-hover);
+  }
+
+  .pill-btn.labels-btn {
+    background: var(--green-main);
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(93, 166, 73, 0.25);
+  }
+  .pill-btn.labels-btn:hover {
+    background: var(--green-dark);
+  }
+  .pill-btn.labels-btn.off {
+    background: #ffffff;
+    color: var(--text-secondary);
+    border-color: var(--border-light);
+    box-shadow: none;
+  }
+
+  /* 3D Viewport Stage */
+  .stage-wrap {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    overflow: hidden;
+    background: linear-gradient(180deg, #aad6ff 0%, #cce6ff 42%, #eef4fa 75%, #f7f3e8 100%);
+  }
+
+  #canvas-container {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+  #canvas-container:active {
+    cursor: grabbing;
+  }
+
+  /* 3D Callout Labels Layer */
+  #labels-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 12;
+  }
+
+  .label-pill {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    background: rgba(255, 255, 255, 0.95);
+    border: 1.5px solid var(--green-border);
+    color: #162130;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 13px;
+    border-radius: var(--radius-pill);
+    box-shadow: 0 4px 12px rgba(24, 42, 66, 0.14);
+    white-space: nowrap;
+    transition: opacity 0.15s ease;
+    pointer-events: auto;
+    cursor: default;
+  }
+  .label-pill::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -6px;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 6px solid var(--green-main);
+  }
+
+  /* Floating Sub-Toolbar (Modes + Study Notes) */
+  .subbar {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    z-index: 18;
+    pointer-events: none;
+    flex-wrap: wrap;
+  }
+
+  .mode-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+    flex-wrap: wrap;
+  }
+
+  .mode-pill {
+    height: 36px;
+    padding: 0 16px;
+    border-radius: var(--radius-pill);
+    border: 1.5px solid var(--blue-pill-border);
+    background: rgba(220, 238, 255, 0.88);
+    backdrop-filter: blur(8px);
+    color: var(--blue-pill-text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    box-shadow: 0 2px 6px rgba(34, 74, 115, 0.08);
+  }
+  .mode-pill:hover {
+    background: rgba(206, 231, 255, 0.96);
+  }
+  .mode-pill.active {
+    background: var(--green-main);
+    border-color: var(--green-main);
+    color: #ffffff;
+    box-shadow: 0 3px 10px rgba(93, 166, 73, 0.32);
+  }
+
+  .notes-pill {
+    pointer-events: auto;
+    height: 36px;
+    padding: 0 15px;
+    border-radius: var(--radius-pill);
+    border: 1px solid #d7e2ec;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition: all 0.16s ease;
+  }
+  .notes-pill:hover {
+    background: #ffffff;
+    border-color: var(--green-border);
+  }
+  .notes-pill svg {
+    color: var(--green-main);
+  }
+
+  /* Bottom-Left Playback Card */
+  .playback-card {
+    position: absolute;
+    left: 16px;
+    bottom: 16px;
+    width: min(440px, calc(100vw - 32px));
+    background: rgba(253, 251, 245, 0.95);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(214, 208, 192, 0.8);
+    border-radius: 18px;
+    padding: 13px 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    box-shadow: var(--shadow-md);
+    z-index: 18;
+  }
+
+  .play-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    border-radius: 50%;
+    border: none;
+    background: var(--green-main);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(93, 166, 73, 0.35);
+    transition: background 0.15s ease, transform 0.12s ease;
+  }
+  .play-btn:hover {
+    background: var(--green-dark);
+  }
+  .play-btn:active {
+    transform: scale(0.94);
+  }
+
+  .playback-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .playback-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .playback-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .playback-stage {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--green-dark);
+    white-space: nowrap;
+  }
+
+  .scrubber {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: #3d444d;
+    outline: none;
+    cursor: pointer;
+  }
+  .scrubber::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--green-main);
+    border: 2.5px solid #ffffff;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+  }
+  .scrubber::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--green-main);
+    border: 2.5px solid #ffffff;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+  }
+
+  /* Bottom-Right Legend + Orbit Hint */
+  .bottom-right {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    z-index: 18;
+  }
+
+  .legend-popover {
+    width: 260px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    border: 1px solid #d9e1e8;
+    border-radius: 14px;
+    padding: 12px 14px;
+    box-shadow: var(--shadow-md);
+    display: none;
+  }
+  .legend-popover.open {
+    display: block;
+  }
+  .legend-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 12.5px;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+  }
+  .legend-item:last-child {
+    margin-bottom: 0;
+  }
+  .legend-swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+  }
+
+  .legend-btn {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: var(--radius-pill);
+    border: 1px solid #d7e2ec;
+    background: rgba(255, 255, 255, 0.94);
+    color: var(--text-primary);
+    font-size: 12.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+  }
+  .legend-btn svg {
+    color: var(--green-main);
+  }
+
+  .hint-pill {
+    padding: 6px 13px;
+    border-radius: var(--radius-pill);
+    background: rgba(253, 251, 245, 0.9);
+    border: 1px solid rgba(214, 208, 192, 0.7);
+    color: #5b6470;
+    font-size: 11.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* Drawers & Modals */
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.36);
+    backdrop-filter: blur(2px);
+    z-index: 40;
+    display: none;
+  }
+  .backdrop.open {
+    display: block;
+  }
+
+  /* Left Navigation Drawer */
+  .nav-drawer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(370px, 90vw);
+    background: #ffffff;
+    box-shadow: var(--shadow-lg);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    transform: translateX(-104%);
+    transition: transform 0.22s ease;
+  }
+  .nav-drawer.open {
+    transform: translateX(0);
+  }
+
+  .drawer-header {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--border-light);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .drawer-header h2 {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+  .drawer-header p {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
+
+  .drawer-filters {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-light);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: #fafbfc;
+  }
+  .search-input {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid #d5dde6;
+    font-size: 13px;
+    outline: none;
+  }
+  .search-input:focus {
+    border-color: var(--green-main);
+  }
+  .cat-chips {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .cat-chip {
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    border: 1px solid #d5dde6;
+    background: #ffffff;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .cat-chip.active {
+    background: var(--green-main);
+    border-color: var(--green-main);
+    color: #ffffff;
+  }
+
+  .drawer-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 10px;
+  }
+
+  .model-item {
+    width: 100%;
+    text-align: left;
+    border: 1px solid transparent;
+    background: transparent;
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease;
+    margin-bottom: 4px;
+  }
+  .model-item:hover {
+    background: #f5f8fb;
+  }
+  .model-item.active {
+    background: var(--green-soft);
+    border-color: #bfe1b8;
+  }
+  .model-num {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--green-dark);
+    background: #eef6ec;
+    border-radius: 7px;
+    padding: 3px 7px;
+    margin-top: 1px;
+    flex-shrink: 0;
+  }
+  .model-item.active .model-num {
+    background: var(--green-main);
+    color: #ffffff;
+  }
+  .model-item-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .model-item-meta {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
+
+  /* Right Study Notes Drawer */
+  .notes-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(440px, 92vw);
+    background: #ffffff;
+    box-shadow: var(--shadow-lg);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    transform: translateX(104%);
+    transition: transform 0.22s ease;
+  }
+  .notes-drawer.open {
+    transform: translateX(0);
+  }
+
+  .drawer-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border-light);
+    background: #fafbfc;
+    padding: 0 14px;
+    gap: 6px;
+  }
+  .drawer-tab {
+    padding: 11px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: none;
+    border: none;
+    border-bottom: 2.5px solid transparent;
+    cursor: pointer;
+  }
+  .drawer-tab.active {
+    color: var(--green-dark);
+    border-bottom-color: var(--green-main);
+  }
+
+  .notes-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px;
+    user-select: text;
+  }
+
+  .note-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    font-size: 11.5px;
+    font-weight: 700;
+    background: var(--blue-pill);
+    color: var(--blue-pill-text);
+    margin-bottom: 10px;
+  }
+  .note-section {
+    margin-bottom: 16px;
+  }
+  .note-section h3 {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+  }
+  .note-section p, .note-section li {
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: #283445;
+  }
+  .note-section ul {
+    padding-left: 18px;
+  }
+  .note-section li {
+    margin-bottom: 5px;
+  }
+  .note-callout {
+    background: var(--bg-cream);
+    border: 1px solid #e7dec8;
+    border-left: 4px solid var(--green-main);
+    border-radius: 10px;
+    padding: 11px 13px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #2c3745;
+  }
+
+  .sec19-card {
+    border: 1px solid var(--border-light);
+    border-radius: 12px;
+    padding: 11px 13px;
+    margin-bottom: 10px;
+    background: #fcfdff;
+  }
+  .sec19-card h4 {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+  }
+  .sec19-card p {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    line-height: 1.45;
+  }
+  .sec19-examples {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--green-dark);
+    font-weight: 600;
+  }
+
+  /* MCQ Modal */
+  .modal {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.96);
+    width: min(560px, 94vw);
+    max-height: 86vh;
+    background: #ffffff;
+    border-radius: 20px;
+    box-shadow: var(--shadow-lg);
+    z-index: 55;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .modal.open {
+    display: flex;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  .modal-body {
+    padding: 18px 20px;
+    overflow-y: auto;
+    user-select: text;
+  }
+  .mcq-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .mcq-question {
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.45;
+    color: var(--text-primary);
+    margin-bottom: 14px;
+  }
+  .mcq-options {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .mcq-opt {
+    width: 100%;
+    text-align: left;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border-light);
+    background: #ffffff;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .mcq-opt:hover:not(:disabled) {
+    border-color: var(--blue-pill-border);
+    background: #f4f9ff;
+  }
+  .mcq-opt.correct {
+    background: #e9f7e6;
+    border-color: var(--green-main);
+    color: #1f5c14;
+    font-weight: 600;
+  }
+  .mcq-opt.wrong {
+    background: #fdecec;
+    border-color: #d9534f;
+    color: #8a1f1d;
+  }
+  .mcq-explain {
+    margin-top: 14px;
+    padding: 11px 13px;
+    border-radius: 11px;
+    background: #f6f8fa;
+    border: 1px solid var(--border-light);
+    font-size: 13px;
+    line-height: 1.5;
+    color: #2b3748;
+    display: none;
+  }
+  .mcq-explain.show {
+    display: block;
+  }
+  .modal-footer {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border-light);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #fafbfc;
+  }
+
+  /* Responsive adjustments */
+  @media (max-width: 820px) {
+    .topbar {
+      padding: 0 10px;
+      gap: 6px;
+    }
+    .model-subtitle {
+      display: none;
+    }
+    .pill-btn span.btn-text {
+      display: none;
+    }
+    .pill-btn {
+      padding: 0 10px;
+    }
+    .hint-pill {
+      display: none;
+    }
+    .playback-card {
+      width: calc(100vw - 120px);
+      padding: 10px 12px;
+      gap: 10px;
+    }
+    .playback-title {
+      font-size: 12.5px;
+    }
+    .playback-stage {
+      font-size: 11px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="topbar-left"><a href="index.html" title="All subjects" aria-label="All subjects" style="display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:10px;background:#6BAF5D;color:#fff;text-decoration:none;font:600 12px Poppins,system-ui,sans-serif;font-size:18px">⌂</a>
+      <button id="btn-menu" class="icon-btn menu-btn" title="All Models &amp; Section 19 Guide" aria-label="Open model menu">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <div class="title-block">
+        <div class="title-row">
+          <span id="counter-badge" class="counter-badge">1 / 15</span>
+          <h1 id="model-title" class="model-title">Disaster Management Cycle</h1>
+        </div>
+        <div id="model-subtitle" class="model-subtitle">#466 · Mitigation, preparedness, response and recovery</div>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <button id="btn-prev" class="icon-btn" title="Previous Model" aria-label="Previous model">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+      </button>
+      <button id="btn-next" class="icon-btn" title="Next Model" aria-label="Next model">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      </button>
+
+      <div class="divider-v"></div>
+
+      <button id="btn-mcq" class="pill-btn mcq-btn" title="Practice MCQs">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+        <span class="btn-text">MCQs</span>
+      </button>
+
+      <button id="btn-labels" class="pill-btn labels-btn" title="Toggle 3D Labels">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+        <span class="btn-text">Labels</span>
+      </button>
+
+      <button id="btn-grid" class="icon-btn" title="Toggle Ground Grid" aria-label="Toggle grid">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+      </button>
+
+      <button id="btn-autorotate" class="icon-btn active" title="Toggle Auto-Rotate" aria-label="Toggle auto-rotate">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      </button>
+
+      <button id="btn-reset" class="icon-btn" title="Reset Camera View" aria-label="Reset camera">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 3D Viewport & Floating Controls -->
+  <main class="stage-wrap">
+    <div id="canvas-container"></div>
+    <div id="labels-layer"></div>
+
+    <!-- Top Floating Sub-Bar -->
+    <div class="subbar">
+      <div id="mode-group" class="mode-group"></div>
+      <button id="btn-notes" class="notes-pill">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        Study Notes
+      </button>
+    </div>
+
+    <!-- Bottom-Left Playback Scrubber -->
+    <div class="playback-card">
+      <button id="btn-play" class="play-btn" title="Play / Pause Simulation" aria-label="Play or pause simulation">
+        <svg id="icon-pause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+        <svg id="icon-play" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="display:none;margin-left:2px;"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      </button>
+      <div class="playback-body">
+        <div class="playback-meta">
+          <span id="playback-title" class="playback-title">Cycle Progression</span>
+          <span id="playback-stage" class="playback-stage">14% · Stage 1: Mitigation</span>
+        </div>
+        <input id="scrubber" class="scrubber" type="range" min="0" max="100" value="14" step="0.2" aria-label="Simulation progress" />
+      </div>
+    </div>
+
+    <!-- Bottom-Right Legend & Orbit Hint -->
+    <div class="bottom-right">
+      <div id="legend-popover" class="legend-popover">
+        <div class="legend-title">Model Legend</div>
+        <div id="legend-items"></div>
+      </div>
+      <button id="btn-legend" class="legend-btn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        Legend
+      </button>
+      <div class="hint-pill">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="7"/><line x1="12" y1="6" x2="12" y2="10"/></svg>
+        Drag to orbit · Scroll to zoom · Right-drag to pan
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Backdrop -->
+<div id="backdrop" class="backdrop"></div>
+
+<!-- Left Navigation Drawer -->
+<aside id="nav-drawer" class="nav-drawer" aria-label="Model catalogue">
+  <div class="drawer-header">
+    <div>
+      <h2>18. Disaster Management (466–480)</h2>
+      <p>15 Interactive 3D Models + Sec. 19 Exam Guide</p>
+    </div>
+    <button id="btn-close-nav" class="icon-btn" aria-label="Close menu">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="drawer-filters">
+    <input id="nav-search" class="search-input" type="text" placeholder="Search model # or topic..." />
+    <div id="cat-chips" class="cat-chips"></div>
+  </div>
+  <div id="nav-list" class="drawer-list"></div>
+</aside>
+
+<!-- Right Study Notes & Section 19 Drawer -->
+<aside id="notes-drawer" class="notes-drawer" aria-label="Study notes">
+  <div class="drawer-header">
+    <div>
+      <h2 id="notes-header-title">Study Notes</h2>
+      <p id="notes-header-sub">Exam blueprint &amp; Section 19 classification</p>
+    </div>
+    <button id="btn-close-notes" class="icon-btn" aria-label="Close study notes">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="drawer-tabs">
+    <button id="tab-model-notes" class="drawer-tab active">Current Model Notes</button>
+    <button id="tab-sec19" class="drawer-tab">19. Exam Classification</button>
+  </div>
+  <div id="notes-content" class="notes-body"></div>
+</aside>
+
+<!-- MCQ Quiz Modal -->
+<div id="mcq-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="mcq-modal-title">
+  <div class="drawer-header">
+    <div>
+      <h2 id="mcq-modal-title">Exam Practice MCQs</h2>
+      <p id="mcq-modal-sub">Test your mastery of Disaster Management &amp; Applied Geography</p>
+    </div>
+    <button id="btn-close-mcq" class="icon-btn" aria-label="Close quiz">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="modal-body">
+    <div class="mcq-meta">
+      <span id="mcq-counter">Question 1 of 2</span>
+      <span id="mcq-score">Score: 0 / 0</span>
+    </div>
+    <div id="mcq-question" class="mcq-question"></div>
+    <div id="mcq-options" class="mcq-options"></div>
+    <div id="mcq-explain" class="mcq-explain"></div>
+  </div>
+  <div class="modal-footer">
+    <button id="btn-mcq-scope" class="mode-pill" style="height:32px;padding:0 12px;font-size:12px;">Switch to All 15 Models Quiz</button>
+    <button id="btn-mcq-next" class="pill-btn labels-btn" style="height:34px;">Next Question →</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     1. CURRICULUM DATA (Section 18: 466–480 + Section 19)
+     ========================================================= */
+  const SECTION_19 = [
+    {
+      category: 'Geomorphological cross-sections',
+      prepare: 'Landforms and internal structures',
+      examples: 'Fold, fault, glacier, river valley (Here: #468 Flood Inundation, #470 Landslide Mechanism, #472 Earthquake Hazard)'
+    },
+    {
+      category: 'Conceptual models',
+      prepare: 'Theories and spatial relationships',
+      examples: 'Davis, Mackinder, Burgess, Hoyt (Here: #467 Disaster Risk Equation, #477 Community-Based Disaster Management)'
+    },
+    {
+      category: 'Flow diagrams',
+      prepare: 'Processes and sequences',
+      examples: 'Carbon cycle, nitrogen cycle, disaster cycle (Here: #466 Disaster Cycle, #469 Flash Flood, #474 Drought, #476 EWS, #478 Coordination)'
+    },
+    {
+      category: 'Graphs',
+      prepare: 'Numerical and temporal relationships',
+      examples: 'Climographs, population growth, demographic transition (Here: #475 Risk and Vulnerability Matrix)'
+    },
+    {
+      category: 'Distribution maps',
+      prepare: 'Spatial variation',
+      examples: 'Rainfall, population, soils, agriculture (Here: #471 Landslide Zonation, #473 Cyclone Disaster Model)'
+    },
+    {
+      category: 'Cartographic diagrams',
+      prepare: 'Map-making methods',
+      examples: 'Projections, scales, contours (Applied in #471 Zonation contours & #480 GIS base layers)'
+    },
+    {
+      category: 'Technical diagrams',
+      prepare: 'Instruments and analytical operations',
+      examples: 'Total station, GNSS, GIS overlay (Here: #480 GIS-Based Suitability Analysis)'
+    },
+    {
+      category: 'Comparative diagrams',
+      prepare: 'Differences between concepts',
+      examples: 'Raster/vector, cyclone/anticyclone, rural/urban (Here: #479 Remote Sensing Pre vs. Post Assessment)'
+    }
+  ];
+
+  const MODELS = [
+    {
+      num: 466,
+      title: 'Disaster Management Cycle',
+      components: 'Mitigation, preparedness, response and recovery',
+      topic: 'Disaster management',
+      category: 'Flow diagrams',
+      modes: ['Full Continuous Cycle', 'Pre vs. Post Split'],
+      processTitle: 'Cycle Progression',
+      stages: ['Stage 1: Mitigation', 'Stage 2: Preparedness', 'Stage 3: Response', 'Stage 4: Recovery'],
+      legend: [
+        { color: '#4c9a59', label: 'Mitigation (Risk Reduction)' },
+        { color: '#3b82c4', label: 'Preparedness (Readiness)' },
+        { color: '#d9534f', label: 'Response (Emergency Relief)' },
+        { color: '#e59b38', label: 'Recovery (Build Back Better)' }
+      ],
+      notes: {
+        summary: 'The Disaster Management Cycle models disaster governance as a continuous loop rather than isolated post-event relief. Pre-disaster phases (Mitigation & Preparedness) reduce risk before impact, while post-disaster phases (Response & Recovery) save lives and restore resilient systems.',
+        sketchTip: 'Draw a 4-quadrant ring with clockwise arrows, clearly bisected by a horizontal dashed line separating Pre-Disaster (top) and Post-Disaster (bottom) around a central "Disaster Event" node.',
+        keyPoints: [
+          'Mitigation: Structural (embankments, seismic codes) and non-structural (zoning, land-use laws).',
+          'Preparedness: Early warning drills, stockpiling, community evacuation plans.',
+          'Response: Search & rescue, triage, emergency shelter during the golden 72 hours.',
+          'Recovery: Rehabilitation and reconstruction aligned with the Sendai Framework ("Build Back Better").'
+        ]
+      },
+      mcqs: [
+        {
+          q: 'Which two phases of the Disaster Management Cycle belong strictly to the pre-disaster risk reduction half?',
+          opts: ['Mitigation and Preparedness', 'Response and Recovery', 'Preparedness and Response', 'Mitigation and Rehabilitation'],
+          ans: 0,
+          exp: 'Mitigation (long-term risk reduction) and Preparedness (operational readiness) occur before a hazard strikes.'
+        },
+        {
+          q: 'Enforcing seismic building codes in Zone V Himalayan towns is primarily an example of:',
+          opts: ['Emergency Response', 'Structural Mitigation', 'Short-term Relief', 'Post-disaster Recovery'],
+          ans: 1,
+          exp: 'Building codes physically reduce structural vulnerability before an earthquake occurs, which is structural mitigation.'
+        }
+      ]
+    },
+    {
+      num: 467,
+      title: 'Disaster Risk Equation',
+      components: 'Hazard, exposure, vulnerability and capacity',
+      topic: 'Risk assessment',
+      category: 'Conceptual models',
+      modes: ['High Risk Profile', 'High Capacity (Resilient)'],
+      processTitle: 'Risk Balance Simulation',
+      stages: ['Stage 1: Baseline Hazard', 'Stage 2: Exposure Surge', 'Stage 3: Vulnerability Peak', 'Stage 4: Capacity Buffer'],
+      legend: [
+        { color: '#d9534f', label: 'Hazard (Physical Trigger)' },
+        { color: '#e59b38', label: 'Exposure (People & Assets)' },
+        { color: '#8e57a8', label: 'Vulnerability (Susceptibility)' },
+        { color: '#4c9a59', label: 'Capacity (Coping & Resilience)' }
+      ],
+      notes: {
+        summary: 'Disaster Risk is expressed conceptually as R = (Hazard × Exposure × Vulnerability) / Capacity. A natural hazard becomes a disaster only when it intersects with exposed, vulnerable populations whose coping capacity is exceeded.',
+        sketchTip: 'Draw a bold central formula box R = (H × E × V) / C flanked by proportional bar columns or an overlapping Venn diagram with an upward Capacity arrow reducing overall risk.',
+        keyPoints: [
+          'Hazard (H): Probability and intensity of a potentially damaging physical event.',
+          'Exposure (E): People, infrastructure, and economic assets located in hazard-prone zones.',
+          'Vulnerability (V): Physical, social, economic, and environmental conditions increasing susceptibility.',
+          'Capacity (C): Institutional, technical, and community strengths that lower net disaster risk.'
+        ]
+      },
+      mcqs: [
+        {
+          q: 'In the standard Disaster Risk Equation R = (H × E × V) / C, increasing local coping capacity (C) will:',
+          opts: ['Increase hazard magnitude', 'Decrease net disaster risk', 'Increase physical exposure', 'Have no effect on risk'],
+          ans: 1,
+          exp: 'Capacity sits in the denominator; stronger early warning, training, and resilient infrastructure reduce overall disaster risk.'
+        },
+        {
+          q: 'An earthquake of magnitude 7.5 occurring in an uninhabited desert results in low disaster risk mainly because:',
+          opts: ['Hazard is zero', 'Exposure is near zero', 'Capacity is infinite', 'Seismic waves do not travel in sand'],
+          ans: 1,
+          exp: 'Without people or assets located in the hazard zone, Exposure (E) approaches zero, keeping disaster risk minimal.'
+        }
+      ]
+    },
+    {
+      num: 468,
+      title: 'Flood Inundation Model',
+      components: 'River, floodplain, water depth and affected settlements',
+      topic: 'Flood management',
+      category: 'Geomorphological cross-sections',
+      modes: ['Natural Floodplain Rise', 'Levee Overtopping'],
+      processTitle: 'Floodwater Stage Rise',
+      stages: ['Stage 1: Bankfull Flow', 'Stage 2: Lower Floodplain', 'Stage 3: Settlement Inundation', 'Stage 4: Peak Submergence'],
+      legend: [
+        { color: '#2b82c9', label: 'River Channel & Floodwater' },
+        { color: '#8ab864', label: 'Stepped Floodplain & Levees' },
+        { color: '#d96b43', label: 'Affected Low-Lying Settlements' },
+        { color: '#5b6c7d', label: 'Safe Upland Settlements' }
+      ],
+      notes: {
+        summary: 'A Flood Inundation Model illustrates how discharge exceeding bankfull capacity spills over natural levees onto low-lying floodplains, creating spatially varying water depths that threaten encroached settlements.',
+        sketchTip: 'Draw a valley cross-section with a central U/V channel, raised natural levees, stepped alluvial terraces, horizontal dashed flood-depth lines, and houses marked in the active floodplain.',
+        keyPoints: [
+          'Bankfull stage: Maximum water level contained within the main river channel.',
+          'Natural levees: Slightly elevated sediment ridges flanking alluvial rivers.',
+          'Inundation depth: Controlled by micro-topography, floodplain slope, and drainage impedance.',
+          'Floodplain zoning restricts permanent housing to higher terraces beyond the 100-year flood line.'
+        ]
+      },
+      mcqs: [
+        {
+          q: 'Which geomorphological feature immediately borders an alluvial river channel and is overtopped first during a flood?',
+          opts: ['Watershed divide', 'Natural levee', 'Alluvial fan apex', 'River terrace bluff'],
+          ans: 1,
+          exp: 'Natural levees form directly along river banks from coarse overbank sediment; floodwaters spill across them onto the backswamp/floodplain.'
+        },
+        {
+          q: 'Which non-structural measure directly reduces settlement damage in a Flood Inundation Model?',
+          opts: ['Floodplain zoning and setback rules', 'Concrete channelization', 'Dredging river mouths', 'Building taller embankments'],
+          ans: 0,
+          exp: 'Floodplain zoning regulates land use to keep settlements out of high-depth inundation zones without altering river hydrology.'
+        }
+      ]
+    },
+    {
+      num: 469,
+      title: 'Flash Flood Mechanism',
+      components: 'Intense rainfall, runoff and rapid discharge',
+      topic: 'Hydrological hazards',
+      category: 'Flow diagrams',
+      modes: ['Steep Impervious Basin', 'Vegetated Catchment'],
+      processTitle: 'Cloudburst to Peak Surge',
+      stages: ['Stage 1: Intense Cloudburst', 'Stage 2: Overland Runoff', 'Stage 3: Rapid Gorge Discharge', 'Stage 4: Sharp Hydrograph Peak'],
+      legend: [
+        { color: '#4f5d75', label: 'Cumulonimbus Storm Cloud' },
+        { color: '#2a9df4', label: 'Intense Rainfall & Surface Runoff' },
+        { color: '#1b5e91', label: 'Rapid Channel Discharge' },
+        { color: '#e66c37', label: 'Flash Hydrograph Peak' }
+      ],
+      notes: {
+        summary: 'Flash floods occur within minutes to 6 hours of intense localized rainfall (such as a cloudburst). Steep slopes, impervious urban surfaces, or saturated thin mountain soils prevent infiltration, generating rapid overland flow and a razor-sharp hydrograph peak.',
+        sketchTip: 'Combine a steep valley sketch (cloudburst arrows + surface runoff arrows) with a mini storm hydrograph showing a very short lag time and steep rising limb.',
+        keyPoints: [
+          'Trigger: Cloudburst (>100 mm/hr rainfall) or glacial lake outburst (GLOF).',
+          'Runoff dominance: Rainfall intensity vastly exceeds soil infiltration capacity.',
+          'Hydrograph signature: Very short lag time, high peak discharge, steep rising limb.',
+          'Common in steep Himalayan valleys (e.g., Uttarakhand) and concretized urban basins.'
+        ]
+      },
+      mcqs: [
+        {
+          q: 'On a storm hydrograph, a flash flood is distinctly characterized by:',
+          opts: ['Long lag time and broad flat peak', 'Very short lag time and steep rising limb', 'Zero surface runoff', 'Gradual baseflow rise over weeks'],
+          ans: 1,
+          exp: 'Rapid overland runoff reaches the channel almost immediately, producing a very short lag time and steep rising limb.'
+        },
+        {
+          q: 'Which catchment condition MOST accelerates flash flood discharge?',
+          opts: ['Dense forest canopy and deep sandy soil', 'Steep bare slopes or impervious urban concrete', 'Wide flat wetlands', 'Terraced permeable cropland'],
+          ans: 1,
+          exp: 'Steep slopes and impervious surfaces minimize infiltration and maximize overland flow velocity.'
+        }
+      ]
+    },
+    {
+      num: 470,
+      title: 'Landslide Mechanism',
+      components: 'Slope, slip surface, material and movement',
+      topic: 'Landslide hazards',
+      category: 'Geomorphological cross-sections',
+      modes: ['Rotational Slump', 'Translational Slide'],
+      processTitle: 'Slope Failure Progression',
+      stages: ['Stage 1: Stable Slope', 'Stage 2: Crown Tension Cracks', 'Stage 3: Slip Surface Shear', 'Stage 4: Toe Bulge & Runout'],
+      legend: [
+        { color: '#7e6a56', label: 'Displaced Slope Material' },
+        { color: '#d9483b', label: 'Slip Surface (Failure Plane)' },
+        { color: '#8d99ae', label: 'Intact Bedrock Strata' },
+        { color: '#5ea84f', label: 'Slope Cover & Toe Zone' }
+      ],
+      notes: {
+        summary: 'A landslide occurs when downslope driving stress (gravity + pore-water pressure) exceeds the resisting shear strength along a distinct slip surface. Rotational slumps move along a concave curved plane, while translational slides move along planar bedding or joint planes.',
+        sketchTip: 'Draw a clean slope cutaway showing intact bedrock, a bold dashed red slip surface, crown scarp cracks at the top, tilted trees/blocks on the moving mass, and a bulged toe at the base.',
+        keyPoints: [
+          'Crown & Main Scarp: Tension cracks at the upper head where detachment initiates.',
+          'Slip Surface: Weak plane (clay seam, fault, or saturated soil-bedrock interface).',
+          'Triggering factors: Heavy monsoon rain (raising pore water pressure), road-cutting, earthquakes.',
+          'Toe Bulge: Zone of accumulation where displaced debris piles up at the slope foot.'
+        ]
+      },
+      mcqs: [
+        {
+          q: 'Heavy rainfall triggers landslides primarily because infiltrating water:',
+          opts: ['Freezes the bedrock', 'Increases pore-water pressure and reduces shear strength', 'Decreases the weight of the slope', 'Creates tectonic uplift'],
+          ans: 1,
+          exp: 'Elevated pore-water pressure pushes soil grains apart, lowering internal friction and shear resistance along the slip surface.'
+        },
+        {
+          q: 'In a rotational landslide (slump), the slip surface is typically:',
+          opts: ['Concave upward (spoon-shaped)', 'Strictly horizontal', 'Zigzag vertical', 'Circular around the river mouth'],
+          ans: 0,
+          exp: 'Rotational slumps occur in cohesive soils or weathered rock along a concave-upward curved failure plane.'
+        }
+      ]
+    },
+    {
+      num: 471,
+      title: 'Landslide Zonation',
+      components: 'High-, moderate- and low-susceptibility areas',
+      topic: 'Hazard mapping',
+      category: 'Distribution maps',
+      modes: ['Susceptibility Zones', 'Slope & Road Corridor'],
+      processTitle: 'Zonation Layer Reveal',
+      stages: ['Stage 1: Low Susceptibility', 'Stage 2: Moderate Zone', 'Stage 3: High Risk Slopes', 'Stage 4: Critical Corridor Alert'],
+      legend: [
+        { color: '#d64541', label: 'High Susceptibility (Steep/Fractured)' },
+        { color: '#eba134', label: 'Moderate Susceptibility (Mid-Slope)' },
+        { color: '#5da649', label: 'Low Susceptibility (Gentle/Stable)' },
+        { color: '#454f5b', label: 'Vulnerable Mountain Highway' }
+      ],
+      notes: {
+        summary: 'Landslide Hazard Zonation (LHZ) divides hilly terrain into homogeneous spatial units ranked from low to high susceptibility by combining slope angle, lithology, drainage density, land cover, and structural lineaments.',
+        sketchTip: 'Sketch a stylized mountainous catchment with contour arcs and 3 clean shading patterns (dense cross-hatch = High, diagonal = Moderate, blank/dots = Low) plus a legend box.',
+        keyPoints: [
+          'High-Susceptibility Zone: Steep slopes (>35°), fractured rock, active toe erosion, road cuts.',
+          'Moderate-Susceptibility Zone: Intermediate slopes requiring retaining walls and drainage control.',
+          'Low-Susceptibility Zone: Gentle valleys, stable ridge crests, dense root-binding vegetation.',
+          'Used by GSI & NDMA to guide hill-town master plans and highway alignments.'
+        ]
+      },
+      mcqs: [
+        {
+          q: 'Which combination of terrain factors typically places an area in the High-Susceptibility landslide zone?',
+          opts: ['Gentle slope, granite bedrock, dense forest', 'Steep slope, fractured shale, road-cut toe', 'Flat alluvial plain, low rainfall', 'Low drainage density, dry plateau'],
+          ans: 1,
+          exp: 'Steep gradients combined with weak fractured rock and undercutting along road corridors create maximum slope instability.'
+        },
+        {
+          q: 'Landslide Zonation maps belong primarily to which Section 19 exam diagram category?',
+          opts: ['Distribution maps', 'Graphs', 'Comparative diagrams', 'Flow diagrams'],
+          ans: 0,
+          exp: 'Zonation maps depict spatial variation of hazard susceptibility across a region, making them distribution/thematic maps.'
+        }
+      ]
+    },
+    {
+      num: 472,
+      title: 'Earthquake Hazard Model',
+      components: 'Fault, seismic waves and vulnerable buildings',
+      topic: 'Earthquake management',
+      category: 'Geomorphological cross-sections',
+      modes: ['Shallow Focus (Severe)', 'Deep Focus (Broad)'],
+      processTitle: 'Seismic Wave Propagation',
+      stages: ['Stage 1: Fault Rupture', 'Stage 2: P-Wave Arrival', 'Stage 3: S-Wave & Surface Shake', 'Stage 4: Structural Response'],
+      legend: [
+        { color: '#d93829', label: 'Focus (Hypocentre) & Fault Plane' },
+        { color: '#f29f05', label: 'Epicentre & Seismic Wave Fronts' },
+        { color: '#c44536', label: 'Unreinforced Vulnerable Building' },
+        { color: '#3b82c4', label: 'Seismic-Resistant Building' }
+      ],
+      notes: {
+        summary: 'The Earthquake Hazard Model connects subsurface fault rupture at the focus (hypocentre) to radiating body waves (P and S) and destructive surface waves (Love & Rayleigh) that test building resilience at the epicentre and surrounding area.',
+        sketchTip: 'Draw a 3D crustal block with an inclined fault line, glowing Focus star underground, Epicentre directly overhead, concentric wave arcs, and contrasting damaged vs. base-isolated buildings.',
+        keyPoints: [
+          'Focus (Hypocentre): Exact subsurface point where fault slip initiates.',
+          'Epicentre: Point on Earth’s surface vertically above the focus (typically highest shaking).',
+          'Shallow-focus quakes (<70 km) cause much sharper surface damage than deep-focus quakes.',
+          'Soft-storey/unreinforced masonry structures suffer shear failure; base-isolated frames absorb energy.'
+        ]
+      },
+      mcqs: [
+        {
+          q: 'The point on the Earth’s surface vertically above the subsurface rupture point (focus) is called the:',
+          opts: ['Hypocentre', 'Epicentre', 'Fault scarp', 'Moho discontinuity'],
+          ans: 1,
+          exp: 'The epicentre lies directly above the focus (hypocentre) on the surface and usually experiences the earliest and strongest shaking.'
+        },
+        {
+          q: 'Why do shallow-focus earthquakes generally cause greater structural damage than deep-focus earthquakes of equal magnitude?',
+          opts: ['They travel only through oceans', 'Seismic energy undergoes less attenuation before reaching surface buildings', 'They produce no S-waves', 'They occur only in granite'],
+          ans: 1,
+          exp: 'Shorter travel distance from focus to surface means less geometric spreading and attenuation of wave energy.'
+        }
+      ]
+    },
+    {
+      num: 473,
+      title: 'Cyclone Disaster Model',
+      components: 'Cyclone track, wind field, storm surge and evacuation zones',
+      topic: 'Coastal disasters',
+      category: 'Distribution maps',
+      modes: ['Approaching Landfall', 'Storm Surge & Evacuation'],
+      processTitle: 'Cyclone Landfall Progression',
+      stages: ['Stage 1: Deep Ocean Vortex', 'Stage 2: Outer Wind Field', 'Stage 3: Storm Surge Landfall', 'Stage 4: Evacuation Zone Alert'],
+      legend: [
+        { color: '#ffffff', label: 'Eye Wall & Spiral Wind Field' },
+        { color: '#e85d3f', label: 'Predicted Cyclone Track' },
+        { color: '#1b9aaa', label: 'Coastal Storm Surge Wall' },
+        { color: '#f4b942', label: 'Tiered Evacuation Zones' }
+      ],
+      notes: {
+        summary: 'A tropical cyclone combines three distinct coastal hazards: extreme rotating winds around the eyewall, torrential rainfall, and a low-pressure wind-driven storm surge that floods low-lying deltas and coasts.',
+        sketchTip: 'Draw a coastline with a curved forecast track arrow, concentric spiral wind-field rings, bold onshore storm-surge arrows, and 2–3 coastal evacuation buffer zones.',
+        keyPoints: [
+          'Eye & Eyewall: Calm low-pressure centre surrounded by the strongest wind ring.',
+          'Storm Surge: Abnormal rise of sea level driven by onshore winds + low central pressure; causes the highest coastal fatalities.',
+          'Cone of Uncertainty: Forecast track corridor guiding pre-emptive evacuation.',
+          'Coastal bioshields (mangroves) and cyclone shelters (e.g., Odisha model) drastically cut mortality.'
+        ]
+      },
+      mcqs: [
+        {
+          q: 'Which component of a tropical cyclone typically accounts for the largest share of coastal casualties during landfall?',
+          opts: ['Calm air in the eye', 'Storm surge inundating low-lying coasts', 'High barometric pressure', 'Dry subsiding winds'],
+          ans: 1,
+          exp: 'Rapidly advancing storm surge walls flood low-lying coastal plains and deltas, causing catastrophic drowning and infrastructure loss.'
+        },
+        {
+          q: 'Where are the highest sustained wind speeds located within a mature tropical cyclone?',
+          opts: ['Dead centre of the eye', 'Along the eyewall', '500 km outside the spiral bands', 'Only after moving 300 km inland'],
+          ans: 1,
+          exp: 'The steepest pressure gradient and maximum tangential winds occur right around the eyewall.'
+        }
+      ]
+    },
+    {
+      num: 474,
+      title: 'Drought Classification',
+      components: 'Meteorological, agricultural, hydrological and socioeconomic drought',
+      topic: 'Drought management',
+      category: 'Flow diagrams',
+      modes: ['Cascading Progression', '4-Stage Overview'],
+      processTitle: 'Drought Propagation Cascade',
+      stages: ['Stage 1: Meteorological', 'Stage 2: Agricultural', 'Stage 3: Hydrological', 'Stage 4: Socioeconomic'],
+      legend: [
+        { color: '#f2a922', label: '1. Meteorological (Rain Deficit)' },
+        { color: '#c97b36', label: '2. Agricultural (Soil Moisture Loss)' },
+        { color: '#3b82c4', label: '3. Hydrological (Reservoir Drop)' },
+        { color: '#b84a39', label: '4. Socioeconomic (Supply-Demand Gap)' }
+      ],
+      notes: {
+        summary: 'Drought is a slow-onset ("creeping") hazard that propagates sequentially through the hydrological cycle and society: beginning with prolonged rainfall deficit and cascading into soil moisture stress, depleted rivers/aquifers, and livelihood disruption.',
+        sketchTip: 'Draw 4 horizontally connected boxes with cascading arrows and a time-lag bar underneath showing Meteorological → Agricultural → Hydrological → Socioeconomic drought.',
+        keyPoints: [
+          'Meteorological Drought: Prolonged precipitation deficiency below normal (IMD: >25% deficit).',
+          'Agricultural Drought: Insufficient soil moisture during critical crop growth stages.',
+          'Hydrological Drought: Lagged decline in streamflow, reservoir storage, and groundwater tables.',
+          'Socioeconomic Drought: Water scarcity disrupts food supply, hydropower, prices, and rural migration.'
+        ]
+      },
+      mcqs: [
+        {
+          q: 'What is the correct chronological propagation sequence of the four standard drought types?',
+          opts: ['Hydrological → Meteorological → Agricultural → Socioeconomic', 'Meteorological → Agricultural → Hydrological → Socioeconomic', 'Socioeconomic → Agricultural → Meteorological → Hydrological', 'Agricultural → Hydrological → Meteorological → Socioeconomic'],
+          ans: 1,
+          exp: 'Rainfall deficit (meteorological) first dries topsoil (agricultural), then depletes streams/aquifers (hydrological), and finally disrupts markets and livelihoods (socioeconomic).'
+        },
+        {
+          q: 'Why does hydrological drought typically appear later than meteorological drought?',
+          opts: ['Rivers evaporate instantly', 'Surface reservoirs and groundwater aquifers have storage lag times', 'Rainfall does not feed rivers', 'Crops create groundwater'],
+          ans: 1,
+          exp: 'Watershed storage (soil, lakes, aquifers) buffers short dry spells, so streamflow and groundwater drop after a time lag.'
+        }
+      ]
+    },
+    {
+      num: 475,
+      title: 'Risk and Vulnerability Matrix',
+      components: 'Likelihood and consequence',
+      topic: 'Risk assessment',
+      category: 'Graphs',
+      modes: ['5×5 Risk Matrix', 'Post-Mitigation Shift'],
+      processTitle: 'Risk Tier Evaluation',
+      stages: ['Stage 1: Low Risk Band', 'Stage 2: Moderate Band', 'Stage 3: High Risk Band', 'Stage 4: Extreme Critical Band'],
+      legend: [
+        { color: '#5da649', label: 'Low Risk (Routine Monitoring)' },
+        { color: '#e8c547', label: 'Moderate Risk (Preparedness)' },
+        { color: '#eb8234', label: 'High Risk (Priority Mitigation)' },
+        { color: '#d63e38', label: 'Extreme Risk (Immediate Action)' }
+      ],
+      notes: {
+        summary: 'The Risk and Vulnerability Matrix plots Hazard Likelihood (probability/frequency) against Consequence (severity of impact) on a 2D grid, enabling planners to prioritize mitigation budgets toward High and Extreme risk quadrants.',
+        sketchTip: 'Draw a neat 3×3 or 5×5 grid with Likelihood on the Y-axis (Rare → Almost Certain) and Consequence on the X-axis (Minor → Catastrophic), shading diagonally from bottom-left (Low) to top-right (Extreme).',
+        keyPoints: [
+          'Likelihood axis: Frequency or return period (e.g., 1-in-5 year vs. 1-in-100 year event).',
+          'Consequence axis: Expected casualties, infrastructure loss, and economic disruption.',
+          'Mitigation shifts hazards downward (lower likelihood) or leftward (lower consequence).',
+          'Standard decision-support tool in District Disaster Management Plans (DDMPs).'
+        ]
+      },
+      mcqs: [
+        {
+          q: 'On a standard Risk Matrix, where do Extreme-Risk hazards plot?',
+          opts: ['Low Likelihood, Low Consequence', 'High Likelihood, High Consequence', 'High Likelihood, Negligible Consequence', 'Center of the X-axis only'],
+          ans: 1,
+          exp: 'Events that are both frequent/probable and severe in impact fall in the top-right Extreme Risk zone.'
+        },
+        {
+          q: 'Building cyclone shelters in a coastal district primarily shifts cyclone risk on the matrix by:',
+          opts: ['Reducing Consequence (shifting left)', 'Stopping ocean warming immediately', 'Increasing Likelihood', 'Removing the Y-axis'],
+          ans: 0,
+          exp: 'Shelters do not alter cyclone frequency (Likelihood), but they drastically cut fatalities and severity (Consequence).'
+        }
+      ]
+    },
+    {
+      num: 476,
+      title: 'Early Warning System',
+      components: 'Monitoring, forecasting, dissemination and response',
+      topic: 'Disaster preparedness',
+      category: 'Flow diagrams',
+      modes: ['End-to-End Signal Flow', 'Last-Mile Broadcast'],
+      processTitle: 'Warning Chain Signal',
+      stages: ['Stage 1: Sensor Monitoring', 'Stage 2: Hazard Forecasting', 'Stage 3: Alert Dissemination', 'Stage 4: Community Response'],
+      legend: [
+        { color: '#2b82c9', label: '1. Monitoring (Buoys, Radar, Gauges)' },
+        { color: '#7b5ea7', label: '2. Forecasting (Modelling Centre)' },
+        { color: '#e59b38', label: '3. Dissemination (Satellites, SMS, Sirens)' },
+        { color: '#4c9a59', label: '4. Response (Evacuation & Shelters)' }
+      ],
+      notes: {
+        summary: 'An effective people-centred Early Warning System (EWS) links four interdependent pillars: continuous hazard monitoring, scientific forecasting, rapid last-mile dissemination, and pre-rehearsed community response.',
+        sketchTip: 'Draw 4 sequential rectangular nodes (Monitoring → Forecasting → Dissemination → Response) connected by bold arrows, with a dashed feedback loop from Response back to Monitoring.',
+        keyPoints: [
+          'Monitoring: Automatic weather stations, Doppler radars, DART tsunami buoys, seismographs.',
+          'Forecasting: Numerical weather prediction and impact-based warning thresholds (IMD / INCOIS).',
+          'Dissemination: Common Alerting Protocol (CAP), cell broadcast, sirens, local radio.',
+          'Last-mile failure: A technically accurate forecast fails if communities do not receive or know how to act on alerts.'
+        ]
+      },
+      mcqs: [
+        {
+          q: 'Even with accurate satellite forecasting, an Early Warning System fails if communities do not receive or understand alerts. This gap is called:',
+          opts: ['Tectonic lag', 'Last-mile dissemination gap', 'Hydrological inertia', 'Baseflow deficit'],
+          ans: 1,
+          exp: 'Bridging the "last mile" ensures warnings reach vulnerable households in local languages with clear evacuation actions.'
+        },
+        {
+          q: 'Which agency operates India’s Tsunami Early Warning Centre (ITEWC) monitoring Indian Ocean buoys and seismic stations?',
+          opts: ['INCOIS (Hyderabad)', 'ISRO Sriharikota', 'Survey of India', 'Central Water Commission'],
+          ans: 0,
+          exp: 'INCOIS (Indian National Centre for Ocean Information Services) runs the Indian Tsunami Early Warning Centre.'
+        }
+      ]
+    },
+    {
+      num: 477,
+      title: 'Community-Based Disaster Management',
+      components: 'Community participation and local capacity',
+      topic: 'Disaster resilience',
+      category: 'Conceptual models',
+      modes: ['Community-Centred Hub', 'Multi-Tier Resilience'],
+      processTitle: 'Local Resilience Activation',
+      stages: ['Stage 1: Community Core', 'Stage 2: Local Task Forces', 'Stage 3: Panchayat / Civic Links', 'Stage 4: Institutional Support'],
+      legend: [
+        { color: '#4c9a59', label: 'Local Community (First Responders)' },
+        { color: '#3b82c4', label: 'Trained Local Volunteers & Task Forces' },
+        { color: '#e59b38', label: 'Local Bodies (Panchayat / ULB)' },
+        { color: '#7b5ea7', label: 'External Support (NGOs & State Agencies)' }
+      ],
+      notes: {
+        summary: 'Community-Based Disaster Management (CBDM) shifts disaster governance from a top-down relief model to a bottom-up participatory model, empowering local residents—always the true first responders—through hazard mapping, mock drills, and local resource pooling.',
+        sketchTip: 'Draw concentric rings or a hub-and-spoke diagram placing "Local Community" at the centre, connected by two-way arrows to Local Volunteers, Panchayat/ULBs, NGOs, and District Administration.',
+        keyPoints: [
+          'First responders: Local neighbours save most lives in the first few hours before external teams arrive.',
+          'Participatory Rural Appraisal (PRA): Community-drawn village hazard and safe-route maps.',
+          'Inclusivity: Prioritizes elderly, children, women, and persons with disabilities.',
+          'Institutionalized in India via Aapda Mitra volunteers and Village Disaster Management Plans.'
+        ]
+      },
+      mcqs: [
+        {
+          q: 'What is the core principle of Community-Based Disaster Management (CBDM)?',
+          opts: ['Relying solely on international aid', 'Empowering local residents as active first responders and planners', 'Replacing local bodies with remote agencies', 'Focusing only on post-disaster cash compensation'],
+          ans: 1,
+          exp: 'CBDM treats communities as capable partners who lead preparedness, local hazard mapping, and immediate first response.'
+        },
+        {
+          q: 'Which initiative trains local community volunteers across disaster-prone districts in India for immediate rescue and first aid?',
+          opts: ['Aapda Mitra Scheme', 'Operation Flood', 'Green Revolution', 'Smart Grid Mission'],
+          ans: 0,
+          exp: 'NDMA’s Aapda Mitra scheme trains community volunteers in basic rescue, relief, and first-aid skills.'
+        }
+      ]
+    },
+    {
+      num: 478,
+      title: 'Disaster Response Coordination',
+      components: 'Incident command, agencies, resources and operations',
+      topic: 'Emergency management',
+      category: 'Flow diagrams',
+      modes: ['Incident Command Structure', 'Field Operations Flow'],
+      processTitle: 'Command & Dispatch Cycle',
+      stages: ['Stage 1: EOC Activation', 'Stage 2: Command Assignment', 'Stage 3: Resource Mobilization', 'Stage 4: Multi-Agency Field Ops'],
+      legend: [
+        { color: '#2b4c7e', label: 'Incident Command Post (ICP)' },
+        { color: '#d9534f', label: 'Search & Rescue (NDRF / SDRF)' },
+        { color: '#4c9a59', label: 'Medical & Relief Triage' },
+        { color: '#e59b38', label: 'Logistics, Resources & Comms' }
+      ],
+      notes: {
+        summary: 'Disaster Response Coordination uses the Incident Response System (IRS / ICS) to unify command across multiple agencies (NDRF, police, health, fire, civil administration), preventing duplication, bottlenecks, and communication breakdowns.',
+        sketchTip: 'Draw a clean hierarchical org-chart with "Incident Command Post (ICP)" at the top branching into Operations, Planning, Logistics/Resources, and Multi-Agency Field Teams below.',
+        keyPoints: [
+          'Unity of Command: One Incident Commander coordinates all responding departments.',
+          'Four functional sections: Operations, Planning, Logistics, and Finance/Administration.',
+          'Emergency Operations Centre (EOC): Real-time situational awareness and resource tracking.',
+          'Clear radio/satellite comms prevent agency overlap during mass-casualty events.'
+        ]
+      },
+      mcqs: [
+        {
+          q: 'Why is an Incident Command System (ICS / IRS) critical during multi-agency disaster response?',
+          opts: ['It eliminates the need for medical teams', 'It establishes clear unity of command and avoids agency duplication', 'It delays resource dispatch until media arrive', 'It replaces early warning systems'],
+          ans: 1,
+          exp: 'ICS/IRS provides a standardized command hierarchy so rescue, medical, police, and logistics teams work seamlessly together.'
+        },
+        {
+          q: 'Which section of the Incident Response System is responsible for procuring shelters, food, transport, and fuel for field teams?',
+          opts: ['Logistics Section', 'Meteorology Desk', 'Seismic Research Unit', 'Land Revenue Office'],
+          ans: 0,
+          exp: 'The Logistics Section manages facilities, supplies, transport, medical support, and communications for response operations.'
+        }
+      ]
+    },
+    {
+      num: 479,
+      title: 'Remote Sensing Disaster Assessment',
+      components: 'Pre-disaster and post-disaster satellite imagery',
+      topic: 'Damage assessment',
+      category: 'Comparative diagrams',
+      modes: ['Pre vs. Post Comparison', 'Change Detection Map'],
+      processTitle: 'Satellite Swath & Change Detection',
+      stages: ['Stage 1: Pre-Disaster Baseline', 'Stage 2: Post-Disaster Capture', 'Stage 3: Spectral Change Scan', 'Stage 4: Damage Extent Map'],
+      legend: [
+        { color: '#4c9a59', label: 'Pre-Disaster Intact Land & Town' },
+        { color: '#2b82c9', label: 'Post-Disaster Flooded / Damaged Extent' },
+        { color: '#00b4d8', label: 'Satellite Sensor Swath (SAR / Optical)' },
+        { color: '#e63946', label: 'Detected High-Damage Anomalies' }
+      ],
+      notes: {
+        summary: 'Remote sensing compares archival pre-disaster satellite imagery with rapid post-disaster acquisitions (Optical and cloud-penetrating Synthetic Aperture Radar—SAR) to map flooded areas, landslide scars, and collapsed infrastructure within hours.',
+        sketchTip: 'Draw two side-by-side labelled map frames ("Pre-Disaster Image" vs. "Post-Disaster Image") with an orbiting satellite above, feeding arrows down into a "Change Detection / Damage Map" box.',
+        keyPoints: [
+          'Pre-disaster image: Provides baseline land use, road network, and intact building footprints.',
+          'Post-disaster image: Captures inundation extents, debris fans, or fire burn scars.',
+          'SAR advantage: Radar satellites (e.g., RISAT/EOS-04, Sentinel-1) penetrate thick monsoon storm clouds.',
+          'Supports Rapid Damage and Needs Assessment (RDNA) and targeted relief drops.'
+        ]
+      },
+      mcqs: [
+        {
+          q: 'Why is Synthetic Aperture Radar (SAR) satellite imagery especially valuable during cyclone and flood assessments?',
+          opts: ['It works only on sunny afternoons', 'Microwave radar penetrates thick cloud cover and operates day and night', 'It requires ground survey poles', 'It measures only air temperature'],
+          ans: 1,
+          exp: 'Optical sensors are blocked by monsoon/cyclone clouds, whereas active SAR microwaves image flooded terrain through clouds day and night.'
+        },
+        {
+          q: 'Comparing a pre-disaster satellite scene against a post-disaster scene to isolate newly flooded pixels is known as:',
+          opts: ['Change detection analysis', 'Triangulation', 'Isostatic rebound', 'Map projection'],
+          ans: 0,
+          exp: 'Digital change detection subtracts or classifies differences between multi-temporal pre- and post-event images.'
+        }
+      ]
+    },
+    {
+      num: 480,
+      title: 'GIS-Based Suitability Analysis',
+      components: 'Hazard, population, infrastructure and accessibility layers',
+      topic: 'Disaster planning',
+      category: 'Technical diagrams',
+      modes: ['Exploded 3D Layers', 'Composite Overlay'],
+      processTitle: 'Multi-Criteria GIS Overlay',
+      stages: ['Stage 1: Hazard Exclusion', 'Stage 2: Population Demand', 'Stage 3: Infrastructure & Access', 'Stage 4: Optimal Shelter Sites'],
+      legend: [
+        { color: '#d9534f', label: 'Layer 1: Hazard Zones (Avoid)' },
+        { color: '#8e57a8', label: 'Layer 2: Population Density' },
+        { color: '#3b82c4', label: 'Layer 3: Infrastructure (Power/Water)' },
+        { color: '#e59b38', label: 'Layer 4: Road Accessibility' },
+        { color: '#4c9a59', label: 'Output: Optimal Safe-Zone Sites' }
+      ],
+      notes: {
+        summary: 'GIS-Based Suitability Analysis overlays multiple georeferenced spatial layers—Hazard, Population, Infrastructure, and Accessibility—using weighted multi-criteria overlay to identify optimal sites for emergency shelters, hospitals, and resilient settlements.',
+        sketchTip: 'Draw 4 stacked tilted parallelograms vertically aligned by dashed corner lines (labelled Hazard, Population, Infrastructure, Accessibility) projecting downward onto a final "Composite Suitability Map".',
+        keyPoints: [
+          'Hazard Layer: Masks out floodplains, steep landslide zones, and active fault buffers.',
+          'Population Layer: Ensures emergency shelters sit close to high-density vulnerable clusters.',
+          'Infrastructure Layer: Checks proximity to water supply, electricity, and health facilities.',
+          'Accessibility Layer: Evaluates all-weather road connectivity for rapid evacuation and relief trucks.'
+        ]
+      },
+      mcqs: [
+        {
+          q: 'In GIS-based disaster shelter site selection, combining Hazard, Population, Infrastructure, and Accessibility layers is called:',
+          opts: ['Weighted spatial overlay analysis', 'Contour interpolation', 'Astronomical levelling', 'Barometric profiling'],
+          ans: 0,
+          exp: 'Weighted multi-criteria overlay combines thematic GIS layers to score and rank the most suitable safe locations.'
+        },
+        {
+          q: 'Which site scores HIGHEST in a GIS Suitability Analysis for a cyclone shelter?',
+          opts: ['Low-lying coastal marsh far from roads', 'Elevated hazard-free ground near dense settlements with all-weather road access', 'Active river island', 'Uninhabited steep ridge 40 km from villages'],
+          ans: 1,
+          exp: 'Optimal shelters must avoid hazard zones while remaining rapidly accessible to high-density populations and basic utilities.'
+        }
+      ]
+    }
+  ];
+
+  /* =========================================================
+     2. APP STATE
+     ========================================================= */
+  const state = {
+    modelIdx: 0,
+    modeIdx: 0,
+    progress: 14, // 0..100
+    playing: true,
+    showLabels: true,
+    showGrid: true,
+    autoRotate: true,
+    legendOpen: false,
+    navCategory: 'All',
+    navQuery: '',
+    notesTab: 'model',
+    mcqScope: 'current', // 'current' | 'all'
+    mcqIndex: 0,
+    mcqScore: 0,
+    mcqAnsweredCount: 0,
+    mcqAnsweredThis: false
+  };
+
+  /* =========================================================
+     3. THREE.JS SCENE & CUSTOM ORBIT CAMERA
+     ========================================================= */
+  const container = document.getElementById('canvas-container');
+  const labelsLayer = document.getElementById('labels-layer');
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 200);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  container.appendChild(renderer.domElement);
+
+  // Studio Lighting (bright, crisp educational look matching screenshot)
+  const hemiLight = new THREE.HemisphereLight(0xf5fbff, 0xded3be, 0.85);
+  hemiLight.position.set(0, 20, 0);
+  scene.add(hemiLight);
+
+  const dirLight = new THREE.DirectionalLight(0xfffdf5, 0.9);
+  dirLight.position.set(11, 18, 12);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.width = 1024;
+  dirLight.shadow.mapSize.height = 1024;
+  dirLight.shadow.camera.near = 2;
+  dirLight.shadow.camera.far = 45;
+  const d = 12;
+  dirLight.shadow.camera.left = -d;
+  dirLight.shadow.camera.right = d;
+  dirLight.shadow.camera.top = d;
+  dirLight.shadow.camera.bottom = -d;
+  dirLight.shadow.bias = -0.0005;
+  scene.add(dirLight);
+
+  const fillLight = new THREE.DirectionalLight(0xbce0ff, 0.35);
+  fillLight.position.set(-10, 8, -8);
+  scene.add(fillLight);
+
+  // Subtle Ground Grid
+  const gridHelper = new THREE.GridHelper(26, 26, 0xc9c2b2, 0xdad4c6);
+  gridHelper.position.y = -0.02;
+  gridHelper.material.transparent = true;
+  gridHelper.material.opacity = 0.65;
+  scene.add(gridHelper);
+
+  // Soft shadow receiver plane
+  const shadowPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(36, 36),
+    new THREE.ShadowMaterial({ opacity: 0.14 })
+  );
+  shadowPlane.rotation.x = -Math.PI / 2;
+  shadowPlane.position.y = -0.03;
+  shadowPlane.receiveShadow = true;
+  scene.add(shadowPlane);
+
+  // Custom Smooth Orbit / Zoom / Pan Controller
+  const orbit = {
+    theta: 0.62,
+    phi: 1.02,
+    radius: 13.5,
+    target: new THREE.Vector3(0, 1.0, 0),
+    defaultTheta: 0.62,
+    defaultPhi: 1.02,
+    defaultRadius: 13.5,
+    defaultTarget: new THREE.Vector3(0, 1.0, 0),
+    isDragging: false,
+    dragMode: 'orbit', // 'orbit' | 'pan'
+    lastX: 0,
+    lastY: 0,
+    pinchDist: 0
+  };
+
+  function updateCameraPosition() {
+    orbit.phi = Math.max(0.22, Math.min(Math.PI * 0.47, orbit.phi));
+    orbit.radius = Math.max(5.5, Math.min(26, orbit.radius));
+    const sinPhi = Math.sin(orbit.phi);
+    camera.position.set(
+      orbit.target.x + orbit.radius * sinPhi * Math.sin(orbit.theta),
+      orbit.target.y + orbit.radius * Math.cos(orbit.phi),
+      orbit.target.z + orbit.radius * sinPhi * Math.cos(orbit.theta)
+    );
+    camera.lookAt(orbit.target);
+  }
+  updateCameraPosition();
+
+  // Pointer & Wheel Controls
+  const dom = renderer.domElement;
+  dom.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  dom.addEventListener('mousedown', (e) => {
+    orbit.isDragging = true;
+    orbit.dragMode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+    orbit.lastX = e.clientX;
+    orbit.lastY = e.clientY;
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!orbit.isDragging) return;
+    const dx = e.clientX - orbit.lastX;
+    const dy = e.clientY - orbit.lastY;
+    orbit.lastX = e.clientX;
+    orbit.lastY = e.clientY;
+
+    if (orbit.dragMode === 'orbit') {
+      orbit.theta -= dx * 0.0075;
+      orbit.phi -= dy * 0.0065;
+    } else {
+      const panSpeed = orbit.radius * 0.0014;
+      const right = new THREE.Vector3();
+      const up = new THREE.Vector3(0, 1, 0);
+      camera.getWorldDirection(right);
+      right.cross(up).normalize();
+      orbit.target.addScaledVector(right, -dx * panSpeed);
+      orbit.target.y = Math.max(-1, Math.min(5, orbit.target.y + dy * panSpeed));
+    }
+    updateCameraPosition();
+  });
+
+  window.addEventListener('mouseup', () => {
+    orbit.isDragging = false;
+  });
+
+  dom.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    orbit.radius *= (1 + e.deltaY * 0.001);
+    updateCameraPosition();
+  }, { passive: false });
+
+  // Touch Controls
+  dom.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) {
+      orbit.isDragging = true;
+      orbit.dragMode = 'orbit';
+      orbit.lastX = e.touches[0].clientX;
+      orbit.lastY = e.touches[0].clientY;
+    } else if (e.touches.length === 2) {
+      orbit.isDragging = false;
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      orbit.pinchDist = Math.hypot(dx, dy);
+    }
+  }, { passive: true });
+
+  dom.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 1 && orbit.isDragging) {
+      const dx = e.touches[0].clientX - orbit.lastX;
+      const dy = e.touches[0].clientY - orbit.lastY;
+      orbit.lastX = e.touches[0].clientX;
+      orbit.lastY = e.touches[0].clientY;
+      orbit.theta -= dx * 0.008;
+      orbit.phi -= dy * 0.007;
+      updateCameraPosition();
+    } else if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      if (orbit.pinchDist > 0) {
+        orbit.radius *= orbit.pinchDist / Math.max(10, dist);
+        updateCameraPosition();
+      }
+      orbit.pinchDist = dist;
+    }
+  }, { passive: true });
+
+  dom.addEventListener('touchend', () => {
+    orbit.isDragging = false;
+    orbit.pinchDist = 0;
+  });
+
+  /* =========================================================
+     4. PROCEDURAL TEXTURES & 3D HELPERS
+     ========================================================= */
+  function makeStripeTexture(c1, c2, lines = 12) {
+    const cv = document.createElement('canvas');
+    cv.width = 128; cv.height = 128;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = c1;
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = c2;
+    const step = 128 / lines;
+    for (let i = 0; i < lines; i++) {
+      ctx.fillRect(0, i * step, 128, step * 0.45);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  function makeGridTexture(bg, lineColor, cells = 8) {
+    const cv = document.createElement('canvas');
+    cv.width = 256; cv.height = 256;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = lineColor;
+    ctx.lineWidth = 2;
+    const step = 256 / cells;
+    for (let i = 0; i <= cells; i++) {
+      ctx.beginPath(); ctx.moveTo(i * step, 0); ctx.lineTo(i * step, 256); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i * step); ctx.lineTo(256, i * step); ctx.stroke();
+    }
+    return new THREE.CanvasTexture(cv);
+  }
+
+  function makeHouse(color = 0xe8dfd0, roofColor = 0xc95b3c, scale = 1) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(0.55 * scale, 0.42 * scale, 0.5 * scale),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.7 })
+    );
+    body.position.y = 0.21 * scale;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    const roof = new THREE.Mesh(
+      new THREE.ConeGeometry(0.45 * scale, 0.32 * scale, 4),
+      new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.6 })
+    );
+    roof.position.y = 0.58 * scale;
+    roof.rotation.y = Math.PI / 4;
+    roof.castShadow = true;
+    g.add(body, roof);
+    return g;
+  }
+
+  function makeTree(scale = 1, leafColor = 0x4b9345) {
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06 * scale, 0.08 * scale, 0.35 * scale, 6),
+      new THREE.MeshStandardMaterial({ color: 0x7a5438, roughness: 0.9 })
+    );
+    trunk.position.y = 0.175 * scale;
+    const crown = new THREE.Mesh(
+      new THREE.ConeGeometry(0.28 * scale, 0.65 * scale, 7),
+      new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.8 })
+    );
+    crown.position.y = 0.58 * scale;
+    crown.castShadow = true;
+    g.add(trunk, crown);
+    return g;
+  }
+
+  function makeArrow(color = 0xe04f3e, length = 1.0) {
+    const g = new THREE.Group();
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.055, length * 0.7, 10),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.4 })
+    );
+    shaft.position.y = length * 0.35;
+    const head = new THREE.Mesh(
+      new THREE.ConeGeometry(0.15, length * 0.35, 12),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.4 })
+    );
+    head.position.y = length * 0.85;
+    g.add(shaft, head);
+    return g;
+  }
+
+  function makePlatform(w = 9.5, d = 7.2, color = 0xebe3d2) {
+    const m = new THREE.Mesh(
+      new THREE.BoxGeometry(w, 0.22, d),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.85 })
+    );
+    m.position.y = 0.11;
+    m.receiveShadow = true;
+    m.castShadow = true;
+    return m;
+  }
+
+  /* =========================================================
+     5. 3D MODEL BUILDERS (All 15 Models: 466–480)
+     Each builder returns { group, labels: [{text, pos: Vector3}], update(t, modeIdx, elapsed) }
+     ========================================================= */
+  let currentSceneObj = null;
+  let labelElements = [];
+
+  function clearCurrentScene() {
+    if (currentSceneObj && currentSceneObj.group) {
+      scene.remove(currentSceneObj.group);
+      currentSceneObj.group.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material.dispose();
+        }
+      });
+    }
+    labelsLayer.innerHTML = '';
+    labelElements = [];
+  }
+
+  function buildModel(num) {
+    switch (num) {
+      case 466: return build466();
+      case 467: return build467();
+      case 468: return build468();
+      case 469: return build469();
+      case 470: return build470();
+      case 471: return build471();
+      case 472: return build472();
+      case 473: return build473();
+      case 474: return build474();
+      case 475: return build475();
+      case 476: return build476();
+      case 477: return build477();
+      case 478: return build478();
+      case 479: return build479();
+      case 480: return build480();
+      default:  return build466();
+    }
+  }
+
+  // 466. Disaster Management Cycle
+  function build466() {
+    const group = new THREE.Group();
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.8, 5.0, 0.22, 48),
+      new THREE.MeshStandardMaterial({ color: 0xf2ebdc, roughness: 0.85 })
+    );
+    base.position.y = 0.11;
+    base.receiveShadow = true;
+    group.add(base);
+
+    const colors = [0x4c9a59, 0x3b82c4, 0xd9534f, 0xe59b38];
+    const quads = [];
+    for (let i = 0; i < 4; i++) {
+      const qGroup = new THREE.Group();
+      const shape = new THREE.Shape();
+      const a0 = i * (Math.PI / 2) + 0.08;
+      const a1 = (i + 1) * (Math.PI / 2) - 0.08;
+      shape.absarc(0, 0, 3.85, a0, a1, false);
+      shape.absarc(0, 0, 1.85, a1, a0, true);
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.48, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06 });
+      geo.rotateX(-Math.PI / 2);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: colors[i], roughness: 0.45 }));
+      mesh.position.y = 0.26;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      qGroup.add(mesh);
+
+      // Mini landmark icon on each quadrant
+      const midA = (a0 + a1) / 2;
+      const rx = Math.cos(midA) * 2.85;
+      const rz = -Math.sin(midA) * 2.85;
+      const icon = i === 0 ? makeHouse(0xffffff, 0x2e6f3a, 0.95)
+        : i === 1 ? makeArrow(0xffffff, 0.95)
+        : i === 2 ? makeHouse(0xffe9e9, 0xa82320, 0.95)
+        : makeHouse(0xfff5e0, 0xb87014, 1.05);
+      icon.position.set(rx, 0.78, rz);
+      qGroup.add(icon);
+
+      group.add(qGroup);
+      quads.push(qGroup);
+    }
+
+    // Central Disaster Event Core
+    const core = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.95, 1),
+      new THREE.MeshStandardMaterial({ color: 0xe65239, emissive: 0x551208, roughness: 0.35 })
+    );
+    core.position.y = 1.25;
+    core.castShadow = true;
+    group.add(core);
+
+    // Split divider plane for Mode 1
+    const divider = new THREE.Mesh(
+      new THREE.BoxGeometry(9.6, 1.4, 0.08),
+      new THREE.MeshStandardMaterial({ color: 0x2b3a4a, transparent: true, opacity: 0.25 })
+    );
+    divider.position.y = 0.9;
+    group.add(divider);
+
+    // Orbiting stage beacon
+    const beacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 20, 20),
+      new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xc27803, roughness: 0.2 })
+    );
+    group.add(beacon);
+
+    const labels = [
+      { text: '1. Mitigation (Pre-Disaster)', pos: new THREE.Vector3(2.3, 2.0, -2.3) },
+      { text: '2. Preparedness (Pre-Disaster)', pos: new THREE.Vector3(-2.3, 2.0, -2.3) },
+      { text: '3. Response (Post-Disaster)', pos: new THREE.Vector3(-2.3, 2.0, 2.3) },
+      { text: '4. Recovery (Build Back Better)', pos: new THREE.Vector3(2.3, 2.0, 2.3) },
+      { text: 'Disaster Impact Event', pos: new THREE.Vector3(0, 2.45, 0) }
+    ];
+
+    return {
+      group,
+      labels,
+      update(t, modeIdx, elapsed) {
+        const angle = t * Math.PI * 2;
+        beacon.position.set(Math.cos(angle) * 2.85, 1.35 + Math.sin(elapsed * 4) * 0.12, -Math.sin(angle) * 2.85);
+        core.rotation.y = elapsed * 0.9;
+        const activeQ = Math.min(3, Math.floor(t * 4));
+        const split = modeIdx === 1 ? 0.55 : 0;
+        divider.visible = modeIdx === 1;
+        quads.forEach((q, idx) => {
+          const targetY = idx === activeQ ? 0.38 : 0;
+          q.position.y += (targetY - q.position.y) * 0.15;
+          const zShift = (idx < 2 ? -split : split);
+          q.position.z += (zShift - q.position.z) * 0.12;
+        });
+      }
+    };
+  }
+
+  // 467. Disaster Risk Equation
+  function build467() {
+    const group = new THREE.Group();
+    const base = makePlatform(10.5, 6.2, 0xe89c54);
+    base.material.opacity = 0.88;
+    base.material.transparent = true;
+    group.add(base);
+
+    const texH = makeStripeTexture('#d9534f', '#b53935', 14);
+    const texE = makeStripeTexture('#e59b38', '#c27b1f', 14);
+    const texV = makeStripeTexture('#8e57a8', '#6f3e87', 14);
+    const texC = makeStripeTexture('#4c9a59', '#397a44', 14);
+    const texR = makeStripeTexture('#2b3b4e', '#1d2938', 16);
+
+    function makeCol(tex, x, z) {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(1.55, 1, 1.55),
+        new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 })
+      );
+      m.position.set(x, 0.72, z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      group.add(m);
+      return m;
+    }
+
+    const colH = makeCol(texH, -3.5, -0.6);
+    const colE = makeCol(texE, -1.6, -0.6);
+    const colV = makeCol(texV, 0.3, -0.6);
+    const colC = makeCol(texC, 2.4, -0.6);
+    const colR = makeCol(texR, 0.0, 1.75);
+
+    const labels = [
+      { text: 'Hazard (H)', pos: new THREE.Vector3(-3.5, 3.2, -0.6) },
+      { text: 'Exposure (E)', pos: new THREE.Vector3(-1.6, 3.0, -0.6) },
+      { text: 'Vulnerability (V)', pos: new THREE.Vector3(0.3, 3.0, -0.6) },
+      { text: 'Capacity (C) — Denominator', pos: new THREE.Vector3(2.4, 2.8, -0.6) },
+      { text: 'Net Risk = (H × E × V) / C', pos: new THREE.Vector3(0.0, 3.8, 1.75) }
+    ];
+
+    return {
+      group,
+      labels,
+      update(t, modeIdx) {
+        const resilient = modeIdx === 1;
+        const hVal = 1.4 + Math.sin(t * Math.PI) * 1.9 + 0.5;
+        const eVal = 1.3 + t * 1.7;
+        const vVal = resilient ? (1.6 - t * 0.7) : (1.5 + t * 1.8);
+        const cVal = resilient ? (2.2 + t * 2.2) : (1.1 + (1 - t) * 0.7);
+        const risk = Math.min(4.6, Math.max(0.6, (hVal * eVal * vVal) / (cVal * 3.1)));
+
+        const setH = (mesh, h, lbl) => {
+          mesh.scale.y = h;
+          mesh.position.y = 0.22 + h / 2;
+          lbl.pos.y = 0.65 + h;
+        };
+        setH(colH, hVal, labels[0]);
+        setH(colE, eVal, labels[1]);
+        setH(colV, vVal, labels[2]);
+        setH(colC, cVal, labels[3]);
+        setH(colR, risk, labels[4]);
+        colR.material.color.setHex(risk > 3.0 ? 0xd93829 : risk > 1.8 ? 0xe59b38 : 0x4c9a59);
+      }
+    };
+  }
+
+  // 468. Flood Inundation Model
+  function build468() {
+    const group = new THREE.Group();
+    // Valley cross-section sculpted from stepped terrain blocks
+    const terrainMat = new THREE.MeshStandardMaterial({ color: 0x89b366, roughness: 0.85 });
+    const leveeMat = new THREE.MeshStandardMaterial({ color: 0xa69474, roughness: 0.9 });
+    const bedMat = new THREE.MeshStandardMaterial({ color: 0x6e5f4b, roughness: 0.95 });
+
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.5, 6.8), bedMat);
+    bed.position.y = 0.25;
+    group.add(bed);
+
+    // Left & Right Floodplains + Uplands
+    const addBlock = (w, h, x, mat) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 6.8), mat);
+      m.position.set(x, 0.5 + h / 2, 0);
+      m.receiveShadow = true;
+      m.castShadow = true;
+      group.add(m);
+      return m;
+    };
+    addBlock(2.2, 1.55, -4.1, terrainMat); // Left upland
+    addBlock(2.0, 0.75, -2.0, terrainMat); // Left floodplain
+    const leveeL = addBlock(0.45, 1.05, -0.85, leveeMat);
+    const leveeR = addBlock(0.45, 1.05, 0.85, leveeMat);
+    addBlock(2.2, 0.75, 2.1, terrainMat);  // Right floodplain
+    addBlock(2.0, 1.55, 4.2, terrainMat);  // Right upland
+
+    // Settlements on floodplain & upland
+    const floodHouses = [];
+    [[-2.1, 1.25, -1.6], [-1.9, 1.25, 0.8], [2.0, 1.25, -1.2], [2.3, 1.25, 1.3]].forEach(([x, y, z]) => {
+      const h = makeHouse(0xf5efe6, 0xc95b3c, 0.95);
+      h.position.set(x, y, z);
+      group.add(h);
+      floodHouses.push(h);
+    });
+    const safeHouse = makeHouse(0xf5efe6, 0x3b78b8, 1.05);
+    safeHouse.position.set(-4.1, 2.05, -0.5);
+    group.add(safeHouse);
+
+    // Rising Water Volume
+    const water = new THREE.Mesh(
+      new THREE.BoxGeometry(10.35, 1.0, 6.76),
+      new THREE.MeshStandardMaterial({ color: 0x2482c9, transparent: true, opacity: 0.68, roughness: 0.15 })
+    );
+    water.position.y = 0.75;
+    group.add(water);
+
+    const labels = [
+      { text: 'Main River Channel', pos: new THREE.Vector3(0, 1.6, 0) },
+      { text: 'Natural Levees', pos: new THREE.Vector3(0.85, 2.1, 2.0) },
+      { text: 'Inundated Floodplain & Settlements', pos: new THREE.Vector3(2.2, 2.3, -1.2) },
+      { text: 'Safe Upland Zone', pos: new THREE.Vector3(-4.1, 3.0, -0.5) }
+    ];
+
+    return {
+      group,
+      labels,
+      update(t, modeIdx, elapsed) {
+        const breach = modeIdx === 1;
+        leveeR.scale.y = breach ? 0.45 : 1.0;
+        leveeR.position.y = breach ? 0.74 : 1.025;
+        const level = 0.72 + t * (breach ? 1.28 : 1.05) + Math.sin(elapsed * 2.5) * 0.025;
+        water.scale.y = Math.max(0.15, level);
+        water.position.y = 0.5 + (level / 2);
+        const flooded = (0.5 + level) > 1.35;
+        floodHouses.forEach((h) => {
+          h.children[1].material.color.setHex(flooded ? 0xd92626 : 0xc95b3c);
+        });
+      }
+    };
+  }
+
+  // 469. Flash Flood Mechanism
+  function build469() {
+    const group = new THREE.Group();
+    group.add(makePlatform(10.2, 6.8, 0xe8e0cf));
+
+    // Steep V-shaped mountain catchment slopes
+    const slopeMat = new THREE.MeshStandardMaterial({ color: 0x7c7468, roughness: 0.9 });
+    const leftSlope = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.5, 5.8), slopeMat);
+    leftSlope.position.set(-2.4, 1.55, 0);
+    leftSlope.rotation.z = -0.58;
+    leftSlope.castShadow = true;
+    const rightSlope = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.5, 5.8), slopeMat);
+    rightSlope.position.set(0.8, 1.55, 0);
+    rightSlope.rotation.z = 0.58;
+    rightSlope.castShadow = true;
+    group.add(leftSlope, rightSlope);
+
+    // Optional vegetation trees (visible in Mode 1)
+    const trees = new THREE.Group();
+    [[-3.2, 2.2, -1.5], [-2.5, 1.75, 1.2], [1.4, 2.1, -1.2], [0.8, 1.7, 1.6]].forEach(([x, y, z]) => {
+      const tr = makeTree(0.95);
+      tr.position.set(x, y, z);
+      trees.add(tr);
+    });
+    group.add(trees);
+
+    // Storm Cloud Canopy
+    const cloudGroup = new THREE.Group();
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0x4c586b, roughness: 0.9 });
+    [[-1.8, 4.1, -0.4, 1.0], [-0.7, 4.3, 0.2, 1.15], [0.4, 4.0, -0.2, 0.95]].forEach(([x, y, z, r]) => {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 14), cloudMat);
+      puff.scale.set(1.2, 0.65, 1.0);
+      puff.position.set(x, y, z);
+      cloudGroup.add(puff);
+    });
+    group.add(cloudGroup);
+
+    // Rain Streaks
+    const rainDrops = [];
+    const rainMat = new THREE.MeshStandardMaterial({ color: 0x3fa9f5, transparent: true, opacity: 0.75 });
+    for (let i = 0; i < 22; i++) {
+      const drop = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.45, 5), rainMat);
+      drop.position.set(-2.4 + Math.random() * 3.4, 1.8 + Math.random() * 2.0, -2.0 + Math.random() * 4.0);
+      group.add(drop);
+      rainDrops.push(drop);
+    }
+
+    // Gorge Surge Water
+    const gorgeWater = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 0.3, 5.8),
+      new THREE.MeshStandardMaterial({ color: 0x1e78c8, transparent: true, opacity: 0.85, roughness: 0.2 })
+    );
+    gorgeWater.position.set(-0.8, 0.55, 0);
+    group.add(gorgeWater);
+
+    // 3D Live Hydrograph Bars on Right Side
+    const hydroBars = [];
+    for (let i = 0; i < 7; i++) {
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 1.0, 0.55),
+        new THREE.MeshStandardMaterial({ color: i === 2 ? 0xe66237 : 0x3b82c4, roughness: 0.4 })
+      );
+      bar.position.set(2.85 + i * 0.36, 0.72, 0);
+      bar.castShadow = true;
+      group.add(bar);
+      hydroBars.push(bar);
+    }
+
+    const labels = [
+      { text: 'Intense Cloudburst Rainfall', pos: new THREE.Vector3(-0.8, 4.95, 0) },
+      { text: 'Rapid Overland Runoff', pos: new THREE.Vector3(-2.7, 2.35, 1.5) },
+      { text: 'Flash Gorge Discharge', pos: new THREE.Vector3(-0.8, 1.35, 2.6) },
+      { text: 'Sharp Hydrograph Peak', pos: new THREE.Vector3(3.8, 3.1, 0) }
+    ];
+
+    return {
+      group,
+      labels,
+      update(t, modeIdx, elapsed) {
+        const vegetated = modeIdx === 1;
+        trees.visible = vegetated;
+        slopeMat.color.setHex(vegetated ? 0x5c8c4c : 0x7c7468);
+
+        rainDrops.forEach((d, idx) => {
+          d.position.y -= 0.09 + (idx % 3) * 0.02;
+          if (d.position.y < 1.2) d.position.y = 3.8;
+        });
+
+        const surge = Math.sin(Math.min(1, t * 1.25) * Math.PI) * (vegetated ? 0.65 : 1.45);
+        gorgeWater.scale.y = 0.4 + surge * 2.2;
+        gorgeWater.position.y = 0.45 + gorgeWater.scale.y * 0.15;
+
+        const profile = vegetated ? [0.4, 0.8, 1.3, 1.5, 1.2, 0.8, 0.5] : [0.4, 1.6, 3.3, 2.1, 1.1, 0.6, 0.4];
+        hydroBars.forEach((b, i) => {
+          const reveal = Math.max(0.15, Math.min(1, (t * 7 - i * 0.6)));
+          const h = profile[i] * reveal;
+          b.scale.y = h;
+          b.position.y = 0.22 + h / 2;
+        });
+      }
+    };
+  }
+
+  // 470. Landslide Mechanism
+  function build470() {
+    const group = new THREE.Group();
+    group.add(makePlatform(10.5, 6.4, 0xe8e2d5));
+
+    // Stable Bedrock Base Wedge
+    const wedgeShape = new THREE.Shape();
+    wedgeShape.moveTo(-4.6, 0);
+    wedgeShape.lineTo(4.6, 0);
+    wedgeShape.lineTo(4.6, 0.5);
+    wedgeShape.lineTo(-0.4, 0.5);
+    wedgeShape.lineTo(-3.2, 3.4);
+    wedgeShape.lineTo(-4.6, 3.4);
+    wedgeShape.closePath();
+
+    const bedrockGeo = new THREE.ExtrudeGeometry(wedgeShape, { depth: 4.8, bevelEnabled: false });
+    bedrockGeo.translate(0, 0.22, -2.4);
+    const bedrock = new THREE.Mesh(
+      bedrockGeo,
+      new THREE.MeshStandardMaterial({ map: makeStripeTexture('#8e99a6', '#727e8c', 10), roughness: 0.85 })
+    );
+    bedrock.castShadow = true;
+    bedrock.receiveShadow = true;
+    group.add(bedrock);
+
+    // Slip Surface Ribbon (Crimson failure plane)
+    const slipPlane = new THREE.Mesh(
+      new THREE.BoxGeometry(4.4, 0.12, 4.9),
+      new THREE.MeshStandardMaterial({ color: 0xd94136, emissive: 0x45100c, roughness: 0.4 })
+    );
+    slipPlane.position.set(-1.7, 2.0, 0);
+    slipPlane.rotation.z = -0.78;
+    group.add(slipPlane);
+
+    // Displaced Landslide Mass
+    const massGroup = new THREE.Group();
+    const massMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(3.2, 1.35, 4.4),
+      new THREE.MeshStandardMaterial({ color: 0x8c6d4f, roughness: 0.9 })
+    );
+    massMesh.castShadow = true;
+    massGroup.add(massMesh);
+
+    const grassTop = new THREE.Mesh(
+      new THREE.BoxGeometry(3.22, 0.16, 4.42),
+      new THREE.MeshStandardMaterial({ color: 0x5ea84f, roughness: 0.85 })
+    );
+    grassTop.position.y = 0.72;
+    massGroup.add(grassTop);
+
+    const h1 = makeHouse(0xf7f0e6, 0xc95b3c, 0.85);
+    h1.position.set(-0.6, 0.8, -0.8);
+    const t1 = makeTree(0.95);
+    t1.position.set(0.6, 0.8, 0.9);
+    massGroup.add(h1, t1);
+    group.add(massGroup);
+
+    // Toe Debris Bulge
+    const toe = new THREE.Mesh(
+      new THREE.SphereGeometry(1.1, 18, 14),
+      new THREE.MeshStandardMaterial({ color: 0x7a5c42, roughness: 0.95 })
+    );
+    toe.scale.set(1.3, 0.55, 2.1);
+    toe.position.set(1.6, 0.72, 0);
+    group.add(toe);
+
+    const labels = [
+      { text: 'Crown Tension Cracks', pos: new THREE.Vector3(-3.3, 3.85, 0) },
+      { text: 'Slip Surface (Failure Plane)', pos: new THREE.Vector3(-1.5, 2.2, 2.55) },
+      { text: 'Displaced Slope Material', pos: new THREE.Vector3(0.0, 3.2, -0.5) },
+      { text: 'Toe Bulge & Runout', pos: new THREE.Vector3(2.2, 1.65, 0) }
+    ];
+
+    return {
+      group,
+      labels,
+      update(t, modeIdx) {
+        const rotational = modeIdx === 0;
+        const slide = Math.max(0, (t - 0.1) / 0.9);
+        massGroup.position.set(-1.35 + slide * 2.25, 2.65 - slide * 1.65, 0);
+        massGroup.rotation.z = rotational ? (-0.74 + slide * 0.42) : -0.76;
+        toe.scale.set(0.5 + slide * 1.1, 0.25 + slide * 0.5, 2.0);
+        toe.position.x = 0.8 + slide * 1.4;
+      }
+    };
+  }
+
+  // 471. Landslide Zonation
+  function build471() {
+    const group = new THREE.Group();
+    group.add(makePlatform(9.8, 7.6, 0xe8e2d5));
+
+    // Terraced 3D Hill with 3 susceptibility zones
+    const zones = [];
+    const zoneData = [
+      { y: 0.45, rTop: 3.6, rBot: 4.1, h: 0.55, color: 0x5da649 }, // Low
+      { y: 1.05, rTop: 2.5, rBot: 3.3, h: 0.72, color: 0xeba134 }, // Moderate
+      { y: 1.85, rTop: 1.2, rBot: 2.2, h: 0.95, color: 0xd64541 }, // High
+      { y: 2.65, rTop: 0.3, rBot: 1.1, h: 0.72, color: 0xb82e2a }  // Very High Crest
+    ];
+    zoneData.forEach((z) => {
+      const m = new THREE.Mesh(
+        new THREE.CylinderGeometry(z.rTop, z.rBot, z.h, 9),
+        new THREE.MeshStandardMaterial({ color: z.color, roughness: 0.75 })
+      );
+      m.position.y = z.y;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      group.add(m);
+      zones.push(m);
+    });
+
+    // Winding Mountain Road Ribbon
+    const roadGroup = new THREE.Group();
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x3b4450, roughness: 0.8 });
+    for (let i = 0; i < 16; i++) {
+      const a = -0.8 + i * 0.22;
+      const r = 3.7 - i * 0.14;
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 0.35), roadMat);
+      seg.position.set(Math.cos(a) * r, 0.65 + i * 0.11, Math.sin(a) * r);
+      seg.rotation.y = -a;
+      roadGroup.add(seg);
+    }
+    group.add(roadGroup);
+
+    const labels = [
+      { text: 'High-Susceptibility Zone', pos: new THREE.Vector3(0.4, 3.35, 0.4) },
+      { text: 'Moderate-Susceptibility Zone', pos: new THREE.Vector3(-2.4, 1.85, 1.4) },
+      { text: 'Low-Susceptibility Valley', pos: new THREE.Vector3(3.1, 1.15, 2.2) },
+      { text: 'Hill Road Cut Corridor', pos: new THREE.Vector3(2.2, 1.55, -1.8) }
+    ];
+
+    return {
+      group,
+      labels,
+      update(t, modeIdx) {
+        roadGroup.visible = modeIdx === 1 || t > 0.5;
+        zones.forEach((z, i) => {
+          const active = (t * 4) >= i;
+          z.material.emissive.setHex(active && i >= 2 ? 0x3a0c0a : 0x000000);
+          const lift = active ? 0.12 : 0;
+          z.position.y = zoneData[i].y + lift * i * 0.45;
+        });
+      }
+    };
+  }
+
+  // 472. Earthquake Hazard Model
+  function build472() {
+    const group = new THREE.Group();
+    // Crustal Block Cutaway
+    const crust = new THREE.Mesh(
+      new THREE.BoxGeometry(9.6, 2.6, 6.2),
+      new THREE.MeshStandardMaterial({ map: makeStripeTexture('#b5a38d', '#998670', 8), transparent: true, opacity: 0.78, roughness: 0.85 })
+    );
+    crust.position.y = 1.3;
+    crust.receiveShadow = true;
+    group.add(crust);
+
+    const surface = new THREE.Mesh(
+      new THREE.BoxGeometry(9.65, 0.18, 6.25),
+      new THREE.MeshStandardMaterial({ color: 0x79ab5c, roughness: 0.85 })
+    );
+    surface.position.y = 2.65;
+    surface.receiveShadow = true;
+    group.add(surface);
+
+    // Fault Plane
+    const fault = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 3.1, 6.3),
+      new THREE.MeshStandardMaterial({ color: 0xc93b2b, transparent: true, opacity: 0.65 })
+    );
+    fault.position.set(-0.4, 1.35, 0);
+    fault.rotation.z = 0.42;
+    group.add(fault);
+
+    // Focus & Epicentre
+    const focus = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 18, 18),
+      new THREE.MeshStandardMaterial({ color: 0xff3b2f, emissive: 0xa6120a })
+    );
+    focus.position.set(-0.7, 1.6, 0);
+    group.add(focus);
+
+    const epicentre = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.35, 0.35, 0.14, 24),
+      new THREE.MeshStandardMaterial({ color: 0xffb703, emissive: 0x9e6700 })
+    );
+    epicentre.position.set(-0.7, 2.78, 0);
+    group.add(epicentre);
+
+    // Expanding Seismic Wave Rings
+    const waves = [];
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(1.0, 0.06, 10, 40),
+        new THREE.MeshStandardMaterial({ color: i === 0 ? 0xffb703 : 0xe85d3f, transparent: true, opacity: 0.8 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(-0.7, 2.82, 0);
+      group.add(ring);
+      waves.push(ring);
+    }
+
+    // Two Contrasting Buildings (Vulnerable vs. Resilient)
+    const vulnBldg = new THREE.Mesh(
+      new THREE.BoxGeometry(1.2, 2.1, 1.2),
+      new THREE.MeshStandardMaterial({ map: makeGridTexture('#c95b49', '#8a3123', 5), roughness: 0.7 })
+    );
+    vulnBldg.position.set(1.6, 3.78, -0.6);
+    vulnBldg.castShadow = true;
+    group.add(vulnBldg);
+
+    const safeBldg = new THREE.Mesh(
+      new THREE.BoxGeometry(1.25, 2.4, 1.25),
+      new THREE.MeshStandardMaterial({ map: makeGridTexture('#3b82c4', '#ffffff', 6), roughness: 0.45 })
+    );
+    safeBldg.position.set(-3.1, 3.93, 0.5);
+    safeBldg.castShadow = true;
+    group.add(safeBldg);
+
+    const labels = [
+      { text: 'Focus (Hypocentre)', pos: new THREE.Vector3(-0.7, 1.6, 3.2) },
+      { text: 'Epicentre & Seismic Waves', pos: new THREE.Vector3(-0.7, 3.4, 0) },
+      { text: 'Vulnerable Masonry Building', pos: new THREE.Vector3(1.6, 5.2, -0.6) },
+      { text: 'Seismic-Resistant Building', pos: new THREE.Vector3(-3.1, 5.4, 0.5) }
+    ];
+
+    return {
+      group,
+      labels,
+      update(t, modeIdx, elapsed) {
+        const shallow = modeIdx === 0;
+        focus.position.y = shallow ? 1.85 : 0.65;
+        labels[0].pos.y = focus.position.y;
+        const amp = shallow ? 0.14 : 0.05;
+
+        waves.forEach((w, i) => {
+          const p = (t * 2.2 + i * 0.33) % 1;
+          const s = 0.5 + p * 4.4;
+          w.scale.set(s, s, 1);
+          w.material.opacity = (1 - p) * 0.85;
+        });
+
+        const shake = t > 0.25 ? Math.sin(elapsed * 28) * amp : 0;
+        vulnBldg.rotation.z = shake * 1.4;
+        vulnBldg.position.x = 1.6 + shake * 0.6;
+        safeBldg.rotation.z = shake * 0.25;
+      }
+    };
+  }
+
+  // 473. Cyclone Disaster Model
+  function build473() {
+    const group = new THREE.Group();
+    // Ocean + Coastline
+    const ocean = new THREE.Mesh(
+      new THREE.BoxGeometry(6.4, 0.4, 7.6),
+      new THREE.MeshStandardMaterial({ color: 0x2682c4, roughness: 0.25 })
+    );
+    ocean.position.set(-2.0, 0.2, 0);
+    group.add(ocean);
+
+    const land = new THREE.Mesh(
+      new THREE.BoxGeometry(4.4, 0.62, 7.6),
+      new THREE.MeshStandardMaterial({ color: 0x9ec474, roughness: 0.85 })
+    );
+    land.position.set(3.2, 0.31, 0);
+    land.receiveShadow = true;
+    group.add(land);
+
+    // Coastal Evacuation Zone Arcs
+    const evac1 = new THREE.Mesh(
+      new THREE.RingGeometry(0.8, 1.9, 24, 1, -Math.PI / 2, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0xe63946, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+    );
+    evac1.rotation.x = -Math.PI / 2;
+    evac1.position.set(1.05, 0.64, 0);
+    const evac2 = new THREE.Mesh(
+      new THREE.RingGeometry(1.95, 3.1, 24, 1, -Math.PI / 2, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0xf4b942, side: THREE.DoubleSide, transparent: true, opacity: 0.42 })
+    );
+    evac2.rotation.x = -Math.PI / 2;
+    evac2.position.set(1.05, 0.64, 0);
+    group.add(evac1, evac2);
+
+    // Coastal Houses
+    [[1.6, 0.62, -1.2], [1.9, 0.62, 0.8], [3.6, 0.62, -0.5]].forEach(([x, y, z]) => {
+      const h = makeHouse(0xf5efe6, 0xc95b3c, 0.8);
+      h.position.set(x, y, z);
+      group.add(h);
+    });
+
+    // Storm Surge Wall
+    const surgeWall = new THREE.Mesh(
+      new THREE.BoxGeometry(1.4, 0.7, 3.4),
+      new THREE.MeshStandardMaterial({ color: 0x1ea3b5, transparent: true, opacity: 0.72, roughness: 0.15 })
+    );
+    surgeWall.position.set(0.6, 0.55, 0);
+    group.add(surgeWall);
+
+    // Spinning 3D Cyclone Vortex
+    const vortex = new THREE.Group();
+    for (let i = 0; i < 6; i++) {
+      const r = 0.65 + i * 0.32;
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(r, 0.18 - i * 0.015, 10, 32, Math.PI * 1.45),
+        new THREE.MeshStandardMaterial({ color: 0xf7fbff, transparent: true, opacity: 0.82 - i * 0.08, roughness: 0.6 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.rotation.z = i * 0.75;
+      ring.position.y = 0.8 + i * 0.42;
+      vortex.add(ring);
+    }
+    group.add(vortex);
+
+    const labels = [
+      { text: 'Cyclone Vortex & Wind Field', pos: new THREE.Vector3(-1.8, 3.6, 0) },
+      { text: 'Storm Surge Wall', pos: new THREE.Vector3(1.1, 1.65, 1.5) },
+      { text: 'Coastal Evacuation Zones', pos: new THREE.Vector3(3.1, 1.5, -1.2) }
+    ];
+
+    return {
+      group,
+      labels,
+      update(t, modeIdx, elapsed) {
+        const xPos = -3.4 + t * 4.2;
+        const zPos = Math.sin(t * Math.PI) * -1.0;
+        vortex.position.set(xPos, 0.4, zPos);
+        vortex.rotation.y = elapsed * 2.4;
+        labels[0].pos.set(xPos, 3.7, zPos);
+
+        const surgeAmt = Math.max(0.15, (t - 0.2) * (modeIdx === 1 ? 1.55 : 1.15));
+        surgeWall.scale.x = 0.5 + surgeAmt * 1.4;
+        surgeWall.scale.y = 0.35 + surgeAmt * 1.1;
+        surgeWall.position.x = 0.7 + surgeAmt * 0.75;
+      }
+    };
+  }
+
+  // 474. Drought Classification
+  function build474() {
+    const group = new THREE.Group();
+    group.add(makePlatform(11.2, 5.2, 0xf0e7d5));
+
+    const stageColors = [0xf2a922, 0xc97b36, 0x3b82c4, 0xb84a39];
+    const xs = [-4.0, -1.35, 1.35, 4.0];
+    const pedestals = [];
+
+    xs.forEach((x, i) => {
+      const p = new THREE.Group();
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 0.6, 3.2),
+        new THREE.MeshStandardMaterial({ color: stageColors[i], roughness: 0.6 })
+      );
+      base.position.y = 0.52;
+      base.castShadow = true;
+      p.add(base);
+
+      if (i === 0) {
+        // Blazing Sun
+        const sun = new THREE.Mesh(new THREE.SphereGeometry(0.55, 18, 18), new THREE.MeshStandardMaterial({ color: 0xffb703, emissive: 0xc26e00 }));
+        sun.position.y = 2.2;
+        p.add(sun);
+      } else if (i === 1) {
+        // Crops wilting
+        for (let k = -1; k <= 1; k++) {
+          const stalk = makeTree(0.75, 0x7cb342);
+          stalk.position.set(k * 0.55, 0.82, 0);
+          p.add(stalk);
+        }
+      } else if (i === 2) {
+        // Receding Reservoir Water
+        const res = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 2.2), new THREE.MeshStandardMaterial({ color: 0x2b82c9, transparent: true, opacity: 0.8 }));
+        res.position.y = 1.25;
+        p.add(res);
+        p.userData.water = res;
+      } else {
+        // Socioeconomic houses + supply bar
+        const h = makeHouse(0xf5efe6, 0xb84a39, 0.95);
+        h.position.set(-0.35, 0.82, 0.3);
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.3, 0.55), new THREE.MeshStandardMaterial({ color: 0xd93829 }));
+        bar.position.set(0.5, 1.45, -0.3);
+        p.add(h, bar);
+        p.userData.bar = bar;
+      }
+
+      if (i < 3) {
+        const arr = makeArrow(0x555e6b, 0.75);
+        arr.rotation.z = -Math.PI / 2;
+        arr.position.set(x + 1.0, 1.1, 0);
+        group.add(arr);
+      }
+
+      p.position.x = x;
+      group.add(p);
+      pedestals.push(p);
+    });
+
+    const labels = [
+      { text: '1. Meteorological (Rain Deficit)', pos: new THREE.Vector3(-4.0, 3.1, 0) },
+      { text: '2. Agricultural (Soil Stress)', pos: new THREE.Vector3(-1.35, 2.4, 0) },
+      { text: '3. Hydrological (Low Reservoirs)', pos: new THREE.Vector3(1.35, 2.4, 0) },
+      { text: '4. Socioeconomic (Supply Gap)', pos: new THREE.Vector3(4.0, 2.6, 0) }
+    ];
+
+    return {
+      group,
+      labels,
+      update(t, modeIdx) {
+        const all = modeIdx === 1;
+        pedestals.forEach((p, i) => {
+          const severity = all ? 0.85 : Math.max(0, Math.min(1, (t * 4 - i * 0.75)));
+          p.position.y = severity * 0.28;
+          if (i === 1) {
+            p.children.slice(1).forEach((tree) => {
+              tree.rotation.z = severity * 0.45;
+              tree.children[1].material.color.setHex(severity > 0.5 ? 0xb88b3b : 0x5da649);
+            });
+          }
+          if (i === 2 && p.userData.water) {
+            const h = Math.max(0.12, 1.0 - severity * 0.85);
+            p.userData.water.scale.y = h;
+            p.userData.water.position.y = 0.82 + h * 0.45;
+          }
+          if (i === 3 && p.userData.bar) {
+            const h = 0.4 + severity * 1.4;
+            p.userData.bar.scale.y = h;
+            p.userData.bar.position.y = 0.82 + h * 0.65;
+          }
+        });
+      }
+    };
+  }
+
+  // 475. Risk and Vulnerability Matrix
+  function build475() {
+    const group = new THREE.Group();
+    group.add(makePlatform(8.6, 8.6, 0xf2ece0));
+
+    const cells = [];
+    const colors = [0x5da649, 0x8cc654, 0xe8c547, 0xeb8234, 0xd63e38];
+    for (let row = 0; row < 5; row++) {
+      for (let col = 0; col < 5; col++) {
+        const score = row + col; // 0..8
+        const tier = Math.min(4, Math.floor(score / 2));
+        const h = 0.35 + score * 0.28;
+        const m = new THREE.Mesh(
+          new THREE.BoxGeometry(1.25, h, 1.25),
+          new THREE.MeshStandardMaterial({ color: colors[tier], roughness: 0.45 })
+        );
+        m.position.set(-2.8 + col * 1.4, 0.22 + h / 2, 2.8 - row * 1.4);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        m.userData = { baseH: h, tier };
+        group.add(m);
+        cells.push(m);
+      }
+    }
+
+    // Floating Hazard Pin showing Mitigation Shift in Mode 1
+    const pin = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 20, 20),
+      new THREE.MeshStandardMaterial({ color: 0x1a2433, emissive: 0x0b121c })
+    );
+    group.add(pin);
+
+    const labels = [
+      { text: 'Likelihood ↑ (Rare → Certain)', pos: new THREE.Vector3(-4.3, 1.5, 0) },
+      { text: 'Consequence → (Minor → Catastrophic)', pos: new THREE.Vector3(0, 1.0, 4.3) },
+      { text: 'Extreme Risk Zone', pos: new THREE.Vector3(2.8, 3.4, -2.8) },
+      { text: 'Low Risk Zone', pos: new THREE.Vector3(-2.8, 1.2, 2.8) }
+    ];
+
+    return {
+      group,
+      labels,
+      update(t, modeIdx) {
+        const shift = modeIdx === 1 ? t : 0;
+        const activeTier = Math.floor(t * 4.99);
+        cells.forEach((c) => {
+          const boost = c.userData.tier === activeTier ? 0.28 : 0;
+          c.position.y = 0.22 + c.userData.baseH / 2 + boost;
+        });
+        pin.position.set(2.8 - shift * 4.2, 3.1 - shift * 1.45, -2.8 + shift * 2.8);
+      }
+    };
+  }
+
+  // 476. Early Warning System
+  function build476() {
+    const group = new THREE.Group();
+    group.add(makePlatform(11.4, 5.2, 0xede6d8));
+
+    const xs = [-4.2, -1.4, 1.4, 4.2];
+    const stationColors = [0x2b82c9, 0x7b5ea7, 0xe59b38, 0x4c9a59];
+
+    // 1. Monitoring Radar/Buoy
+    const s1 = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 1.2, 16), new THREE.MeshStandardMaterial({ color: stationColors[0] }));
+    s1.position.set(xs[0], 0.82, 0);
+    const dish = new THREE.Mesh(new THREE.ConeGeometry(0.65, 0.4, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    dish.position.set(xs[0], 1.75, 0);
+    dish.rotation.z = -0.6;
+    group.add(s1, dish);
+
+    // 2. Forecasting Centre
+    const s2 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.35, 1.5), new THREE.MeshStandardMaterial({ color: stationColors[1], roughness: 0.45 }));
+    s2.position.set(xs[1], 0.9, 0);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xe9e4f5 }));
+    dome.position.set(xs[1], 1.58, 0);
+    group.add(s2, dome);
+
+    // 3. Dissemination Tower + Broadcast Rings
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.45, 2.3, 8), new THREE.MeshStandardMaterial({ color: stationColors[2] }));
+    tower.position.set(xs[2], 1.37, 0);
+    group.add(tower);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.05, 8, 30), new THREE.MeshStandardMaterial({ color: 0xf29f05, transparent: true, opacity: 0.8 }));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(xs[2], 2.35, 0);
+    group.add(ring);
+
+    // 4. Community Shelter Response
+    const shelter = makeHouse(0xf5faf4, stationColors[3], 1.45);
+    shelter.position.set(xs[3], 0.22, 0);
+    group.add(shelter);
+
+    // Connecting track + travelling signal pulse
+    const track = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.1, 0.2), new THREE.MeshStandardMaterial({ color: 0x8ea0b5 }));
+    track.position.set(0, 0.3, 0);
+    group.add(track);
+
+    const pulse = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xd97706 })
+    );
+    group.add(pulse);
+
+    const labels = [
+      { text: '1. Monitoring (Sensors/Radar)', pos: new THREE.Vector3(xs[0], 2.6, 0) },
+      { text: '2. Forecasting Centre', pos: new THREE.Vector3(xs[1], 2.6, 0) },
+      { text: '3. Alert Dissemination', pos: new THREE.Vector3(xs[2], 3.0, 0) },
+      { text: '4. Community Evacuation', pos: new THREE.Vector3(xs[3], 2.1, 0) }
+    ];
+
+    return {
+      group,
+      labels,
+      update(t, modeIdx, elapsed) {
+        dish.rotation.y = elapsed * 2.0;
+        const pX = xs[0] + t * (xs[3] - xs[0]);
+        pulse.position.set(pX, 1.35 + Math.sin(t * Math.PI * 6) * 0.25, 0);
+        const s = 0.5 + ((elapsed * (modeIdx === 1 ? 2.2 : 1.2)) % 1.4);
+        ring.scale.set(s, s, 1);
+        ring.material.opacity = Math.max(0, 1.4 - s);
+      }
+    };
+  }
+
+  // 477. Community-Based Disaster Management
+  function build477() {
+    const group = new THREE.Group();
+    const outerRing = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.5, 4.7, 0.2, 48),
+      new THREE.MeshStandardMaterial({ color: 0xebe6f5, roughness: 0.85 })
+    );
+    outerRing.position.y = 0.1;
+    group.add(outerRing);
+
+    const innerRing = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.1, 2.2, 0.32, 36),
+      new THREE.MeshStandardMaterial({ color: 0x5da649, roughness: 0.55 })
+    );
+    innerRing.position.y = 0.24;
+    group.add(innerRing);
+
+    // Central Community Village Hub
+    const centerHub = makeHouse(0xffffff, 0x2e7d32, 1.4);
+    centerHub.position.y = 0.4;
+    group.add(centerHub);
+
+    // 4 Local Capacity Pods + Spoke Bridges
+    const podColors = [0x3b82c4, 0xe59b38, 0x7b5ea7, 0x2a9d8f];
+    const pods = [];
+    for (let i = 0; i < 4; i++) {
+      const a = i * (Math.PI / 2) + Math.PI / 4;
+      const px = Math.cos(a) * 3.3;
+      const pz = Math.sin(a) * 3.3;
+      const pod = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.72, 0.78, 0.75, 16),
+        new THREE.MeshStandardMaterial({ color: podColors[i], roughness: 0.5 })
+      );
+      pod.position.set(px, 0.58, pz);
+      pod.castShadow = true;
+      group.add(pod);
+      pods.push(pod);
+
+      const bridge = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 0.12, 0.28),
+        new THREE.MeshStandardMaterial({ color: 0x8ec980 })
+      );
+      bridge.position.set(Math.cos(a) * 2.15, 0.35, Math.sin(a) * 2.15);
+      bridge.rotation.y = -a;
+      group.add(bridge);
+    }
+
+    const labels = [
+      { text: 'Local Community Core', pos: new THREE.Vector3(0, 2.1, 0) },
+      { text: 'Trained Local Volunteers', pos: new THREE.Vector3(2.35, 1.5, 2.35) },
+      { text: 'Panchayat / Local Bodies', pos: new THREE.Vector3(-2.35, 1.5, 2.35) },
+      { text: 'NGOs & State Support', pos: new THREE.Vector3(-2.35, 1.5, -2.35) }
+    ];
+
+    return {
+      group,
+      labels,
+      update(t, modeIdx, elapsed) {
+        const expand = modeIdx === 1 ? 0.35 : 0;
+        pods.forEach((p, i) => {
+          const active = t * 4 >= i;
+          p.position.y = (active ? 0.78 : 0.52) + Math.sin(elapsed * 2 + i) * 0.05;
+          const a = i * (Math.PI / 2) + Math.PI / 4;
+          const r = 3.2 + expand;
+          p.position.x = Math.cos(a) * r;
+          p.position.z = Math.sin(a) * r;
+        });
+      }
+    };
+  }
+
+  // 478. Disaster Response Coordination
+  function build478() {
+    const group = new THREE.Group();
+    group.add(makePlatform(10.6, 6.8, 0xede7dc));
+
+    // Elevated Incident Command Post (ICP)
+    const icp = new THREE.Mesh(
+      new THREE.BoxGeometry(2.1, 1.8, 1.8),
+      new THREE.MeshStandardMaterial({ color: 0x2b4c7e, roughness: 0.45 })
+    );
+    icp.position.set(0, 1.12, -1.7);
+    icp.castShadow = true;
+    group.add(icp);
+
+    const sectorX = [-3.6, -1.2, 1.2, 3.6];
+    const sectorColors = [0xd9534f, 0x4c9a59, 0xe59b38, 0x3b82c4];
+    const packets = [];
+
+    sectorX.forEach((x, i) => {
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(1.7, 0.95, 1.5),
+        new THREE.MeshStandardMaterial({ color: sectorColors[i], roughness: 0.5 })
+      );
+      box.position.set(x, 0.7, 1.8);
+      box.castShadow = true;
+      group.add(box);
+
+      // Connecting beam from ICP
+      const len = Math.hypot(x, 3.5);
+      const beam = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.08, len),
+        new THREE.MeshStandardMaterial({ color: 0x9ab0c7 })
+      );
+      beam.position.set(x / 2, 0.45, 0.05);
+      beam.rotation.y = Math.atan2(x, 3.5);
+      group.add(beam);
+
+      const pkt = new THREE.Mesh(
+        new THREE.SphereGeometry(0.2, 14, 14),
+        new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xb86e00 })
+      );
+      group.add(pkt);
+      packets.push({ mesh: pkt, x });
+    });
+
+    const labels = [
+      { text: 'Incident Command Post (ICP)', pos: new THREE.Vector3(0, 2.55, -1.7) },
+      { text: 'Search & Rescue Agencies', pos: new THREE.Vector3(-3.6, 1.75, 1.8) },
+      { text: 'Medical & Relief Triage', pos: new THREE.Vector3(-1.2, 1.75, 1.8) },
+      { text: 'Logistics & Resources', pos: new THREE.Vector3(1.2, 1.75, 1.8) },
+      { text: 'Field Operations', pos: new THREE.Vector3(3.6, 1.75, 1.8) }
+    ];
+
+    return {
+      group,
+      labels,
+      update(t, modeIdx) {
+        const twoWay = modeIdx === 1;
+        packets.forEach((p, idx) => {
+          const prog = (t * 2 + idx * 0.2) % 1;
+          const dir = (twoWay && idx % 2 === 1) ? (1 - prog) : prog;
+          p.mesh.position.set(p.x * dir, 0.75 + Math.sin(dir * Math.PI) * 0.75, -1.7 + 3.5 * dir);
+        });
+      }
+    };
+  }
+
+  // 479. Remote Sensing Disaster Assessment
+  function build479() {
+    const group = new THREE.Group();
+    group.add(makePlatform(10.8, 6.0, 0xeae4d8));
+
+    // Pre-Disaster Tile (Left)
+    const preTile = new THREE.Mesh(
+      new THREE.BoxGeometry(4.2, 0.45, 4.4),
+      new THREE.MeshStandardMaterial({ color: 0x6ea854, roughness: 0.8 })
+    );
+    preTile.position.set(-2.5, 0.45, 0);
+    group.add(preTile);
+    [[-3.2, 0.68, -0.8], [-1.9, 0.68, 0.7]].forEach(([x, y, z]) => {
+      const h = makeHouse(0xf7f2ea, 0x3b82c4, 0.85);
+      h.position.set(x, y, z);
+      group.add(h);
+    });
+
+    // Post-Disaster Tile (Right)
+    const postTile = new THREE.Mesh(
+      new THREE.BoxGeometry(4.2, 0.45, 4.4),
+      new THREE.MeshStandardMaterial({ color: 0x7d8a74, roughness: 0.85 })
+    );
+    postTile.position.set(2.5, 0.45, 0);
+    group.add(postTile);
+
+    const floodPatch = new THREE.Mesh(
+      new THREE.BoxGeometry(3.4, 0.14, 3.2),
+      new THREE.MeshStandardMaterial({ color: 0x2682c4, transparent: true, opacity: 0.78 })
+    );
+    floodPatch.position.set(2.5, 0.72, 0);
+    group.add(floodPatch);
+
+    const damageGlow = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 0.18, 1.5),
+      new THREE.MeshStandardMaterial({ color: 0xe63946, transparent: true, opacity: 0.7 })
+    );
+    damageGlow.position.set(2.9, 0.8, 0.5);
+    group.add(damageGlow);
+
+    // Orbiting Satellite + Scan Cone
+    const sat = new THREE.Group();
+    const satBody = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.45, 0.65), new THREE.MeshStandardMaterial({ color: 0xd9e2ec, metalness: 0.4, roughness: 0.3 }));
+    const panelL = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, 0.48), new THREE.MeshStandardMaterial({ color: 0x1e4e8c }));
+    panelL.position.x = -1.0;
+    const panelR = panelL.clone();
+    panelR.position.x = 1.0;
+    const scanBeam = new THREE.Mesh(
+      new THREE.ConeGeometry(1.5, 3.2, 4),
+      new THREE.MeshStandardMaterial({ color: 0x00b4d8, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+    );
+    scanBeam.position.y = -1.7;
+    scanBeam.rotation.y = Math.PI / 4;
+    sat.add(satBody, panelL, panelR, scanBeam);
+    sat.position.set(0, 3.9, 0);
+    group.add(sat);
+
+    const labels = [
+      { text: 'Pre-Disaster Satellite Image', pos: new THREE.Vector3(-2.5, 1.75, 0) },
+      { text: 'Post-Disaster Flood & Damage', pos: new THREE.Vector3(2.5, 1.75, 0) },
+      { text: 'Earth Observation Satellite (SAR)', pos: new THREE.Vector3(0, 4.6, 0) }
+    ];
+
+    return {
+      group,
+      labels,
+      update(t, modeIdx) {
+        const satX = -3.4 + t * 6.8;
+        sat.position.x = satX;
+        labels[2].pos.x = satX;
+        damageGlow.visible = modeIdx === 1 || t > 0.55;
+        damageGlow.material.opacity = modeIdx === 1 ? 0.85 : 0.6;
+      }
+    };
+  }
+
+  // 480. GIS-Based Suitability Analysis
+  function build480() {
+    const group = new THREE.Group();
+    // Base Composite Suitability Map
+    const baseMap = new THREE.Mesh(
+      new THREE.BoxGeometry(5.6, 0.25, 4.6),
+      new THREE.MeshStandardMaterial({ map: makeGridTexture('#e8f5e6', '#8ec980', 6), roughness: 0.7 })
+    );
+    baseMap.position.y = 0.22;
+    baseMap.receiveShadow = true;
+    group.add(baseMap);
+
+    // Optimal Safe-Zone Highlight on Base Map
+    const safeZone = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 0.95, 0.16, 24),
+      new THREE.MeshStandardMaterial({ color: 0x4c9a59, emissive: 0x1b4d22 })
+    );
+    safeZone.position.set(1.1, 0.4, -0.5);
+    group.add(safeZone);
+
+    // 4 Stacked Translucent GIS Thematic Layers
+    const layerSpecs = [
+      { name: 'Road Accessibility Layer', color: 0xe59b38, y: 1.25 },
+      { name: 'Infrastructure Layer', color: 0x3b82c4, y: 2.15 },
+      { name: 'Population Density Layer', color: 0x8e57a8, y: 3.05 },
+      { name: 'Hazard Exclusion Layer', color: 0xd9534f, y: 3.95 }
+    ];
+    const layers = [];
+    layerSpecs.forEach((spec) => {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(5.2, 0.12, 4.2),
+        new THREE.MeshStandardMaterial({
+          map: makeGridTexture('#ffffff', '#cbd5e1', 6),
+          color: spec.color,
+          transparent: true,
+          opacity: 0.52,
+          roughness: 0.35
+        })
+      );
+      m.position.y = spec.y;
+      group.add(m);
+      layers.push(m);
+    });
+
+    // Vertical Corner Alignment Rays
+    [[-2.5, -2.0], [2.5, -2.0], [-2.5, 2.0], [2.5, 2.0]].forEach(([x, z]) => {
+      const ray = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.02, 0.02, 4.0, 6),
+        new THREE.MeshStandardMaterial({ color: 0x7c8ea3, transparent: true, opacity: 0.45 })
+      );
+      ray.position.set(x, 2.2, z);
+      group.add(ray);
+    });
+
+    const labels = [
+      { text: 'Hazard Layer (Exclude)', pos: new THREE.Vector3(-2.6, 4.15, 0) },
+      { text: 'Population Density Layer', pos: new THREE.Vector3(2.6, 3.25, 0) },
+      { text: 'Infrastructure & Access Layers', pos: new THREE.Vector3(-2.6, 1.85, 0) },
+      { text: 'Composite Safe-Zone Suitability', pos: new THREE.Vector3(1.1, 0.85, 2.35) }
+    ];
+
+    return {
+      group,
+      labels,
+      update(t, modeIdx) {
+        const merged = modeIdx === 1;
+        const collapse = merged ? 0.72 : (t * 0.25);
+        layers.forEach((l, i) => {
+          const targetY = 0.55 + (i + 1) * (0.92 * (1 - collapse));
+          l.position.y += (targetY - l.position.y) * 0.14;
+        });
+        safeZone.scale.setScalar(0.85 + Math.sin(t * Math.PI * 2) * 0.12);
+      }
+    };
+  }
+
+  /* =========================================================
+     6. MODEL LOADING, LABELS & ANIMATION LOOP
+     ========================================================= */
+  function loadModel(idx) {
+    state.modelIdx = (idx + MODELS.length) % MODELS.length;
+    state.modeIdx = 0;
+    const m = MODELS[state.modelIdx];
+
+    // Header UI
+    document.getElementById('counter-badge').textContent = `${state.modelIdx + 1} / ${MODELS.length}`;
+    document.getElementById('model-title').textContent = m.title;
+    document.getElementById('model-subtitle').textContent = `#${m.num} · ${m.components}`;
+    document.getElementById('playback-title').textContent = m.processTitle;
+
+    // Mode Pills
+    const modeGroup = document.getElementById('mode-group');
+    modeGroup.innerHTML = '';
+    m.modes.forEach((modeName, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'mode-pill' + (i === state.modeIdx ? ' active' : '');
+      btn.textContent = modeName;
+      btn.addEventListener('click', () => {
+        state.modeIdx = i;
+        Array.from(modeGroup.children).forEach((el, k) => el.classList.toggle('active', k === i));
+      });
+      modeGroup.appendChild(btn);
+    });
+
+    // Legend Items
+    const legendItems = document.getElementById('legend-items');
+    legendItems.innerHTML = m.legend.map((it) => `
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:${it.color}"></span>
+        <span>${it.label}</span>
+      </div>
+    `).join('');
+
+    // Rebuild 3D Scene
+    clearCurrentScene();
+    currentSceneObj = buildModel(m.num);
+    scene.add(currentSceneObj.group);
+
+    // Create HTML Label Elements
+    currentSceneObj.labels.forEach((lbl) => {
+      const el = document.createElement('div');
+      el.className = 'label-pill';
+      el.textContent = lbl.text;
+      labelsLayer.appendChild(el);
+      labelElements.push({ el, pos: lbl.pos });
+    });
+
+    updateStageText();
+    renderNavList();
+    if (document.getElementById('notes-drawer').classList.contains('open')) {
+      renderNotesContent();
+    }
+  }
+
+  function updateStageText() {
+    const m = MODELS[state.modelIdx];
+    const stageIdx = Math.min(m.stages.length - 1, Math.floor((state.progress / 100) * m.stages.length));
+    document.getElementById('playback-stage').textContent = `${Math.round(state.progress)}% · ${m.stages[stageIdx]}`;
+    document.getElementById('scrubber').value = state.progress;
+  }
+
+  const projVec = new THREE.Vector3();
+  let lastTime = performance.now();
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    const elapsed = now * 0.001;
+
+    if (state.playing) {
+      state.progress = (state.progress + dt * 11) % 100;
+      updateStageText();
+    }
+
+    if (state.autoRotate && !orbit.isDragging) {
+      orbit.theta += dt * 0.22;
+      updateCameraPosition();
+    }
+
+    if (currentSceneObj && currentSceneObj.update) {
+      currentSceneObj.update(state.progress / 100, state.modeIdx, elapsed);
+    }
+
+    renderer.render(scene, camera);
+
+    // Project 3D Callout Labels
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    labelsLayer.style.display = state.showLabels ? 'block' : 'none';
+    if (state.showLabels) {
+      labelElements.forEach(({ el, pos }) => {
+        projVec.copy(pos).project(camera);
+        if (projVec.z > 1) {
+          el.style.opacity = '0';
+        } else {
+          const sx = (projVec.x * 0.5 + 0.5) * w;
+          const sy = (-projVec.y * 0.5 + 0.5) * h;
+          el.style.left = `${sx}px`;
+          el.style.top = `${sy}px`;
+          el.style.opacity = '1';
+        }
+      });
+    }
+  }
+
+  window.addEventListener('resize', () => {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  });
+
+  /* =========================================================
+     7. NAVIGATION DRAWER, STUDY NOTES & MCQ QUIZ LOGIC
+     ========================================================= */
+  const backdrop = document.getElementById('backdrop');
+  const navDrawer = document.getElementById('nav-drawer');
+  const notesDrawer = document.getElementById('notes-drawer');
+  const mcqModal = document.getElementById('mcq-modal');
+
+  function closeAllOverlays() {
+    backdrop.classList.remove('open');
+    navDrawer.classList.remove('open');
+    notesDrawer.classList.remove('open');
+    mcqModal.classList.remove('open');
+  }
+
+  function renderCategoryChips() {
+    const cats = ['All', ...Array.from(new Set(MODELS.map((m) => m.category)))];
+    const wrap = document.getElementById('cat-chips');
+    wrap.innerHTML = '';
+    cats.forEach((cat) => {
+      const btn = document.createElement('button');
+      btn.className = 'cat-chip' + (state.navCategory === cat ? ' active' : '');
+      btn.textContent = cat;
+      btn.addEventListener('click', () => {
+        state.navCategory = cat;
+        renderCategoryChips();
+        renderNavList();
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  function renderNavList() {
+    const list = document.getElementById('nav-list');
+    const q = state.navQuery.trim().toLowerCase();
+    const filtered = MODELS.map((m, idx) => ({ m, idx })).filter(({ m }) => {
+      const catOk = state.navCategory === 'All' || m.category === state.navCategory;
+      const qOk = !q || m.title.toLowerCase().includes(q) || String(m.num).includes(q) || m.components.toLowerCase().includes(q);
+      return catOk && qOk;
+    });
+
+    list.innerHTML = '';
+    filtered.forEach(({ m, idx }) => {
+      const btn = document.createElement('button');
+      btn.className = 'model-item' + (idx === state.modelIdx ? ' active' : '');
+      btn.innerHTML = `
+        <span class="model-num">#${m.num}</span>
+        <div>
+          <div class="model-item-title">${m.title}</div>
+          <div class="model-item-meta">${m.category} · ${m.topic}</div>
+        </div>
+      `;
+      btn.addEventListener('click', () => {
+        loadModel(idx);
+        closeAllOverlays();
+      });
+      list.appendChild(btn);
+    });
+  }
+
+  function renderNotesContent() {
+    const m = MODELS[state.modelIdx];
+    const body = document.getElementById('notes-content');
+    document.getElementById('tab-model-notes').classList.toggle('active', state.notesTab === 'model');
+    document.getElementById('tab-sec19').classList.toggle('active', state.notesTab === 'sec19');
+
+    if (state.notesTab === 'model') {
+      document.getElementById('notes-header-title').textContent = `#${m.num} ${m.title}`;
+      document.getElementById('notes-header-sub').textContent = `${m.topic} · Exam Blueprint`;
+      body.innerHTML = `
+        <span class="note-badge">Sec. 19 Category: ${m.category}</span>
+        <div class="note-section">
+          <h3>Core Concept</h3>
+          <p>${m.notes.summary}</p>
+        </div>
+        <div class="note-section">
+          <h3>Main Components to Show</h3>
+          <p>${m.components}</p>
+        </div>
+        <div class="note-section">
+          <h3>90-Second Exam Sketching Guide</h3>
+          <div class="note-callout">${m.notes.sketchTip}</div>
+        </div>
+        <div class="note-section">
+          <h3>High-Yield Geography Points</h3>
+          <ul>${m.notes.keyPoints.map((pt) => `<li>${pt}</li>`).join('')}</ul>
+        </div>
+      `;
+    } else {
+      document.getElementById('notes-header-title').textContent = '19. Exam Diagram Classification';
+      document.getElementById('notes-header-sub').textContent = 'Distinguish drawings, models, graphs & maps';
+      body.innerHTML = SECTION_19.map((item) => `
+        <div class="sec19-card">
+          <h4>${item.category}</h4>
+          <p><strong>What to prepare:</strong> ${item.prepare}</p>
+          <div class="sec19-examples">Examples: ${item.examples}</div>
+        </div>
+      `).join('');
+    }
+  }
+
+  function getActiveMcqPool() {
+    if (state.mcqScope === 'current') {
+      const m = MODELS[state.modelIdx];
+      return m.mcqs.map((item) => ({ ...item, tag: `#${m.num} ${m.title}` }));
+    }
+    const all = [];
+    MODELS.forEach((m) => m.mcqs.forEach((item) => all.push({ ...item, tag: `#${m.num} ${m.title}` })));
+    return all;
+  }
+
+  function renderMcq() {
+    const pool = getActiveMcqPool();
+    if (state.mcqIndex >= pool.length) state.mcqIndex = 0;
+    const qObj = pool[state.mcqIndex];
+    state.mcqAnsweredThis = false;
+
+    document.getElementById('mcq-modal-title').textContent = state.mcqScope === 'current'
+      ? `MCQs · #${MODELS[state.modelIdx].num} ${MODELS[state.modelIdx].title}`
+      : 'MCQs · All 15 Disaster Management Models';
+    document.getElementById('mcq-counter').textContent = `Question ${state.mcqIndex + 1} of ${pool.length} (${qObj.tag})`;
+    document.getElementById('mcq-score').textContent = `Score: ${state.mcqScore} / ${state.mcqAnsweredCount}`;
+    document.getElementById('mcq-question').textContent = qObj.q;
+    document.getElementById('btn-mcq-scope').textContent = state.mcqScope === 'current'
+      ? 'Switch to All 15 Models Quiz'
+      : 'Switch to Current Model Only';
+
+    const optWrap = document.getElementById('mcq-options');
+    const expBox = document.getElementById('mcq-explain');
+    expBox.classList.remove('show');
+    expBox.textContent = '';
+    optWrap.innerHTML = '';
+
+    qObj.opts.forEach((optText, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'mcq-opt';
+      btn.textContent = `${String.fromCharCode(65 + idx)}. ${optText}`;
+      btn.addEventListener('click', () => {
+        if (state.mcqAnsweredThis) return;
+        state.mcqAnsweredThis = true;
+        state.mcqAnsweredCount++;
+        const allBtns = Array.from(optWrap.children);
+        allBtns.forEach((b, k) => {
+          b.disabled = true;
+          if (k === qObj.ans) b.classList.add('correct');
+          else if (k === idx) b.classList.add('wrong');
+        });
+        if (idx === qObj.ans) state.mcqScore++;
+        document.getElementById('mcq-score').textContent = `Score: ${state.mcqScore} / ${state.mcqAnsweredCount}`;
+        expBox.textContent = qObj.exp;
+        expBox.classList.add('show');
+      });
+      optWrap.appendChild(btn);
+    });
+  }
+
+  /* =========================================================
+     8. EVENT WIRING
+     ========================================================= */
+  document.getElementById('btn-prev').addEventListener('click', () => loadModel(state.modelIdx - 1));
+  document.getElementById('btn-next').addEventListener('click', () => loadModel(state.modelIdx + 1));
+
+  document.getElementById('btn-menu').addEventListener('click', () => {
+    closeAllOverlays();
+    backdrop.classList.add('open');
+    navDrawer.classList.add('open');
+  });
+  document.getElementById('btn-close-nav').addEventListener('click', closeAllOverlays);
+
+  document.getElementById('btn-notes').addEventListener('click', () => {
+    closeAllOverlays();
+    renderNotesContent();
+    backdrop.classList.add('open');
+    notesDrawer.classList.add('open');
+  });
+  document.getElementById('btn-close-notes').addEventListener('click', closeAllOverlays);
+  document.getElementById('tab-model-notes').addEventListener('click', () => {
+    state.notesTab = 'model';
+    renderNotesContent();
+  });
+  document.getElementById('tab-sec19').addEventListener('click', () => {
+    state.notesTab = 'sec19';
+    renderNotesContent();
+  });
+
+  document.getElementById('btn-mcq').addEventListener('click', () => {
+    closeAllOverlays();
+    state.mcqIndex = 0;
+    renderMcq();
+    backdrop.classList.add('open');
+    mcqModal.classList.add('open');
+  });
+  document.getElementById('btn-close-mcq').addEventListener('click', closeAllOverlays);
+  document.getElementById('btn-mcq-next').addEventListener('click', () => {
+    state.mcqIndex++;
+    renderMcq();
+  });
+  document.getElementById('btn-mcq-scope').addEventListener('click', () => {
+    state.mcqScope = state.mcqScope === 'current' ? 'all' : 'current';
+    state.mcqIndex = 0;
+    renderMcq();
+  });
+
+  backdrop.addEventListener('click', closeAllOverlays);
+
+  document.getElementById('nav-search').addEventListener('input', (e) => {
+    state.navQuery = e.target.value;
+    renderNavList();
+  });
+
+  document.getElementById('btn-labels').addEventListener('click', (e) => {
+    state.showLabels = !state.showLabels;
+    e.currentTarget.classList.toggle('off', !state.showLabels);
+  });
+
+  document.getElementById('btn-grid').addEventListener('click', (e) => {
+    state.showGrid = !state.showGrid;
+    gridHelper.visible = state.showGrid;
+    e.currentTarget.classList.toggle('active', state.showGrid);
+  });
+  document.getElementById('btn-grid').classList.add('active');
+
+  document.getElementById('btn-autorotate').addEventListener('click', (e) => {
+    state.autoRotate = !state.autoRotate;
+    e.currentTarget.classList.toggle('active', state.autoRotate);
+  });
+
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    orbit.theta = orbit.defaultTheta;
+    orbit.phi = orbit.defaultPhi;
+    orbit.radius = orbit.defaultRadius;
+    orbit.target.copy(orbit.defaultTarget);
+    updateCameraPosition();
+  });
+
+  document.getElementById('btn-play').addEventListener('click', () => {
+    state.playing = !state.playing;
+    document.getElementById('icon-pause').style.display = state.playing ? 'block' : 'none';
+    document.getElementById('icon-play').style.display = state.playing ? 'none' : 'block';
+  });
+
+  document.getElementById('scrubber').addEventListener('input', (e) => {
+    state.progress = parseFloat(e.target.value);
+    updateStageText();
+  });
+
+  document.getElementById('btn-legend').addEventListener('click', () => {
+    state.legendOpen = !state.legendOpen;
+    document.getElementById('legend-popover').classList.toggle('open', state.legendOpen);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') loadModel(state.modelIdx + 1);
+    else if (e.key === 'ArrowLeft') loadModel(state.modelIdx - 1);
+    else if (e.key === 'Escape') closeAllOverlays();
+  });
+
+  // Boot
+  renderCategoryChips();
+  loadModel(0);
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

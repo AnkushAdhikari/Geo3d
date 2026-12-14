@@ -1,0 +1,2218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>3D Interactive Economic Geography Atlas (22 Models · 259–280)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden;
+      font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+      background: #F9FAFB; color: #1E293B; user-select: none;
+    }
+    #canvas-container {
+      position: relative; width: 100%; height: 100%; overflow: hidden;
+      background: linear-gradient(180deg, #A7D8FF 0%, #D9EEFF 48%, #F5E6D3 100%);
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    #labels-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .pin-label {
+      position: absolute; transform: translate(-50%, -100%);
+      pointer-events: auto; cursor: pointer;
+      background: rgba(249, 250, 251, 0.95); backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(107, 175, 93, 0.72); color: #1E293B;
+      font-family: 'Poppins', sans-serif; font-size: 11px; font-weight: 600;
+      padding: 4px 10px; border-radius: 9999px; white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(30, 41, 59, 0.14);
+      transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+    }
+    .pin-label:hover { transform: translate(-50%, -108%) scale(1.06); border-color: #6BAF5D; background: #ffffff; }
+    .pin-label.active {
+      background: #6BAF5D; color: #ffffff; border-color: #46823b;
+      box-shadow: 0 8px 20px rgba(107, 175, 93, 0.45); z-index: 5;
+    }
+    .pin-label.active::after { border-color: #46823b transparent transparent transparent; }
+    .pin-label::after {
+      content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
+      border-width: 5px 4px 0 4px; border-style: solid;
+      border-color: rgba(107, 175, 93, 0.8) transparent transparent transparent;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(181, 122, 78, 0.28); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(181, 122, 78, 0.48); }
+    input[type="range"] { accent-color: #6BAF5D; }
+    #case-diagram-container svg, #diagram-modal-body svg { width: 100%; height: 100%; max-height: 100%; display: block; }
+    @keyframes mapPulse { 0% { r: 4; opacity: 0.9; } 100% { r: 12; opacity: 0; } }
+    .map-pulse { animation: mapPulse 1.8s ease-out infinite; }
+    /* Unified Mobile & Desktop Responsive Stylesheet for 3D Geography Atlases */
+/* =====================================================================
+       UNIFIED MOBILE & CROSS-DEVICE RESPONSIVE CSS (PHONES, TABLETS, DESKTOP)
+       ===================================================================== */
+    html, body {
+      height: 100dvh;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      height: 100dvh !important;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    #canvas-container, #canvas-container canvas {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    #info-panel, #topic-list, #mcq-modal .overflow-y-auto {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Tablet & Phone Drawer Adjustments */
+    @media (max-width: 1023px) {
+      #sidebar {
+        width: min(84vw, 310px);
+        max-width: 88vw;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+    }
+
+    /* Phone Portrait & Narrow Screens (< 768px) */
+    @media (max-width: 767px) {
+      header {
+        height: auto !important;
+        min-height: 3.25rem;
+        padding: 0.45rem 0.65rem !important;
+        gap: 0.4rem !important;
+      }
+      header > div:last-child {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        max-width: 58vw;
+        padding-bottom: 1px;
+      }
+      header > div:last-child::-webkit-scrollbar { display: none; }
+      header button {
+        min-height: 34px;
+        min-width: 34px;
+        flex-shrink: 0;
+      }
+      #topic-title {
+        font-size: 0.82rem !important;
+        max-width: 36vw;
+      }
+      #topic-badge {
+        font-size: 9px !important;
+        padding: 2px 7px !important;
+      }
+      /* Compact horizontally scrollable subtype pills */
+      #subtype-bar {
+        top: 0.5rem !important;
+        left: 0.5rem !important;
+        right: 6.8rem !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+      }
+      #subtype-bar::-webkit-scrollbar { display: none; }
+      #subtype-bar button {
+        white-space: nowrap;
+        font-size: 10.5px !important;
+        padding: 5px 10px !important;
+      }
+      /* Study Notes & Feature Note Card become clean mobile panels */
+      #info-panel, #feature-note-card {
+        width: calc(100vw - 1.25rem) !important;
+        max-width: calc(100vw - 1.25rem) !important;
+        max-height: 56dvh !important;
+        border-radius: 1rem !important;
+        padding: 0.75rem !important;
+      }
+      #case-diagram-container {
+        height: 7.5rem !important;
+      }
+      #example-map-container {
+        height: 6.25rem !important;
+      }
+      /* Compact 3D feature name tags for smaller screens */
+      .pin-label {
+        font-size: 9.5px !important;
+        padding: 3px 8px !important;
+        max-width: 44vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      /* Bottom process slider & legend bar with safe-area padding */
+      #canvas-container > div.absolute.bottom-3 {
+        bottom: max(0.5rem, env(safe-area-inset-bottom, 0.5rem)) !important;
+        left: 0.5rem !important;
+        right: 0.5rem !important;
+        gap: 0.4rem !important;
+      }
+      #canvas-container > div.absolute.bottom-3 > div:first-child {
+        padding: 0.5rem 0.75rem !important;
+        border-radius: 1rem !important;
+      }
+      #legend-panel {
+        max-width: calc(100vw - 1rem) !important;
+        width: 100%;
+        padding: 0.55rem 0.75rem !important;
+      }
+      /* Touch-friendly MCQ & Diagram Modals */
+      #mcq-modal, #diagram-modal {
+        padding: 0.5rem !important;
+        align-items: flex-end !important;
+      }
+      #mcq-modal > div, #diagram-modal > div {
+        max-height: 92dvh !important;
+        border-radius: 1.25rem 1.25rem 0.85rem 0.85rem !important;
+      }
+      #mcq-options button {
+        padding: 0.65rem 0.75rem !important;
+        min-height: 44px;
+      }
+    }
+
+  </style>
+</head>
+<body class="flex h-screen w-screen overflow-hidden bg-[#F9FAFB] text-slate-800">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 z-30 bg-slate-900/35 backdrop-blur-sm hidden lg:hidden"></div>
+
+  <!-- Sidebar Navigation -->
+  <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 sm:w-80 bg-[#F9FAFB] border-r border-[#E7DEC8] flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-sm">
+    <div class="p-4 border-b border-[#EFE6D5] flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-[#6BAF5D] text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="factory" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h1 class="text-sm font-bold tracking-tight text-slate-900 leading-tight">EconAtlas 3D</h1>
+          <p class="text-[11px] text-[#B57A4E] font-medium">22 Economic Models (259–280)</p>
+        </div>
+      </div>
+      <button id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-full text-slate-500 hover:text-slate-900 hover:bg-[#F5E6D3]" aria-label="Close menu">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Search Filter -->
+    <div class="p-3 border-b border-[#EFE6D5]">
+      <div class="relative">
+        <i data-lucide="search" class="w-3.5 h-3.5 text-[#B57A4E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input id="topic-search" type="text" placeholder="Search 22 economic models..." class="w-full bg-[#F5E6D3]/55 border border-[#E5D4BD] rounded-full pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-500 focus:outline-none focus:border-[#6BAF5D] focus:bg-white transition-colors" />
+      </div>
+    </div>
+
+    <!-- Topic List -->
+    <a href="index.html" style="display:block;margin:8px 12px 0;padding:8px 12px;border-radius:12px;background:#F5E6D3;color:#7c4d2b;text-decoration:none;flex:none;font:600 12px Poppins,system-ui,sans-serif">← All subjects</a>
+    <nav id="topic-list" class="flex-1 overflow-y-auto p-2.5 space-y-3"></nav>
+    <div class="px-4 py-2.5 border-t border-[#EFE6D5] bg-[#F5E6D3]/35 text-[10.5px] text-slate-600 flex items-center justify-between gap-2 shrink-0">
+      <span class="font-semibold text-[#7c4d2b] truncate">Founded by Ankush Singh Adhikari</span>
+      <span class="text-slate-500 shrink-0">&copy; 2026</span>
+    </div>
+  </aside>
+
+  <!-- Main 3D Viewport Area -->
+  <main class="flex-1 flex flex-col min-w-0 h-full relative">
+
+    <!-- Top Header Bar -->
+    <header class="h-14 shrink-0 px-3 sm:px-5 bg-[#F9FAFB]/95 backdrop-blur border-b border-[#E7DEC8] flex items-center justify-between gap-2 z-20">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="open-sidebar-btn" class="lg:hidden p-2 rounded-full bg-[#F5E6D3] text-slate-700 hover:bg-[#ead4b8] shrink-0" aria-label="Open menu">
+          <i data-lucide="menu" class="w-4 h-4"></i>
+        </button>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="topic-badge" class="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#6BAF5D]/15 text-[#46823b] border border-[#6BAF5D]/35 shrink-0">259 / 280</span>
+            <h2 id="topic-title" class="text-sm sm:text-base font-bold text-slate-900 truncate">Three-Sector Model</h2>
+          </div>
+          <p id="topic-subtitle" class="text-[11px] text-slate-500 truncate hidden sm:block">Primary, secondary and tertiary sectors</p>
+        </div>
+      </div>
+
+      <!-- Quick Controls -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="prev-topic-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 flex items-center justify-center shadow-sm transition-colors" title="Previous model">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i><span class="sr-only">Prev</span>
+        </button>
+        <button id="next-topic-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 flex items-center justify-center shadow-sm transition-colors" title="Next model">
+          <i data-lucide="arrow-right" class="w-4 h-4"></i><span class="sr-only">Next</span>
+        </button>
+        <div class="w-px h-5 bg-[#E7DEC8] mx-1 hidden sm:block"></div>
+        <button id="open-mcq-btn" class="px-3.5 py-1.5 rounded-full bg-[#B57A4E] hover:bg-[#9c663e] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors" title="Practice CUET PG & UPSC PYQs">
+          <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i>
+          <span>MCQs</span>
+        </button>
+        <button id="toggle-labels-btn" class="px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle 3D feature labels">
+          <i data-lucide="tag" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Labels</span>
+        </button>
+        <button id="toggle-wireframe-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#6BAF5D]/40 text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle wireframe">
+          <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Mesh</span>
+        </button>
+        <button id="toggle-autorotate-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle smooth auto-rotation">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Spin</span>
+        </button>
+        <button id="reset-camera-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Reset 3D camera">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Reset</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 3D Canvas & Overlays -->
+    <div id="canvas-container" class="flex-1">
+      <div id="labels-layer"></div>
+
+      <!-- Subtype / Stage Selector Pills -->
+      <div id="subtype-bar" class="absolute top-3 left-3 right-3 sm:right-auto z-10 flex flex-wrap gap-1.5 pointer-events-auto"></div>
+
+      <!-- Info Drawer Toggle & Panel -->
+      <div class="absolute top-3 right-3 z-10 flex flex-col items-end gap-2 max-w-xs sm:max-w-sm">
+        <button id="toggle-info-btn" class="px-3 py-1.5 rounded-full bg-[#F9FAFB]/95 backdrop-blur border border-[#E2D6C3] hover:border-[#6BAF5D] text-xs font-semibold text-slate-700 flex items-center gap-1.5 shadow-md transition-colors">
+          <i data-lucide="book-open" class="w-3.5 h-3.5 text-[#6BAF5D]"></i>
+          <span>Study Notes</span>
+        </button>
+        <div id="feature-note-card" class="hidden w-72 sm:w-80 bg-[#F5E6D3]/95 backdrop-blur-md border-2 border-[#6BAF5D] rounded-2xl p-3.5 shadow-xl text-xs space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#6BAF5D] animate-pulse"></span>
+              <h4 id="feature-note-title" class="font-bold text-slate-900 text-xs">Selected Feature</h4>
+            </div>
+            <button id="close-feature-note" class="p-1 rounded-full hover:bg-white/70 text-slate-600" title="Clear highlight">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <p id="feature-note-body" class="text-slate-700 leading-relaxed"></p>
+        </div>
+        <div id="info-panel" class="hidden w-72 sm:w-80 max-h-[72vh] overflow-y-auto bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl p-3.5 shadow-xl text-xs space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <h3 id="info-heading" class="font-bold text-slate-900 text-sm">Three-Sector Model</h3>
+            <span id="info-category" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F5E6D3] text-[#8d5b34] shrink-0">Economic Sectors & Activities</span>
+          </div>
+          <!-- 2D Classic B&W Textbook Ink Diagram -->
+          <div class="rounded-xl bg-white border border-[#E7DEC8] overflow-hidden shadow-xs">
+            <div class="px-2.5 py-1 bg-[#F5E6D3]/55 border-b border-[#EFE6D5] flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34]">2D Textbook Ink Diagram</span>
+              <div class="flex items-center gap-2">
+                <button id="replay-diagram-btn" class="text-[10px] font-semibold text-[#B57A4E] hover:text-[#8d5b34] flex items-center gap-1" title="Replay step-by-step ink drawing">
+                  <i data-lucide="pen-tool" class="w-3 h-3"></i>
+                  <span>Draw</span>
+                </button>
+                <button id="expand-diagram-btn" class="text-[10px] font-semibold text-[#6BAF5D] hover:text-[#46823b] flex items-center gap-1" title="Enlarge diagram">
+                  <i data-lucide="maximize-2" class="w-3 h-3"></i>
+                  <span>Zoom</span>
+                </button>
+              </div>
+            </div>
+            <div id="case-diagram-container" class="w-full h-40 flex items-center justify-center p-1.5 bg-white"></div>
+          </div>
+          <!-- Real-World Example + Vector Location Map -->
+          <div class="rounded-xl bg-white border border-[#E7DEC8] overflow-hidden shadow-xs">
+            <div class="px-2.5 py-1 bg-[#F5E6D3]/55 border-b border-[#EFE6D5] flex items-center justify-between gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34] flex items-center gap-1">
+                <i data-lucide="map-pin" class="w-3 h-3 text-[#6BAF5D]"></i>
+                World Example
+              </span>
+              <span id="example-place-tag" class="text-[10px] font-semibold text-slate-700 truncate"></span>
+            </div>
+            <div id="example-map-container" class="w-full h-28 bg-[#dbeefe] relative flex items-center justify-center overflow-hidden"></div>
+            <p id="example-note" class="px-2.5 py-1.5 text-[10.5px] text-slate-600 bg-[#F9FAFB] border-t border-[#EFE6D5] leading-snug"></p>
+          </div>
+          <p id="info-description" class="text-slate-600 leading-relaxed"></p>
+          <div id="info-stage-note" class="rounded-xl px-2.5 py-2 bg-[#F5E6D3]/50 border border-[#E7DEC8] text-[10.5px] text-slate-700 leading-snug"></div>
+          <div id="info-terms" class="pt-2 border-t border-[#EFE6D5] flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Control Bar -->
+      <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pointer-events-none">
+        <div class="pointer-events-auto bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl px-4 py-2.5 flex items-center gap-3 shadow-lg max-w-md w-full sm:w-auto flex-1">
+          <button id="play-pause-btn" class="w-9 h-9 rounded-full bg-[#6BAF5D] hover:bg-[#5ca04f] text-white flex items-center justify-center shrink-0 shadow-sm transition-colors" title="Play / Pause live economic process">
+            <i data-lucide="pause" class="w-4 h-4 fill-current"></i>
+          </button>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between text-[11px] mb-1 gap-2">
+              <span id="slider-label" class="font-semibold text-slate-700 truncate">Process Evolution</span>
+              <span id="slider-value" class="font-semibold text-[#6BAF5D] shrink-0">65% · Stage 2</span>
+            </div>
+            <input id="process-slider" type="range" min="0" max="100" value="65" class="w-full h-1.5 bg-[#E7DEC8] rounded-lg cursor-pointer" />
+          </div>
+        </div>
+
+        <div class="pointer-events-auto flex flex-col items-end gap-2">
+          <!-- Interactive Map Legend -->
+          <div id="legend-wrapper" class="flex flex-col items-end gap-1.5">
+            <div id="legend-panel" class="hidden bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl px-3.5 py-2.5 shadow-lg max-w-[260px] sm:max-w-xs">
+              <div class="flex items-center justify-between gap-3 mb-1.5 pb-1 border-b border-[#EFE6D5]">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34] flex items-center gap-1.5">
+                  <i data-lucide="layers" class="w-3 h-3 text-[#6BAF5D]"></i>
+                  Map Legend
+                </span>
+                <button id="toggle-legend-btn" class="text-[10px] font-semibold text-slate-500 hover:text-slate-900">Hide</button>
+              </div>
+              <div id="legend-items" class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] text-slate-700"></div>
+            </div>
+            <button id="show-legend-btn" class="px-3 py-1 rounded-full bg-[#F9FAFB]/95 border border-[#E7DEC8] hover:border-[#6BAF5D] text-[11px] font-semibold text-slate-700 shadow-md flex items-center gap-1.5">
+              <i data-lucide="layers" class="w-3 h-3 text-[#6BAF5D]"></i>
+              <span>Legend</span>
+            </button>
+          </div>
+
+          <div class="hidden md:flex items-center gap-2 bg-[#F9FAFB]/90 backdrop-blur border border-[#E7DEC8] rounded-full px-3.5 py-1.5 text-[11px] font-medium text-slate-600 shadow-md">
+            <i data-lucide="mouse" class="w-3.5 h-3.5 text-[#B57A4E]"></i>
+            <span>Drag to orbit · Scroll to zoom · Right-drag to pan</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CUET PG & UPSC MCQ Practice Modal -->
+    <div id="mcq-modal" class="fixed inset-0 z-50 hidden bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+      <div class="bg-[#F9FAFB] border border-[#E7DEC8] rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="px-5 py-4 bg-[#F5E6D3]/60 border-b border-[#E7DEC8] flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-[#B57A4E] text-white flex items-center justify-center shrink-0 shadow-sm">
+              <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-sm sm:text-base font-bold text-slate-900 truncate">CUET PG &amp; UPSC Economic Geography PYQs</h3>
+              <p class="text-[11px] text-[#8d5b34] font-medium truncate">Verified CUET PG &amp; UPSC CSE PYQs &amp; practice across all 22 models (259–280)</p>
+            </div>
+          </div>
+          <button id="close-mcq-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-600 flex items-center justify-center shrink-0" aria-label="Close MCQs">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="px-5 py-3 bg-white border-b border-[#EFE6D5] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="mcq-scope-topic" class="px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors">Current Model</button>
+            <button id="mcq-scope-all" class="px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors">All 22 Models</button>
+            <span class="w-px h-4 bg-[#E7DEC8] mx-0.5"></span>
+            <select id="mcq-exam-filter" class="bg-[#F9FAFB] border border-[#E2D6C3] rounded-full px-3 py-1 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#6BAF5D]">
+              <option value="ALL">All Exams</option>
+              <option value="CUET PG">CUET PG Geography</option>
+              <option value="UPSC">UPSC CSE</option>
+              <option value="DATED_PYQ">Verified Dated PYQs Only</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="mcq-score-pill" class="px-2.5 py-1 rounded-full bg-[#6BAF5D]/15 text-[#46823b] font-semibold">Score: 0 / 0</span>
+            <button id="mcq-reset-btn" class="text-[11px] font-medium text-[#B57A4E] hover:underline">Reset</button>
+          </div>
+        </div>
+
+        <div class="p-5 overflow-y-auto flex-1 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span id="mcq-exam-badge" class="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#B57A4E]/15 text-[#8d5b34] border border-[#B57A4E]/30">CUET PG PYQ</span>
+              <span id="mcq-topic-badge" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#A7D8FF]/40 text-sky-900">Three-Sector Model</span>
+            </div>
+            <span id="mcq-counter" class="text-xs font-semibold text-slate-500">Question 1 of 3</span>
+          </div>
+
+          <p id="mcq-question" class="text-sm sm:text-[15px] font-semibold text-slate-900 leading-relaxed whitespace-pre-line"></p>
+          <div id="mcq-options" class="space-y-2.5"></div>
+
+          <div id="mcq-explanation" class="hidden rounded-2xl p-4 bg-[#F5E6D3]/55 border border-[#E5D4BD] text-xs space-y-1.5">
+            <div id="mcq-result-heading" class="font-bold text-slate-900">Explanation</div>
+            <p id="mcq-explanation-text" class="text-slate-700 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <div class="px-5 py-3.5 bg-white border-t border-[#EFE6D5] flex items-center justify-between gap-2">
+          <button id="mcq-view-3d-btn" class="px-3.5 py-1.5 rounded-full bg-[#F5E6D3] hover:bg-[#ebd4b7] text-[#7c4d2b] text-xs font-semibold flex items-center gap-1.5 transition-colors">
+            <i data-lucide="box" class="w-3.5 h-3.5"></i>
+            <span>View 3D Model</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <button id="mcq-prev-btn" class="px-3.5 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-semibold transition-colors">Previous</button>
+            <button id="mcq-next-btn" class="px-4 py-1.5 rounded-full bg-[#6BAF5D] hover:bg-[#5b9b4e] text-white text-xs font-semibold transition-colors">Next Question</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Enlarged 2D Diagram Modal -->
+    <div id="diagram-modal" class="fixed inset-0 z-50 hidden bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-[#F9FAFB] border border-[#E7DEC8] rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden">
+        <div class="px-5 py-3.5 bg-[#F5E6D3]/60 border-b border-[#E7DEC8] flex items-center justify-between">
+          <div>
+            <h3 id="diagram-modal-title" class="text-sm sm:text-base font-bold text-slate-900">2D Textbook Ink Diagram</h3>
+            <p class="text-[11px] text-[#8d5b34] font-medium">Classic B&amp;W economic geography diagram</p>
+          </div>
+          <button id="close-diagram-modal" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-600 flex items-center justify-center" aria-label="Close diagram">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div id="diagram-modal-body" class="p-4 sm:p-6 bg-white flex items-center justify-center min-h-[280px]"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const TOPICS = [{"id": "259", "num": "259", "title": "Three-Sector Model", "category": "Economic Sectors & Activities", "subtypes": ["Primary, Secondary & Tertiary Shift", "Clark-Fisher Employment Transition"], "sliderLabel": "Structural Transformation", "sliderUnit": "%", "sliderDefault": 68, "summary": "Formulated by Allan Fisher, Colin Clark, and Jean Fourastié, the Three-Sector Model divides an economy into Primary (extraction/agriculture), Secondary (manufacturing/construction), and Tertiary (services) sectors, showing how labour shifts from Primary to Secondary and finally Tertiary as income rises.", "processes": ["Stage 1 (Pre-Industrial / Agrarian): >70% of the workforce is engaged in primary extraction (farming, fishing, forestry, mining).", "Stage 2 (Industrialisation): Mechanisation frees farm labour; secondary manufacturing and construction surge to 35–45% of employment.", "Stage 3 (Post-Industrial / Service Economy): Productivity gains in factories shift >65–80% of workers into tertiary services (trade, finance, transport, health)."], "legend": [{"color": "#22C55E", "label": "Primary Sector (Extraction)"}, {"color": "#F59E0B", "label": "Secondary Sector (Manufacturing)"}, {"color": "#2563EB", "label": "Tertiary Sector (Services)"}, {"color": "#64748B", "label": "Labour Structural Shift"}], "features": [{"pos": [-4.0, 0.8, 0.3], "title": "Primary Sector (Red-Collar)", "note": "Direct harvest of natural resources — agriculture, mining, forestry, and fisheries."}, {"pos": [0.0, 1.4, 0.3], "title": "Secondary Sector (Blue-Collar)", "note": "Transforms raw materials into finished goods via smelting, textiles, autos, and construction."}, {"pos": [4.0, 1.8, 0.3], "title": "Tertiary Sector (White-Collar)", "note": "Provides intangible services — retail, banking, logistics, hospitality, and education."}, {"pos": [0.0, -1.6, 0.3], "title": "Clark-Fisher Trajectory", "note": "Rising per-capita GDP drives secular labour transfer from Primary → Secondary → Tertiary."}]}, {"id": "260", "num": "260", "title": "Four-Sector Model", "category": "Economic Sectors & Activities", "subtypes": ["Primary–Quaternary Hierarchy", "Knowledge Economy Expansion"], "sliderLabel": "Knowledge Intensity", "sliderUnit": "%", "sliderDefault": 70, "summary": "The Four-Sector Model splits the modern service economy to isolate the Quaternary Sector — information-based, intellectual, and R&D activities (software, data analytics, consulting, media, higher education) that drive post-industrial innovation.", "processes": ["Stage 1 (Foundational Base): Primary and Secondary sectors supply physical commodities and industrial hardware.", "Stage 2 (Routine Services): Tertiary sector handles physical distribution, retail, and everyday consumer services.", "Stage 3 (Quaternary Knowledge Tier): IT, R&D labs, financial engineering, and scientific research become footloose high-value engines."], "legend": [{"color": "#22C55E", "label": "Primary (Raw Materials)"}, {"color": "#F59E0B", "label": "Secondary (Industry)"}, {"color": "#2563EB", "label": "Tertiary (Services)"}, {"color": "#8B5CF6", "label": "Quaternary (Knowledge & R&D)"}], "features": [{"pos": [-4.2, -0.6, 0.3], "title": "Primary & Secondary Base", "note": "Physical resource extraction and industrial fabrication forming the material foundation."}, {"pos": [-0.8, 0.4, 0.3], "title": "Tertiary Distribution", "note": "Transport, wholesale, retail, and personal services connecting producers to consumers."}, {"pos": [3.2, 1.8, 0.3], "title": "Quaternary Sector", "note": "Information processing, AI/software, biotech R&D, and specialized business consultancy."}, {"pos": [0.0, -1.7, 0.3], "title": "Footloose Location", "note": "Quaternary firms cluster near universities and high-speed fibre rather than raw material mines."}]}, {"id": "261", "num": "261", "title": "Five-Sector Model", "category": "Economic Sectors & Activities", "subtypes": ["Full 5-Tier Pyramid (Quinary Apex)", "Gold-Collar Decision Command"], "sliderLabel": "Executive Command Tier", "sliderUnit": "%", "sliderDefault": 72, "summary": "The Five-Sector Model adds the Quinary Sector ('gold-collar' activities) at the apex — encompassing top-level executive decision-making, national policy, central banking, university leadership, and elite creative/scientific direction.", "processes": ["Stage 1 (Material & Routine Tiers): Primary, Secondary, and Tertiary sectors execute physical production and service delivery.", "Stage 2 (Quaternary Knowledge Engine): Specialists generate data, algorithms, research, and institutional intelligence.", "Stage 3 (Quinary Command Apex): CEOs, cabinet policymakers, supreme courts, and research directors make strategic decisions shaping global networks."], "legend": [{"color": "#22C55E", "label": "Primary & Secondary"}, {"color": "#2563EB", "label": "Tertiary Services"}, {"color": "#8B5CF6", "label": "Quaternary (Information/R&D)"}, {"color": "#EAB308", "label": "Quinary (Gold-Collar Apex)"}], "features": [{"pos": [0.0, 2.2, 0.3], "title": "Quinary Sector (Gold-Collar)", "note": "Highest-level decision-makers: MNC headquarters, heads of state, top scientists, and policy elites."}, {"pos": [0.0, 1.1, 0.3], "title": "Quaternary Tier", "note": "Information generation, computing, financial analytics, and specialized R&D."}, {"pos": [0.0, -0.2, 0.3], "title": "Tertiary & Secondary", "note": "Commercial services and industrial manufacturing supporting the urban hierarchy."}, {"pos": [0.0, -1.6, 0.3], "title": "Global City Concentration", "note": "Quinary command functions concentrate overwhelmingly in Alpha world cities (New York, London, Tokyo)."}]}, {"id": "262", "num": "262", "title": "Economic Activity Classification", "category": "Economic Sectors & Activities", "subtypes": ["Extractive, Manufacturing & Service Matrix", "Collar Taxonomy & Value Added"], "sliderLabel": "Value-Chain Progression", "sliderUnit": "%", "sliderDefault": 66, "summary": "Economic Activity Classification organizes human livelihood into Extractive (primary resource harvest), Manufacturing (value-adding transformation), and Service (distribution, knowledge, command) domains, mapped against collar categories and spatial orientation.", "processes": ["Stage 1 (Extractive / Resource-Bound): Tied strictly to physical geography — fertile soils, mineral seams, fishing banks, and timber belts.", "Stage 2 (Manufacturing / Transport-Sensitive): Converts bulk raw inputs into higher-value goods at least-cost industrial nodes.", "Stage 3 (Service / Market- & Talent-Oriented): Clusters in urban centres, digital hubs, and global metropolitan corridors with highest value added per worker."], "legend": [{"color": "#22C55E", "label": "Extractive (Red-Collar)"}, {"color": "#F59E0B", "label": "Manufacturing (Blue-Collar)"}, {"color": "#2563EB", "label": "Services (White/Pink-Collar)"}, {"color": "#EAB308", "label": "Command (Gold-Collar)"}], "features": [{"pos": [-4.2, 0.6, 0.3], "title": "Extractive Activities", "note": "Mining, quarrying, farming, and forestry; location fixed by resource geology and climate."}, {"pos": [0.0, 1.0, 0.3], "title": "Manufacturing Activities", "note": "Weight-losing (steel) vs weight-gaining (beverages) processing along transport corridors."}, {"pos": [4.2, 1.4, 0.3], "title": "Service Activities", "note": "Consumer, producer, public, and knowledge services dominating modern urban GDP."}, {"pos": [0.0, -1.6, 0.3], "title": "Smile Curve of Value Added", "note": "R&D design (upstream) and branding/services (downstream) capture higher margins than routine assembly."}]}, {"id": "263", "num": "263", "title": "Weber's Industrial Location Model", "category": "Industrial Location & Spatial Competition", "subtypes": ["Least-Cost Transport, Labour & Agglomeration", "Material Index (MI) Orientation"], "sliderLabel": "Cost Factor Balance", "sliderUnit": "%", "sliderDefault": 68, "summary": "Alfred Weber's Least-Cost Theory ('Theory of the Location of Industries', 1909) posits that firms locate where total production cost is minimized, determined sequentially by Transport Costs (primary), Labour Costs (secondary deviation), and Agglomeration economies (tertiary pull).", "processes": ["Stage 1 (Transport Minimization): On an isotropic plain, firms first locate at the least-transport-cost point governed by the Material Index (MI = Weight of localized raw materials / Weight of finished product).", "Stage 2 (Labour Distortion): If a cheap-labour site saves more per unit than the extra transport cost to reach it, the plant deviates toward labour.", "Stage 3 (Agglomeration Pull): Multiple firms cluster in a shared zone when agglomeration savings outweigh added freight costs."], "legend": [{"color": "#2563EB", "label": "Transport Cost Surface"}, {"color": "#EF4444", "label": "Cheap Labour Site (L)"}, {"color": "#22C55E", "label": "Agglomeration Zone"}, {"color": "#F59E0B", "label": "Optimal Plant Location (P)"}], "features": [{"pos": [-3.8, 0.8, 0.3], "title": "Material Index (MI > 1)", "note": "Weight-losing (gross) materials like iron ore & coal pull plants toward raw material sites."}, {"pos": [0.0, 1.5, 0.3], "title": "Least-Cost Point (P)", "note": "Minimum sum of assembly transport cost + distribution transport cost."}, {"pos": [3.8, 0.8, 0.3], "title": "Market Orientation (MI < 1)", "note": "Ubiquitous or weight-gaining industries (soft drinks, bakeries) locate right at the market."}, {"pos": [0.0, -1.6, 0.3], "title": "Three Weberian Factors", "note": "Two regional factors (Transport & Labour) plus one local factor (Agglomeration/Deglomeration)."}]}, {"id": "264", "num": "264", "title": "Weber's Locational Triangle", "category": "Industrial Location & Spatial Competition", "subtypes": ["Two Raw Materials (R1, R2) & Market (M)", "Varignon Mechanical Pull Balance"], "sliderLabel": "Raw Material Weight Pull", "sliderUnit": "%", "sliderDefault": 64, "summary": "Weber's Locational Triangle models a firm requiring two localized raw materials (R₁ and R₂) to supply one market (M). The optimal factory site (P) sits at the vector equilibrium — physically illustrated by the Varignon Frame with weights proportional to tonnage moved.", "processes": ["Stage 1 (Triangle Setup): Vertices R₁ (e.g., coal), R₂ (e.g., iron ore), and M (market) define the spatial field.", "Stage 2 (Weight-Losing Pull): If R₁ + R₂ lose heavy weight during processing (MI > 1), P shifts close to the heavier raw material vertex.", "Stage 3 (Market Pull): If materials are pure (MI = 1) or ubiquitous inputs are added (MI < 1), P migrates toward Market M."], "legend": [{"color": "#1E293B", "label": "Raw Material 1 (R₁ - Coal)"}, {"color": "#B45309", "label": "Raw Material 2 (R₂ - Ore)"}, {"color": "#2563EB", "label": "Market Vertex (M)"}, {"color": "#EF4444", "label": "Optimal Plant (P)"}], "features": [{"pos": [-4.0, -0.6, 1.4], "title": "Raw Material R₁", "note": "Localized gross input (e.g., coking coal) exerting directional tonnage pull."}, {"pos": [4.0, -0.6, 1.4], "title": "Raw Material R₂", "note": "Second localized input (e.g., iron ore) pulling plant P along the R₂ vector."}, {"pos": [0.0, -0.6, -2.2], "title": "Market Vertex (M)", "note": "Consumption centre exerting pull proportional to finished product weight."}, {"pos": [0.0, 0.6, 0.0], "title": "Equilibrium Point (P)", "note": "Varignon Frame balance point minimizing (W₁·d₁ + W₂·d₂ + Wₘ·dₘ)."}]}, {"id": "265", "num": "265", "title": "Isodapanes", "category": "Industrial Location & Spatial Competition", "subtypes": ["Concentric Additional Transport Cost Lines", "Critical Isodapane Threshold"], "sliderLabel": "Deviation Radius", "sliderUnit": "%", "sliderDefault": 66, "summary": "In Alfred Weber's theory, Isodapanes are closed contour lines joining points of equal additional total transport cost around the least-transport-cost point (P). The Critical Isodapane is the exact contour where extra transport cost equals labour (or agglomeration) savings.", "processes": ["Stage 1 (Isotims to Isodapanes): Isotims (equal transport cost for a single input/output) are summed across R₁, R₂, and M to form composite Isodapanes.", "Stage 2 (Critical Isodapane): If a cheap-labour site saves $3/unit, the $3 isodapane becomes the Critical Isodapane.", "Stage 3 (Location Decision): Any cheap-labour site INSIDE the critical isodapane attracts the plant; any site OUTSIDE is rejected."], "legend": [{"color": "#2563EB", "label": "Inner Isodapanes (+$1, +$2)"}, {"color": "#EF4444", "label": "Critical Isodapane (+$3)"}, {"color": "#22C55E", "label": "Cheap Labour Site (Inside)"}, {"color": "#F59E0B", "label": "Least-Transport Point (P)"}], "features": [{"pos": [0.0, 0.2, 0.0], "title": "Least-Transport Point (P)", "note": "Centre of the concentric isodapane rings where additional transport cost = 0."}, {"pos": [2.2, 0.2, 0.8], "title": "Critical Isodapane", "note": "Exact boundary where added freight cost equals unit labour or agglomeration savings."}, {"pos": [-1.5, 0.4, 0.6], "title": "Profitable Deviation", "note": "A labour site inside the critical isodapane yields net cost reduction."}, {"pos": [4.2, 0.2, -1.2], "title": "Unprofitable Zone", "note": "Sites outside the critical isodapane incur higher freight penalties than labour savings."}]}, {"id": "266", "num": "266", "title": "Labour Cost Minimisation", "category": "Industrial Location & Spatial Competition", "subtypes": ["Transport vs Labour Cost Trade-off", "Labour Coefficient & Deviation"], "sliderLabel": "Wage Differential", "sliderUnit": "%", "sliderDefault": 70, "summary": "Labour Cost Minimisation examines when a firm shifts from the least-transport-cost site (P) to a low-wage location (L). Weber defined the Labour Coefficient (labour cost per ton of locational weight) to measure an industry's sensitivity to wage differentials.", "processes": ["Stage 1 (Baseline Transport Site): Plant starts at P where transport cost is lowest, but local wages are high.", "Stage 2 (Wage-Freight Trade-off): Moving toward L increases transport cost linearly while slashing wage cost per unit.", "Stage 3 (Labour-Oriented Shift): Industries with a high Labour Coefficient (textiles, footwear, electronics assembly) relocate to low-wage pools inside the critical isodapane."], "legend": [{"color": "#2563EB", "label": "Transport Cost Curve (↑)"}, {"color": "#22C55E", "label": "Labour Cost Curve (↓)"}, {"color": "#EF4444", "label": "Total Cost Curve (Min at L*)"}, {"color": "#F59E0B", "label": "Critical Wage Saving Zone"}], "features": [{"pos": [-3.6, 1.0, 0.3], "title": "High-Wage Transport Core (P)", "note": "Lowest freight bill, but steep hourly labour cost raises total unit cost."}, {"pos": [0.6, -0.4, 0.3], "title": "Minimum Total Cost (L*)", "note": "Optimal trade-off where marginal transport penalty equals marginal wage saving."}, {"pos": [4.0, 0.6, 0.3], "title": "Labour Coefficient", "note": "Ratio of labour cost per unit output to total locational weight (raw + finished tonnage)."}, {"pos": [0.0, -1.7, 0.3], "title": "Textile & Apparel Example", "note": "Low freight weight + high labour hours explain global shifts to Bangladesh, Vietnam, and Tiruppur."}]}, {"id": "267", "num": "267", "title": "Agglomeration and Deglomeration", "category": "Industrial Location & Spatial Competition", "subtypes": ["Overlapping Critical Isodapanes", "Congestion & Deglomeration Dispersal"], "sliderLabel": "Clustering vs Congestion", "sliderUnit": "%", "sliderDefault": 68, "summary": "Agglomeration occurs when independent firms cluster together to share specialized labour, suppliers, and infrastructure (where their critical isodapanes overlap). Beyond a congestion threshold, rising land rents, traffic, and wages trigger Deglomeration (dispersal to suburbs/satellites).", "processes": ["Stage 1 (Overlapping Critical Isodapanes): Firms A, B, and C find a shaded overlap lens where clustering savings exceed extra freight.", "Stage 2 (Economies of Agglomeration): Shared power, skilled workforce, component vendors, and knowledge spillovers lower average unit cost.", "Stage 3 (Deglomeration / Diseconomies): Excessive density drives up land rent, pollution, and wage inflation, pushing plants to greenfield outskirts."], "legend": [{"color": "#22C55E", "label": "Agglomeration Overlap Zone"}, {"color": "#2563EB", "label": "Individual Firm Isodapanes"}, {"color": "#EF4444", "label": "Rent & Congestion Spike"}, {"color": "#F59E0B", "label": "Deglomerated Satellite Plants"}], "features": [{"pos": [0.0, 0.6, 0.0], "title": "Agglomeration Lens", "note": "Shared overlap of firms' critical isodapanes enabling external economies of scale."}, {"pos": [-3.4, 0.2, 1.0], "title": "Localization Economies", "note": "Benefits among firms in the same industry (e.g., Silicon Valley chips, Tiruppur knitwear)."}, {"pos": [3.4, 0.2, -1.0], "title": "Urbanization Economies", "note": "Cross-industry savings from shared ports, banks, highways, and universities."}, {"pos": [0.0, -1.6, 0.3], "title": "Deglomeration Forces", "note": "High urban land rent, gridlock, and strict zoning push heavy plants outward."}]}, {"id": "268", "num": "268", "title": "Losch's Market Area", "category": "Industrial Location & Spatial Competition", "subtypes": ["Spatial Demand Cone to Hexagons", "Profit-Maximizing Honeycomb Lattice"], "sliderLabel": "Market Competition", "sliderUnit": "%", "sliderDefault": 70, "summary": "August Lösch ('The Economics of Location', 1940) shifted industrial location from Weber's least-cost focus to Profit Maximization and Market Area Demand. Starting from a circular spatial demand cone (sales fall with freight distance), competition compresses circles into space-filling regular Hexagons.", "processes": ["Stage 1 (Spatial Demand Cone): Delivered price rises with distance from the factory, reducing quantity demanded to zero at the market edge (circular cone).", "Stage 2 (Competitor Entry): New firms enter unserved gaps between circles, shrinking each firm's radius until abnormal profits vanish.", "Stage 3 (Hexagonal Equilibrium): Regular hexagons tessellate the isotropic plain with zero unserved gaps and minimum aggregate transport distance."], "legend": [{"color": "#2563EB", "label": "Spatial Demand Cone"}, {"color": "#22C55E", "label": "Hexagonal Market Areas"}, {"color": "#F59E0B", "label": "Factory / Market Centres"}, {"color": "#EF4444", "label": "Delivered Price Gradient"}], "features": [{"pos": [0.0, 1.8, 0.0], "title": "Demand Cone Peak", "note": "Maximum demand right at the factory gate where freight cost = 0."}, {"pos": [-3.4, 0.2, 0.8], "title": "Hexagonal Tessellation", "note": "Most geometrically efficient polygon eliminating unserved interstices between circular markets."}, {"pos": [3.4, 0.2, -0.8], "title": "Löschian Economic Landscape", "note": "Rotated hexagonal nets create alternating 'city-rich' and 'city-poor' sectors around a metropolis."}, {"pos": [0.0, -1.7, 0.3], "title": "Weber vs Lösch", "note": "Weber minimizes cost (fixed demand); Lösch maximizes profit (variable spatial demand)."}]}, {"id": "269", "num": "269", "title": "Hotelling's Location Model", "category": "Industrial Location & Spatial Competition", "subtypes": ["Linear Beach Duopoly Clustering", "Minimum Differentiation Principle"], "sliderLabel": "Competitive Convergence", "sliderUnit": "%", "sliderDefault": 74, "summary": "Harold Hotelling (1929) demonstrated why two competing sellers along a linear market (the classic ice-cream vendors on a beach) abandon socially optimal quartile positions (25% and 75%) and cluster back-to-back at the midpoint (50%) — the Principle of Minimum Differentiation.", "processes": ["Stage 1 (Socially Optimal Spread): Vendors A and B start at Q1 (25%) and Q3 (75%), minimizing total consumer walking distance.", "Stage 2 (Strategic Undercutting): Vendor A inches toward the centre to capture B's inner customers while keeping its own outer hinterland.", "Stage 3 (Nash Equilibrium at Midpoint): Vendor B retaliates; both lock back-to-back at 50% (explaining clustered petrol pumps, auto rows, and coffee shops)."], "legend": [{"color": "#2563EB", "label": "Firm A & Market Turf"}, {"color": "#EF4444", "label": "Firm B & Market Turf"}, {"color": "#F59E0B", "label": "Linear Market (0 → L)"}, {"color": "#22C55E", "label": "Nash Midpoint (L/2)"}], "features": [{"pos": [-3.6, 0.4, 0.3], "title": "Quartile Position (L/4)", "note": "Socially optimal start minimizing aggregate customer travel distance."}, {"pos": [0.0, 1.4, 0.3], "title": "Midpoint Clustering (L/2)", "note": "Stable Nash equilibrium where neither firm can gain share by moving unilaterally."}, {"pos": [3.6, 0.4, 0.3], "title": "Captive Hinterland", "note": "Each seller retains all consumers on its outer flank when prices are identical."}, {"pos": [0.0, -1.6, 0.3], "title": "Real-World Retail Clusters", "note": "Explains why rival fast-food outlets, pharmacies, and banks cluster at the same intersection."}]}, {"id": "270", "num": "270", "title": "Growth Pole Theory", "category": "Regional & Global Economic Development", "subtypes": ["Propulsive Industry & Spread Effects", "Backwash vs Trickle-Down Dynamics"], "sliderLabel": "Spread Effect Maturity", "sliderUnit": "%", "sliderDefault": 68, "summary": "Proposed by François Perroux (1955) in abstract economic space and spatialized by Jacques Boudeville, Growth Pole Theory holds that development does not appear everywhere at once; it concentrates in dynamic 'propulsive industries' that radiate linkages and spread effects to surrounding hinterlands.", "processes": ["Stage 1 (Propulsive Core Formation): A large, innovative lead industry (e.g., steel, petrochemicals, IT) anchors a growth pole with strong backward/forward linkages.", "Stage 2 (Polarization / Backwash): Initially the pole draws capital, skilled labour, and raw materials away from rural peripheries (Myrdal's backwash effect).", "Stage 3 (Spread / Trickle-Down): Over time, supplier chains, infrastructure corridors, and commuter incomes diffuse growth into the wider region."], "legend": [{"color": "#EF4444", "label": "Propulsive Growth Pole"}, {"color": "#22C55E", "label": "Spread / Trickle-Down Waves"}, {"color": "#2563EB", "label": "Backwash / Polarization Pull"}, {"color": "#F59E0B", "label": "Linked Ancillary Industries"}], "features": [{"pos": [0.0, 1.8, 0.0], "title": "Propulsive Industry", "note": "High-growth, high-innovation anchor firm generating intense forward & backward linkages."}, {"pos": [-3.4, 0.4, 0.8], "title": "Backwash Effect (Myrdal)", "note": "Outflow of skilled youth and savings from lagging hinterlands into the booming pole."}, {"pos": [3.4, 0.4, -0.8], "title": "Spread Effect", "note": "Outward diffusion of technology, subcontracting, and market demand to surrounding districts."}, {"pos": [0.0, -1.6, 0.3], "title": "Perroux vs Boudeville", "note": "Perroux conceived poles in abstract economic space; Boudeville grounded them in geographic cities."}]}, {"id": "271", "num": "271", "title": "Core-Periphery Model", "category": "Regional & Global Economic Development", "subtypes": ["Friedmann's 4-Stage Spatial Integration", "Uneven Core–Periphery Flows"], "sliderLabel": "Spatial Integration Stage", "sliderUnit": "%", "sliderDefault": 70, "summary": "John Friedmann (1966) formulated the Core-Periphery Model to explain persistent regional inequality: a dominant metropolitan Core captures high-value industry, capital, and innovation, while the dependent Periphery supplies raw materials and cheap labour until mature spatial integration emerges.", "processes": ["Stage 1 (Pre-Industrial) & Stage 2 (Incipient Industrialization): Independent local centres give way to a single dominant primate Core draining the Periphery.", "Stage 3 (Industrial Maturity): Secondary sub-cores emerge along transport corridors, reducing extreme core dominance.", "Stage 4 (Spatial Integration): A functionally interdependent polycentric urban hierarchy links core and periphery smoothly."], "legend": [{"color": "#EF4444", "label": "Dominant Economic Core"}, {"color": "#F59E0B", "label": "Emerging Sub-Cores"}, {"color": "#94A3B8", "label": "Dependent Periphery"}, {"color": "#22C55E", "label": "Capital & Resource Flows"}], "features": [{"pos": [0.0, 1.5, 0.0], "title": "Economic Core", "note": "High wages, headquarters, R&D, and cumulative causation attracting talent and investment."}, {"pos": [-4.2, 0.2, 1.2], "title": "Dependent Periphery", "note": "Extractive hinterland exporting raw materials and labour while importing high-margin manufactures."}, {"pos": [3.6, 0.8, -0.8], "title": "Secondary Sub-Cores", "note": "Stage 3 regional growth centres that counterbalance primate city congestion."}, {"pos": [0.0, -1.6, 0.3], "title": "Cumulative Causation", "note": "Gunnar Myrdal's feedback loop explaining why rich cores tend to grow faster than poor peripheries."}]}, {"id": "272", "num": "272", "title": "World Systems Theory", "category": "Regional & Global Economic Development", "subtypes": ["Core, Semi-Periphery & Periphery Tiers", "Global Surplus Extraction Flows"], "sliderLabel": "Global Capital Flow", "sliderUnit": "%", "sliderDefault": 72, "summary": "Immanuel Wallerstein (1974) proposed World-Systems Theory, viewing the global economy as a single capitalist division of labour stratified into three interdependent tiers: high-tech Core nations, industrializing Semi-Periphery buffers, and raw-material Periphery nations.", "processes": ["Stage 1 (Core Dominance): Core states (USA, EU, Japan) control finance, IP, advanced manufacturing, and high-wage quaternary services.", "Stage 2 (Semi-Periphery Buffer): Emerging powers (India, China, Brazil, Mexico) act as both exploited manufacturing hubs for the Core and exploiters of Periphery resources.", "Stage 3 (Unequal Exchange): Low-wage raw commodities flow inward from Periphery to Core, while high-value capital goods and profits concentrate in the Core."], "legend": [{"color": "#2563EB", "label": "Core States (High-Tech/Finance)"}, {"color": "#F59E0B", "label": "Semi-Periphery (Industrializing)"}, {"color": "#94A3B8", "label": "Periphery (Raw Commodities)"}, {"color": "#EF4444", "label": "Unequal Surplus Flow"}], "features": [{"pos": [0.0, 1.6, 0.0], "title": "Core Nations", "note": "Capital-intensive production, strong states, high wages, and dominant multinational corporations."}, {"pos": [2.8, 0.4, 0.8], "title": "Semi-Periphery", "note": "Dynamic middle tier (BRICS/NICs) stabilizing the world-system and capable of upward mobility."}, {"pos": [-4.4, -0.4, -1.0], "title": "Periphery Nations", "note": "Labour-intensive primary exports vulnerable to volatile commodity prices and debt."}, {"pos": [0.0, -1.7, 0.3], "title": "Dynamic Mobility", "note": "Unlike static dependency theory, Wallerstein allows states to rise or fall across tiers over centuries."}]}, {"id": "273", "num": "273", "title": "Rostow's Stages of Growth", "category": "Regional & Global Economic Development", "subtypes": ["5-Stage Linear Modernization Ladder", "Savings Rate & Take-Off Threshold"], "sliderLabel": "Development Stage (1 → 5)", "sliderUnit": "%", "sliderDefault": 72, "summary": "Walt Whitman Rostow ('The Stages of Economic Growth', 1960) outlined a five-stage linear modernization trajectory from Traditional Society through Preconditions for Take-Off, Take-Off, Drive to Maturity, and the Age of High Mass Consumption.", "processes": ["Stage 1 (Traditional & Preconditions): Subsistence farming gives way to commercial agriculture, transport infrastructure, and rising entrepreneurial investment.", "Stage 2 (Take-Off — Critical Inflection): Productive investment jumps from <5% to >10% of national income; leading industrial sectors trigger self-sustaining growth.", "Stage 3 (Drive to Maturity & High Mass Consumption): Technology diversifies across all sectors; consumer durables, services, and welfare states dominate."], "legend": [{"color": "#94A3B8", "label": "1. Traditional Society"}, {"color": "#38BDF8", "label": "2. Preconditions for Take-Off"}, {"color": "#F59E0B", "label": "3. Take-Off (>10% Inv.)"}, {"color": "#22C55E", "label": "4–5. Maturity & Mass Consumption"}], "features": [{"pos": [-4.6, -1.0, 0.3], "title": "Stage 1: Traditional Society", "note": "Agrarian subsistence, limited technology, rigid social hierarchy."}, {"pos": [-2.3, -0.3, 0.3], "title": "Stage 2: Preconditions", "note": "Railways, banking, education, and commercial farming lay groundwork."}, {"pos": [0.0, 0.6, 0.3], "title": "Stage 3: Take-Off", "note": "Short 20–30 yr industrial surge; investment >10% of GDP; self-sustaining growth begins."}, {"pos": [4.4, 2.0, 0.3], "title": "Stages 4 & 5: Maturity → Mass Consumption", "note": "Diversified high-tech economy shifting to automobiles, electronics, and consumer services."}]}, {"id": "274", "num": "274", "title": "Industrial Agglomeration", "category": "Clusters, Production & Trade Networks", "subtypes": ["Marshallian Cluster Ecosystem", "Porter's Cluster Diamond & Spillovers"], "sliderLabel": "Cluster Synergy", "sliderUnit": "%", "sliderDefault": 70, "summary": "Industrial Agglomeration (Alfred Marshall's Industrial Districts & Michael Porter's Clusters) explains how geographic concentration of interconnected firms, specialized suppliers, skilled labour pools, and shared infrastructure accelerates productivity and innovation.", "processes": ["Stage 1 (Labour Market Pooling): Firms and skilled specialists co-locate, reducing hiring search costs and matching talent rapidly.", "Stage 2 (Input-Output Supplier Sharing): Ancillary vendors achieve economies of scale supplying tailored machinery, parts, and logistics to nearby firms.", "Stage 3 (Knowledge Spillovers): Informal face-to-face exchange, spin-offs, and university linkages spark rapid product innovation ('secrets in the air')."], "legend": [{"color": "#2563EB", "label": "Anchor & Competing Firms"}, {"color": "#22C55E", "label": "Specialized Suppliers"}, {"color": "#F59E0B", "label": "Skilled Labour Pool"}, {"color": "#8B5CF6", "label": "Shared Infrastructure & R&D"}], "features": [{"pos": [0.0, 1.2, 0.0], "title": "Core Firms & Rivals", "note": "Local rivalry plus cooperation drives relentless upgrading (e.g., Bengaluru IT, Silicon Valley)."}, {"pos": [-3.4, 0.4, 1.0], "title": "Specialized Suppliers", "note": "Just-in-time component makers clustered within minutes of assembly plants."}, {"pos": [3.4, 0.4, 1.0], "title": "Skilled Labour Pool", "note": "Thick regional labour market lowering recruitment friction for both workers and firms."}, {"pos": [0.0, -1.6, 0.3], "title": "Marshall's Triad", "note": "Labour pooling + specialized input sharing + technological knowledge spillovers."}]}, {"id": "275", "num": "275", "title": "Global Production Network", "category": "Clusters, Production & Trade Networks", "subtypes": ["Transnational Value Chain Stages", "Multi-Country Component Convergence"], "sliderLabel": "Global Integration", "sliderUnit": "%", "sliderDefault": 72, "summary": "A Global Production Network (GPN) fragments production across multiple countries so each stage — raw material extraction, R&D design, precision component fabrication, final assembly, and global retail — occurs where comparative advantage is highest.", "processes": ["Stage 1 (Upstream R&D & Raw Inputs): Minerals are mined in resource-rich states while design and IP are engineered in advanced innovation hubs.", "Stage 2 (Cross-Border Intermediate Assembly): Specialized semiconductors, displays, and textiles ship via container/air freight to cost-competitive assembly hubs.", "Stage 3 (Global Distribution & Markets): Lead MNCs coordinate just-in-time logistics and branding to deliver finished goods to global consumer markets."], "legend": [{"color": "#22C55E", "label": "Raw Material Extraction"}, {"color": "#8B5CF6", "label": "R&D & Precision Components"}, {"color": "#F59E0B", "label": "Global Assembly Hubs"}, {"color": "#2563EB", "label": "Container Logistics & Markets"}], "features": [{"pos": [-4.6, 0.4, 0.3], "title": "Raw Material Nodes", "note": "Lithium, rare earths, and cotton sourced from specialized primary-exporting regions."}, {"pos": [-1.5, 1.2, 0.3], "title": "Component & R&D Tier", "note": "High-value chips, precision optics, and design patents (Taiwan, USA, Japan, Germany)."}, {"pos": [1.8, 0.8, 0.3], "title": "Final Assembly Hubs", "note": "High-efficiency industrial corridors (Shenzhen, Chennai, Ho Chi Minh City, Monterrey)."}, {"pos": [4.6, 1.4, 0.3], "title": "Global Consumer Markets", "note": "Containerized maritime + air freight linking factories directly to worldwide retail."}]}, {"id": "276", "num": "276", "title": "International Trade Flow", "category": "Clusters, Production & Trade Networks", "subtypes": ["Triadic Maritime & Air Trade Network", "Trade Balance & Comparative Advantage"], "sliderLabel": "Trade Volume Intensity", "sliderUnit": "%", "sliderDefault": 70, "summary": "International Trade Flow maps the cross-border movement of merchandise and services between exporting and importing nations, driven by Ricardo's Comparative Advantage, Heckscher-Ohlin factor endowments, containerization, and regional trade blocs.", "processes": ["Stage 1 (Comparative Advantage Specialization): Nations export goods they produce at lower opportunity cost and import others, expanding global output.", "Stage 2 (Triadic Corridor Concentration): Over 75% of world merchandise trade flows along the East Asia–North America–Europe maritime triad via chokepoints (Malacca, Suez, Panama).", "Stage 3 (Trade Balance Dynamics): Persistent export surpluses build foreign exchange reserves, while deficits reflect high import demand or capital inflows."], "legend": [{"color": "#22C55E", "label": "Export Flows (FOB)"}, {"color": "#2563EB", "label": "Import Flows (CIF)"}, {"color": "#F59E0B", "label": "Maritime Chokepoints"}, {"color": "#EF4444", "label": "Trade Surplus / Deficit"}], "features": [{"pos": [-4.0, 1.0, 0.6], "title": "North America Hub", "note": "Major import consumer market and high-tech/agricultural/services exporter."}, {"pos": [0.0, 1.4, -0.6], "title": "European Union Hub", "note": "Dense intra-regional single-market trade plus precision machinery and pharma exports."}, {"pos": [4.0, 1.2, 0.6], "title": "East & South Asia Hub", "note": "World's premier manufacturing export engine connected via Strait of Malacca."}, {"pos": [0.0, -1.6, 0.3], "title": "Comparative Advantage", "note": "David Ricardo (1817): Mutual gains from trade arise even when one nation has absolute advantage in all goods."}]}, {"id": "277", "num": "277", "title": "Transport Network", "category": "Clusters, Production & Trade Networks", "subtypes": ["Nodes, Links & Hub-and-Spoke Topology", "Graph Theory (Vertices, Edges, Circuits)"], "sliderLabel": "Network Connectivity", "sliderUnit": "%", "sliderDefault": 68, "summary": "In Transport Geography, a Transport Network is modeled using Graph Theory as a system of Nodes (vertices v: cities, ports, airports) connected by Links (edges e: roads, rails, air routes). Topology evolves from simple branching trees to Hub-and-Spoke and fully meshed grids.", "processes": ["Stage 1 (Point-to-Point / Tree): Minimal edges (e = v - 1) connect settlements with zero closed loops or alternative routes.", "Stage 2 (Hub-and-Spoke): Traffic consolidates through a central transfer hub, maximizing load factors and lowering airline/freight unit costs.", "Stage 3 (Circuit / Mesh Network): Cross-links add redundant loops (circuits), boosting resilience and shortening inter-nodal shortest paths."], "legend": [{"color": "#EF4444", "label": "Primary Hub Node"}, {"color": "#2563EB", "label": "Regional Nodes (Vertices v)"}, {"color": "#22C55E", "label": "Transport Links (Edges e)"}, {"color": "#F59E0B", "label": "Active Freight / Traffic"}], "features": [{"pos": [0.0, 0.8, 0.0], "title": "Central Hub (v)", "note": "High-degree vertex concentrating transshipment and intermodal transfers."}, {"pos": [-3.6, 0.2, 1.2], "title": "Transport Links (e)", "note": "Physical corridors (highways, railways) or invisible routes (shipping lanes, air corridors)."}, {"pos": [3.6, 0.2, -1.2], "title": "Topological Circuits", "note": "Closed loops providing alternate detours during disruption (Cyclomatic number μ = e - v + p)."}, {"pos": [0.0, -1.6, 0.3], "title": "Kansky Graph Indices", "note": "Beta (β = e/v), Alpha (α), and Gamma (γ) indices quantify network connectivity."}]}, {"id": "278", "num": "278", "title": "Network Density", "category": "Clusters, Production & Trade Networks", "subtypes": ["Sparse vs Dense Mesh & Kansky Indices", "Beta (β), Gamma (γ) & Alpha (α) Growth"], "sliderLabel": "Link Density (γ Index)", "sliderUnit": "%", "sliderDefault": 70, "summary": "Network Density measures both physical route length per unit area (km of road/rail per 100 km²) and topological connectivity via Kansky's indices: Beta (β = e/v), Gamma (γ = e / 3(v−2) for planar graphs), and Alpha (α = circuit ratio).", "processes": ["Stage 1 (Low Density / Tree Graph): β < 1.0, γ ≈ 0.33, α = 0 — isolated branches with high travel detours and weak regional access.", "Stage 2 (Medium Density / Connected): β = 1.0–1.5, γ = 0.5–0.7 — primary circuits link major cities, slashing transport cost.", "Stage 3 (High Density / Complete Planar Mesh): β > 1.5, γ → 1.0 — dense lattice maximizing route redundancy and territorial accessibility."], "legend": [{"color": "#94A3B8", "label": "Sparse Tree (β < 1, γ = 0.33)"}, {"color": "#F59E0B", "label": "Developing Circuit (β ≈ 1.3)"}, {"color": "#22C55E", "label": "Dense Mesh (γ → 1.0)"}, {"color": "#2563EB", "label": "Node Vertices (v)"}], "features": [{"pos": [-3.8, 0.6, 0.3], "title": "Beta Index (β = e/v)", "note": "Edges per vertex: β < 1 indicates disconnected/tree graphs; β > 1 indicates complex circuits."}, {"pos": [0.0, 1.2, 0.3], "title": "Gamma Index (γ)", "note": "Ratio of actual edges to maximum possible edges (0 to 1, or 0% to 100% connectivity)."}, {"pos": [3.8, 0.6, 0.3], "title": "Alpha Index (α)", "note": "Ratio of actual circuits to maximum possible circuits: α = (e - v + p) / (2v - 5)."}, {"pos": [0.0, -1.6, 0.3], "title": "Areal Route Density", "note": "Total route length (km) divided by territory area (km²), highest in Europe, Japan, and Indo-Gangetic plain."}]}, {"id": "279", "num": "279", "title": "Accessibility Model", "category": "Clusters, Production & Trade Networks", "subtypes": ["Isochrone Time-Cost Rings & Shimbel Index", "Distance, Time & Modal Cost Friction"], "sliderLabel": "Transport Speed Upgrade", "sliderUnit": "%", "sliderDefault": 68, "summary": "The Accessibility Model evaluates the ease of reaching a location in terms of physical distance, travel time (isochrones), and monetary cost (isodapanes). In graph networks, the Shimbel Index sums shortest-path steps from each node to all others — the lowest Shimbel value identifies the most accessible node.", "processes": ["Stage 1 (Distance vs Time-Cost): High-speed rail and expressways warp concentric travel-time rings (isochrones) outward along fast corridors.", "Stage 2 (Shimbel Accessibility Matrix): Computing shortest-path matrix rows reveals which central node minimizes total network travel effort.", "Stage 3 (Time-Space Convergence): Modern transport shrinks effective travel time between distant cities, boosting land values at accessible interchanges."], "legend": [{"color": "#22C55E", "label": "High Accessibility Core (15 min)"}, {"color": "#F59E0B", "label": "Medium Isochrone (30–45 min)"}, {"color": "#EF4444", "label": "Low Accessibility Fringe (60+ min)"}, {"color": "#2563EB", "label": "Fast Express Corridor"}], "features": [{"pos": [0.0, 1.2, 0.0], "title": "Most Accessible Node", "note": "Lowest Shimbel Index (minimum total shortest-path distance to every other node)."}, {"pos": [-3.4, 0.4, 0.8], "title": "Isochrone Contours", "note": "Lines connecting points of equal travel time from a central hub."}, {"pos": [3.6, 0.4, -0.6], "title": "Corridor Distortion", "note": "Highways and bullet trains stretch isochrones into star-like fingers rather than circles."}, {"pos": [0.0, -1.6, 0.3], "title": "Modal Cost Crossover", "note": "Road is cheapest for short hauls, rail for medium hauls, and maritime shipping for long hauls."}]}, {"id": "280", "num": "280", "title": "Gravity Model of Trade", "category": "Clusters, Production & Trade Networks", "subtypes": ["Economic Mass (GDP) vs Distance Friction", "Inverse-Square Trade Decay Curve"], "sliderLabel": "Economic Mass / Friction", "sliderUnit": "%", "sliderDefault": 70, "summary": "Introduced to international trade by Jan Tinbergen (1962) following Newton's law of gravitation, the Gravity Model of Trade predicts that bilateral trade flow ($T_{ij}$) is directly proportional to the product of two economies' sizes ($GDP_i \\times GDP_j$) and inversely proportional to the distance between them ($D_{ij}^\\beta$).", "processes": ["Stage 1 (Economic Mass Pull): Larger GDP economies generate greater export supply and import demand, creating massive trade volumes.", "Stage 2 (Distance Friction Decay): Rising geographic distance increases freight cost, transit time, and cultural/tariff barriers, cutting trade sharply.", "Stage 3 (Friction Modifiers): Free trade agreements (EU, USMCA), shared borders, common language, and container ports reduce effective distance friction (β)."], "legend": [{"color": "#2563EB", "label": "Economy i Mass (GDPᵢ)"}, {"color": "#22C55E", "label": "Economy j Mass (GDPⱼ)"}, {"color": "#F59E0B", "label": "Bilateral Trade Flow (Tᵢⱼ)"}, {"color": "#EF4444", "label": "Distance Friction (Dᵢⱼ^β)"}], "features": [{"pos": [-3.8, 0.8, 0.3], "title": "Economic Mass (GDPᵢ)", "note": "Larger domestic output expands export capacity and import purchasing power."}, {"pos": [3.8, 0.8, 0.3], "title": "Partner Mass (GDPⱼ)", "note": "Two economic giants (e.g., USA & EU or China) exert massive mutual trade attraction."}, {"pos": [0.0, 1.4, 0.3], "title": "Bilateral Trade Stream (Tᵢⱼ)", "note": "Tᵢⱼ = G · (GDPᵢ · GDPⱼ) / Dᵢⱼ^β — one of the most empirically successful laws in economics."}, {"pos": [0.0, -1.6, 0.3], "title": "Distance Friction (D^β)", "note": "Nearby neighbours (e.g., USA–Canada–Mexico, Germany–France) trade disproportionately more."}]}];
+    const EXAMPLES_22 = {"259": {"lat": 51.5, "lon": -0.1, "place": "United Kingdom (Clark-Fisher Shift)", "region": "Europe", "note": "Classic historical progression from agrarian economy to Industrial Revolution manufacturing to >80% tertiary services."}, "260": {"lat": 12.97, "lon": 77.59, "place": "Bengaluru IT & R&D Corridor (India)", "region": "South Asia", "note": "Global quaternary hub specializing in software engineering, AI research, and global capability centres."}, "261": {"lat": 40.71, "lon": -74.01, "place": "Manhattan / Wall Street, New York (USA)", "region": "North America", "note": "Premier quinary command centre hosting Fortune 500 headquarters, global finance, and UN policy institutions."}, "262": {"lat": 22.8, "lon": 86.2, "place": "Chota Nagpur Plateau & Jamshedpur (India)", "region": "South Asia", "note": "Illustrates extractive mining linked to heavy secondary manufacturing and expanding urban services."}, "263": {"lat": 51.45, "lon": 7.01, "place": "Ruhr Valley Industrial Region (Germany)", "region": "Europe", "note": "Classic Weberian weight-losing iron and steel belt anchored directly atop rich coking coal seams."}, "264": {"lat": 40.44, "lon": -79.99, "place": "Pittsburgh Steel Triangle (USA)", "region": "North America", "note": "Historic locational triangle balancing Appalachian coal, Lake Superior iron ore, and East Coast markets."}, "265": {"lat": 23.68, "lon": 86.98, "place": "Asansol–Durgapur Steel Belt (India)", "region": "South Asia", "note": "Industrial plants sited within overlapping coal/ore isodapanes along the Damodar Valley corridor."}, "266": {"lat": 11.11, "lon": 77.34, "place": "Tiruppur Knitwear Cluster & Dhaka Garment Belt", "region": "South Asia", "note": "High labour-coefficient apparel industries pulled toward abundant skilled, cost-competitive labour pools."}, "267": {"lat": 42.33, "lon": -83.05, "place": "Detroit Auto Belt → Southern US Dispersal", "region": "North America", "note": "Demonstrates intense 20th-century industrial agglomeration followed by deglomeration to lower-cost greenfield states."}, "268": {"lat": 41.88, "lon": -87.63, "place": "US Midwest Agricultural & Retail Plain (Iowa–Illinois)", "region": "North America", "note": "Near-isotropic plain closely approximating Lösch's hexagonal market areas and city-rich/city-poor sectors."}, "269": {"lat": 34.01, "lon": -118.49, "place": "Santa Monica Beach & Auto-Mall Corridors (USA)", "region": "North America", "note": "Real-world manifestation of Hotelling's minimum differentiation where competing vendors cluster side-by-side."}, "270": {"lat": 21.21, "lon": 81.38, "place": "Bhilai & Rourkela Steel Growth Poles (India)", "region": "South Asia", "note": "Planned public-sector propulsive industries designed to stimulate regional development in lagging hinterlands."}, "271": {"lat": 50.85, "lon": 4.35, "place": "European 'Blue Banana' Core vs Southern Periphery", "region": "Europe", "note": "Dense urban-industrial core stretching from London to Milan contrasting with peripheral Mediterranean regions."}, "272": {"lat": 31.23, "lon": 121.47, "place": "Shanghai & BRICS Semi-Periphery Axis", "region": "East Asia", "note": "Illustrates Wallerstein's semi-periphery bridging core high-tech markets and peripheral raw-material suppliers."}, "273": {"lat": 37.56, "lon": 126.97, "place": "South Korea ('Miracle on the Han River')", "region": "East Asia", "note": "Textbook Rostow progression from post-war agrarian base through 1960s industrial take-off to high mass consumption."}, "274": {"lat": 37.39, "lon": -122.08, "place": "Silicon Valley, California (USA)", "region": "North America", "note": "World's archetypal Marshallian-Porter industrial cluster combining venture capital, Stanford R&D, and talent pooling."}, "275": {"lat": 22.54, "lon": 114.06, "place": "Shenzhen–Taiwan–California Electronics GPN", "region": "East Asia", "note": "Single smartphone integrates US design, Taiwanese chips, Korean screens, global minerals, and Shenzhen/Chennai assembly."}, "276": {"lat": 1.29, "lon": 103.85, "place": "Port of Singapore & Strait of Malacca", "region": "Southeast Asia", "note": "World's busiest transshipment chokepoint linking East Asian export factories with European and Indian Ocean trade."}, "277": {"lat": 33.64, "lon": -84.43, "place": "Atlanta Hartsfield-Jackson Aviation Hub (USA)", "region": "North America", "note": "Archetypal hub-and-spoke transport network consolidating continental and international passenger/cargo spokes."}, "278": {"lat": 52.37, "lon": 4.9, "place": "Randstad Rail & Highway Mesh (Netherlands)", "region": "Europe", "note": "Ultra-high areal route density and Gamma index nearing 1.0 connecting Amsterdam, Rotterdam, and Utrecht."}, "279": {"lat": 35.68, "lon": 139.65, "place": "Tokyo Shinkansen High-Speed Isochrone Corridor", "region": "East Asia", "note": "Bullet trains dramatically warp travel-time isochrones along the Tokaido corridor, maximizing nodal accessibility."}, "280": {"lat": 43.65, "lon": -79.38, "place": "US–Canada Windsor–Detroit Trade Corridor", "region": "North America", "note": "Classic Gravity Model proof: two massive neighbouring GDPs with minimal distance friction form one of Earth's largest bilateral trade flows."}};
+    const MCQ_BANK = [{"id": "cuet_econ_weber_mi", "topicId": "263", "exam": "CUET PG", "year": "2023", "tag": "CUET PG Geography PYQ", "q": "In Alfred Weber's Industrial Location Theory, if the Material Index (MI) of an industry is greater than 1 (MI > 1), where will the industry tend to locate?", "options": ["At the market centre", "Near the raw material source", "At any footloose midpoint", "At the nearest seaport only"], "ans": 1, "exp": "Material Index = Weight of localized raw materials / Weight of finished product. When MI > 1, materials are weight-losing (gross), pulling the factory toward raw material sources."}, {"id": "cuet_econ_isodapane", "topicId": "265", "exam": "CUET PG", "year": "2024", "tag": "CUET PG Geography PYQ", "q": "In Weber's theory of industrial location, a line joining places of equal additional transport cost around the least-transport-cost point is called an:", "options": ["Isotim", "Isodapane", "Isochrone", "Isopleth"], "ans": 1, "exp": "Isotims connect equal transport cost for a single commodity; Isodapanes sum them to connect points of equal total/additional transport cost."}, {"id": "cuet_econ_losch", "topicId": "268", "exam": "CUET PG", "year": "2022", "tag": "CUET PG Geography PYQ", "q": "Unlike Alfred Weber's least-cost approach, August Lösch's theory of industrial location emphasizes:", "options": ["Minimising raw material weight only", "Maximising profit and hexagonal market areas", "Eliminating all transport costs", "State-owned growth poles"], "ans": 1, "exp": "August Lösch (1940) focused on spatial demand cones and profit maximization, deriving space-filling hexagonal market areas."}, {"id": "cuet_econ_perroux", "topicId": "270", "exam": "CUET PG", "year": "2024", "tag": "CUET PG Geography PYQ", "q": "The concept of 'Growth Pole' driven by a propulsive industry in abstract economic space was originally proposed by:", "options": ["John Friedmann", "François Perroux", "Walt Rostow", "Immanuel Wallerstein"], "ans": 1, "exp": "French economist François Perroux (1955) introduced Growth Pole Theory; Jacques Boudeville later translated it into geographical space."}, {"id": "cuet_econ_wallerstein", "topicId": "272", "exam": "CUET PG", "year": "2023", "tag": "CUET PG Geography PYQ", "q": "Who formulated the 'World-Systems Theory' dividing the global capitalist economy into Core, Semi-Periphery, and Periphery?", "options": ["Gunnar Myrdal", "Immanuel Wallerstein", "Walter Christaller", "Harold Hotelling"], "ans": 1, "exp": "Immanuel Wallerstein (1974) developed World-Systems Theory, adding the dynamic Semi-Periphery tier between Core and Periphery."}, {"id": "cuet_econ_rostow", "topicId": "273", "exam": "CUET PG", "year": "2025", "tag": "CUET PG Geography PYQ", "q": "In W.W. Rostow's Stages of Economic Growth, which stage is marked by productive investment rising above 10% of national income and the onset of self-sustaining industrial growth?", "options": ["Traditional Society", "Preconditions for Take-Off", "Take-Off", "Age of High Mass Consumption"], "ans": 2, "exp": "Rostow's Stage 3 ('Take-Off') is the decisive 20–30 year breakthrough where net investment exceeds 10% of national income and leading sectors drive self-sustained growth."}, {"id": "upsc_econ_quinary", "topicId": "261", "exam": "UPSC", "year": "2020", "tag": "UPSC Geography PYQ", "q": "Top-level executive decision-makers, senior government policymakers, and research directors ('gold-collar' professionals) belong to which sector of economic activity?", "options": ["Secondary sector", "Tertiary sector", "Quaternary sector", "Quinary sector"], "ans": 3, "exp": "The Quinary sector represents the highest tier of decision-making, policy formulation, and executive command ('gold-collar' activities)."}, {"id": "cuet_econ_kansky", "topicId": "278", "exam": "CUET PG", "year": "2023", "tag": "CUET PG Geography PYQ", "q": "In transport network graph analysis (Kansky's indices), the Beta Index (β) is calculated as:", "options": ["Vertices / Edges (v / e)", "Edges / Vertices (e / v)", "Edges / 3(v - 2)", "(e - v + p) / (2v - 5)"], "ans": 1, "exp": "Beta Index β = e / v measures average links per node; values > 1 indicate circuits and higher network complexity."}, {"id": "econ_p_259", "topicId": "259", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "According to the Clark-Fisher Three-Sector Model, as a country develops economically, the largest long-term share of employment ultimately shifts into the:", "options": ["Primary sector", "Secondary sector", "Tertiary sector", "Extractive mining sector"], "ans": 2, "exp": "Rising agricultural and industrial productivity frees labour into the Tertiary (service) sector, which accounts for 70–80% of jobs in post-industrial nations."}, {"id": "econ_p_260", "topicId": "260", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Software engineering, data analytics, scientific R&D, and specialized financial consulting are classified under the:", "options": ["Primary sector", "Secondary sector", "Quaternary sector", "Subsistence sector"], "ans": 2, "exp": "The Quaternary sector encompasses intellectual, information-processing, and knowledge-generation activities."}, {"id": "econ_p_262", "topicId": "262", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which pairing of economic activity category and traditional collar colour is CORRECT?", "options": ["Primary – Blue-collar", "Secondary – Red-collar", "Primary – Red-collar; Secondary – Blue-collar", "Tertiary – Gold-collar"], "ans": 2, "exp": "Primary (outdoor/extractive) is termed red-collar, Secondary (factory) blue-collar, Tertiary white/pink-collar, and Quinary gold-collar."}, {"id": "econ_p_264", "topicId": "264", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which mechanical device did Alfred Weber use to physically demonstrate the equilibrium factory site inside a Locational Triangle?", "options": ["Lorenz Curve", "Varignon Frame", "Thiessen Polygon", "Gini Coefficient"], "ans": 1, "exp": "The Varignon Frame suspends weights proportional to raw-material and finished-product tonnages over pulleys at vertices R₁, R₂, and M to find the least-transport equilibrium point P."}, {"id": "econ_p_266", "topicId": "266", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In Weber's model, a firm will relocate from the least-transport-cost point (P) to a cheap-labour site (L) ONLY if:", "options": ["L lies outside the critical isodapane", "L lies inside the critical isodapane (labour savings exceed added transport cost)", "Transport cost is zero", "Material Index equals infinity"], "ans": 1, "exp": "Relocation is profitable only when unit labour savings outweigh the extra transport cost — i.e., when L falls inside the Critical Isodapane."}, {"id": "econ_p_267", "topicId": "267", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "When excessive industrial concentration drives up urban land rents, congestion, and wage costs, causing factories to disperse outward, the process is termed:", "options": ["Agglomeration", "Deglomeration", "Cumulative causation", "Polarization"], "ans": 1, "exp": "Deglomeration occurs when negative diseconomies of congestion outweigh agglomeration benefits, pushing plants to lower-cost suburban or peripheral sites."}, {"id": "econ_p_269", "topicId": "269", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In Harold Hotelling's (1929) linear market model with two identical ice-cream sellers on a beach, where do both sellers settle in Nash equilibrium?", "options": ["At opposite ends (0% and 100%)", "At the socially optimal quartiles (25% and 75%)", "Back-to-back at the exact midpoint (50%)", "Randomly moving without equilibrium"], "ans": 2, "exp": "Strategic undercutting drives both firms to the midpoint (50%) — the Principle of Minimum Differentiation."}, {"id": "econ_p_271", "topicId": "271", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In John Friedmann's (1966) four-stage Core-Periphery Model, what characterizes Stage 4?", "options": ["Isolated pre-industrial villages", "A single primate core draining the entire periphery", "A functionally interdependent, spatially integrated polycentric urban system", "Complete de-industrialization"], "ans": 2, "exp": "Stage 4 (Spatial Integration) achieves a balanced, interdependent network of metropolitan cores and integrated peripheries."}, {"id": "econ_p_274", "topicId": "274", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which three mechanisms form Alfred Marshall's classic triad of Industrial Agglomeration economies?", "options": ["Tariffs, quotas, and subsidies", "Labour market pooling, specialized input suppliers, and knowledge spillovers", "High land rents, traffic congestion, and pollution", "Primary farming, mining, and fishing"], "ans": 1, "exp": "Marshall (1890) identified pooled skilled labour, specialized ancillary suppliers, and local technological/knowledge spillovers as the three pillars of industrial districts."}, {"id": "econ_p_275", "topicId": "275", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In a Global Production Network (GPN), the 'Smile Curve' indicates that the highest share of value added is captured at:", "options": ["Routine low-skill assembly in the middle", "Upstream R&D/design and downstream branding/marketing", "Raw bulk shipping alone", "Packaging only"], "ans": 1, "exp": "Stan Shih's Smile Curve shows high value added at upstream R&D/IP design and downstream branding/services, with lower margins in midstream routine assembly."}, {"id": "econ_p_276", "topicId": "276", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which maritime chokepoint handles the largest volume of containerized East Asia–Europe–Indian Ocean international trade flows?", "options": ["Bering Strait", "Strait of Malacca", "Strait of Magellan", "Davis Strait"], "ans": 1, "exp": "The Strait of Malacca (anchored by Singapore) is the premier global maritime artery linking East Asian manufacturing hubs with South Asia, the Middle East, and Europe."}, {"id": "econ_p_277", "topicId": "277", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Why do major airlines and express cargo carriers prefer a Hub-and-Spoke transport network over a fully connected point-to-point network?", "options": ["It eliminates the need for airports", "It consolidates flows through a central hub, drastically reducing total required links and raising load factors", "It always gives the shortest geographic straight line", "It prevents all delays"], "ans": 1, "exp": "Connecting n cities point-to-point requires n(n-1)/2 links, whereas a hub-and-spoke network connects them with just (n-1) links while consolidating traffic."}, {"id": "econ_p_279", "topicId": "279", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In a transport network's Shimbel Accessibility Matrix, which node is the MOST accessible?", "options": ["The node with the HIGHEST Shimbel index value", "The node with the LOWEST Shimbel index (minimum sum of shortest paths to all other nodes)", "The node with zero edges", "The outermost peripheral node"], "ans": 1, "exp": "The Shimbel Index sums the shortest-path steps from a node to every other node; the lowest sum indicates the most central, accessible node."}, {"id": "econ_p_280", "topicId": "280", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "According to Jan Tinbergen's Gravity Model of Trade, bilateral trade between two countries is directly proportional to ________ and inversely proportional to ________.", "options": ["Distance; GDP", "The product of their GDPs (economic mass); Distance between them", "Land area; Population density", "Tariff rate; Port depth"], "ans": 1, "exp": "T_ij = G · (GDP_i × GDP_j) / D_ij^β: larger economic masses attract stronger trade flows, while greater distance friction dampens trade."}];
+
+    
+    // =========================================================================
+    // 44 UNIQUE TEXTBOOK INK 2D DIAGRAMS (Classic B&W Line Art · Models 259-280)
+    // =========================================================================
+    function getDiagramSVG(topicId, sub) {
+      const s = sub || 0;
+      const defs = `
+        <defs>
+          <marker id="inkArr" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M 1 2 L 8.5 5 L 1 8" fill="none" stroke="#111827" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <pattern id="inkHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#111827" stroke-width="0.7" opacity="0.45"/>
+          </pattern>
+          <pattern id="inkDots" width="6" height="6" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="0.75" fill="#111827" opacity="0.45"/>
+          </pattern>
+        </defs>`;
+      const wrap = (inner) => `<svg viewBox="0 0 340 200" xmlns="http://www.w3.org/2000/svg" style="background:#ffffff">${defs}${inner}</svg>`;
+      const lbl = (x, y, txt, anchor='middle', sz=7.0) =>
+        `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Poppins,sans-serif" font-size="${sz}" font-weight="600" fill="#111827">${txt}</text>`;
+      const box = (x, y, w, h, t1, t2='', fill='#ffffff') =>
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${fill}" stroke="#111827" stroke-width="1.2"/>` +
+        lbl(x + w/2, t2 ? y + h/2 - 1.5 : y + h/2 + 2.5, t1, 'middle', 6.7) +
+        (t2 ? lbl(x + w/2, y + h/2 + 7.5, t2, 'middle', 5.7) : '');
+      const arr = (x1, y1, x2, y2, dash='') =>
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#111827" stroke-width="1.2" ${dash ? `stroke-dasharray="${dash}"` : ''} marker-end="url(#inkArr)"/>`;
+      const curveArr = (d, dash='') =>
+        `<path d="${d}" fill="none" stroke="#111827" stroke-width="1.2" ${dash ? `stroke-dasharray="${dash}"` : ''} marker-end="url(#inkArr)"/>`;
+      const axes = (x0=42, y0=156, x1=312, y1=24, xl='', yl='') =>
+        `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="#111827" stroke-width="1.3" marker-end="url(#inkArr)"/>` +
+        `<line x1="${x0}" y1="${y0}" x2="${x0}" y2="${y1}" stroke="#111827" stroke-width="1.3" marker-end="url(#inkArr)"/>` +
+        (xl ? lbl((x0+x1)/2, y0+15, xl, 'middle', 6.6) : '') +
+        (yl ? `<text x="14" y="${(y0+y1)/2}" text-anchor="middle" font-family="Poppins,sans-serif" font-size="6.6" font-weight="600" fill="#111827" transform="rotate(-90 14 ${(y0+y1)/2})">${yl}</text>` : '');
+      const hex = (cx, cy, r, fill='#ffffff', sw=1.2) => {
+        const pts = [];
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i - Math.PI / 6;
+          pts.push(`${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`);
+        }
+        return `<polygon points="${pts.join(' ')}" fill="${fill}" stroke="#111827" stroke-width="${sw}"/>`;
+      };
+
+      switch (topicId) {
+        case '259': return s === 0 ? wrap(`
+          ${box(22, 46, 84, 82, 'PRIMARY', 'Farming · Mining', 'url(#inkDots)')}
+          ${box(128, 46, 84, 82, 'SECONDARY', 'Manufacturing', 'url(#inkHatch)')}
+          ${box(234, 46, 84, 82, 'TERTIARY', 'Services · Trade', '#ffffff')}
+          ${arr(106, 87, 128, 87)} ${arr(212, 87, 234, 87)}
+          ${lbl(64, 36, 'EXTRACTION', 'middle', 6.1)} ${lbl(170, 36, 'PROCESSING', 'middle', 6.1)} ${lbl(276, 36, 'DISTRIBUTION', 'middle', 6.1)}
+          ${lbl(170, 150, 'VALUE-CHAIN PROGRESSION ACROSS THREE SECTORS', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 259A: THREE-SECTOR MODEL STRUCTURE', 'middle', 6.5)}
+        `) : wrap(`
+          ${axes(42, 154, 310, 24, 'TIME / ECONOMIC DEVELOPMENT', 'WORKFORCE SHARE (%)')}
+          <path d="M 44,44 C 102,48 152,96 206,132 C 244,144 276,148 304,150" fill="none" stroke="#111827" stroke-width="1.8"/>
+          <path d="M 44,142 C 104,136 146,84 186,78 C 228,76 266,108 304,124" fill="none" stroke="#111827" stroke-width="1.6" stroke-dasharray="5,3"/>
+          <path d="M 44,146 C 110,142 174,118 230,74 C 264,52 288,42 304,38" fill="none" stroke="#111827" stroke-width="1.9"/>
+          ${lbl(78, 38, 'PRIMARY ↓', 'middle', 6.1)} ${lbl(186, 68, 'SECONDARY (PEAK)', 'middle', 6.1)} ${lbl(264, 34, 'TERTIARY ↑', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 259B: CLARK-FISHER SECTORAL EMPLOYMENT SHIFT', 'middle', 6.4)}
+        `);
+
+        case '260': return s === 0 ? wrap(`
+          <rect x="44" y="130" width="252" height="26" fill="url(#inkDots)" stroke="#111827" stroke-width="1.2"/>
+          <rect x="64" y="100" width="212" height="26" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          <rect x="84" y="70" width="172" height="26" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <rect x="104" y="34" width="132" height="32" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.6"/>
+          ${lbl(170, 146, '1. PRIMARY (Raw Materials)', 'middle', 6.2)}
+          ${lbl(170, 116, '2. SECONDARY (Manufacturing)', 'middle', 6.2)}
+          ${lbl(170, 86, '3. TERTIARY (Routine Services)', 'middle', 6.2)}
+          ${lbl(170, 53, '4. QUATERNARY (IT · R&D · Info)', 'middle', 6.4)}
+          ${lbl(170, 189, 'FIG 260A: FOUR-SECTOR ECONOMIC HIERARCHY', 'middle', 6.5)}
+        `) : wrap(`
+          ${box(112, 24, 116, 34, 'QUATERNARY HUB', 'R&D · AI · Consulting', 'url(#inkHatch)')}
+          ${box(24, 98, 86, 44, 'UNIVERSITIES', 'Talent & Patents', '#ffffff')}
+          ${box(127, 98, 86, 44, 'FIBRE & CLOUD', 'Footloose Digital', 'url(#inkDots)')}
+          ${box(230, 98, 86, 44, 'VENTURE CAPITAL', 'Tech Financing', '#ffffff')}
+          ${arr(67, 98, 134, 58)} ${arr(170, 98, 170, 58)} ${arr(273, 98, 206, 58)}
+          ${lbl(170, 166, 'KNOWLEDGE ECONOMY INPUTS (FOOTLOOSE LOCATION)', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 260B: QUATERNARY KNOWLEDGE ECOSYSTEM', 'middle', 6.5)}
+        `);
+
+        case '261': return s === 0 ? wrap(`
+          <polygon points="170,22 292,158 48,158" fill="#ffffff" stroke="#111827" stroke-width="1.5"/>
+          <line x1="145" y1="50" x2="195" y2="50" stroke="#111827" stroke-width="1.3"/>
+          <line x1="121" y1="77" x2="219" y2="77" stroke="#111827" stroke-width="1.1"/>
+          <line x1="97" y1="104" x2="243" y2="104" stroke="#111827" stroke-width="1.1"/>
+          <line x1="72" y1="131" x2="268" y2="131" stroke="#111827" stroke-width="1.1"/>
+          <polygon points="170,22 195,50 145,50" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.3"/>
+          ${lbl(170, 44, 'QUINARY', 'middle', 6.0)}
+          ${lbl(170, 68, 'QUATERNARY (R&D)', 'middle', 6.1)}
+          ${lbl(170, 95, 'TERTIARY (Services)', 'middle', 6.2)}
+          ${lbl(170, 122, 'SECONDARY (Industry)', 'middle', 6.2)}
+          ${lbl(170, 149, 'PRIMARY (Extraction)', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 261A: FIVE-SECTOR PYRAMID WITH QUINARY APEX', 'middle', 6.5)}
+        `) : wrap(`
+          ${box(106, 24, 128, 36, 'QUINARY COMMAND', 'Gold-Collar CEOs & Policy', 'url(#inkHatch)')}
+          ${box(22, 92, 92, 44, 'MNC HEADQUARTERS', 'Global Strategy', '#ffffff')}
+          ${box(124, 92, 92, 44, 'CENTRAL BANKS', 'Monetary Policy', 'url(#inkDots)')}
+          ${box(226, 92, 92, 44, 'RESEARCH LABS', 'Frontier Science', '#ffffff')}
+          ${arr(140, 60, 74, 92)} ${arr(170, 60, 170, 92)} ${arr(200, 60, 266, 92)}
+          ${lbl(170, 160, 'ALPHA WORLD CITIES: NEW YORK · LONDON · TOKYO', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 261B: QUINARY GOLD-COLLAR DECISION NETWORK', 'middle', 6.4)}
+        `);
+
+        case '262': return s === 0 ? wrap(`
+          ${box(20, 32, 94, 114, '', '', 'url(#inkDots)')}
+          ${box(123, 32, 94, 114, '', '', 'url(#inkHatch)')}
+          ${box(226, 32, 94, 114, '', '', '#ffffff')}
+          ${lbl(67, 50, 'EXTRACTIVE', 'middle', 6.8)} ${lbl(67, 74, '• Agriculture', 'middle', 5.9)} ${lbl(67, 92, '• Mining', 'middle', 5.9)} ${lbl(67, 110, '• Forestry', 'middle', 5.9)} ${lbl(67, 130, '(Red-Collar)', 'middle', 5.9)}
+          ${lbl(170, 50, 'MANUFACTURING', 'middle', 6.8)} ${lbl(170, 74, '• Steel/Auto', 'middle', 5.9)} ${lbl(170, 92, '• Textiles', 'middle', 5.9)} ${lbl(170, 110, '• Electronics', 'middle', 5.9)} ${lbl(170, 130, '(Blue-Collar)', 'middle', 5.9)}
+          ${lbl(273, 50, 'SERVICES', 'middle', 6.8)} ${lbl(273, 74, '• Finance/IT', 'middle', 5.9)} ${lbl(273, 92, '• Logistics', 'middle', 5.9)} ${lbl(273, 110, '• Command', 'middle', 5.9)} ${lbl(273, 130, '(White/Gold)', 'middle', 5.9)}
+          ${arr(114, 88, 123, 88)} ${arr(217, 88, 226, 88)}
+          ${lbl(170, 189, 'FIG 262A: ECONOMIC ACTIVITY CLASSIFICATION MATRIX', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 154, 308, 26, 'VALUE-CHAIN STAGE', 'VALUE ADDED / MARGIN')}
+          <path d="M 52,48 Q 174,166 296,48" fill="none" stroke="#111827" stroke-width="2.0"/>
+          <circle cx="64" cy="60" r="3.5" fill="#111827"/>
+          <circle cx="174" cy="107" r="3.5" fill="#111827"/>
+          <circle cx="284" cy="60" r="3.5" fill="#111827"/>
+          ${lbl(86, 44, 'R&D / DESIGN', 'middle', 6.1)}
+          ${lbl(174, 124, 'ASSEMBLY (LOW MARGIN)', 'middle', 6.0)}
+          ${lbl(264, 44, 'BRAND / SERVICES', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 262B: STAN SHIH SMILE CURVE OF VALUE ADDED', 'middle', 6.4)}
+        `);
+
+        case '263': return s === 0 ? wrap(`
+          ${box(22, 30, 88, 42, '1. TRANSPORT', 'Primary Least-Cost', 'url(#inkHatch)')}
+          ${box(126, 30, 88, 42, '2. LABOUR', 'Wage Deviation', 'url(#inkDots)')}
+          ${box(230, 30, 88, 42, '3. AGGLOMERATION', 'Cluster Savings', '#ffffff')}
+          ${arr(110, 51, 126, 51)} ${arr(214, 51, 230, 51)}
+          ${box(88, 108, 164, 40, 'OPTIMAL PLANT SITE (P)', 'Min Total Unit Cost (Weber 1909)')}
+          ${arr(66, 72, 124, 108)} ${arr(170, 72, 170, 108)} ${arr(274, 72, 216, 108)}
+          ${lbl(170, 189, 'FIG 263A: WEBER LEAST-COST INDUSTRIAL LOCATION MODEL', 'middle', 6.4)}
+        `) : wrap(`
+          <line x1="42" y1="96" x2="298" y2="96" stroke="#111827" stroke-width="1.8"/>
+          <circle cx="52" cy="96" r="5" fill="#111827"/>
+          <circle cx="170" cy="96" r="5" fill="#ffffff" stroke="#111827" stroke-width="1.6"/>
+          <circle cx="288" cy="96" r="5" fill="#111827"/>
+          ${lbl(52, 82, 'RAW MATERIAL (R)', 'middle', 6.2)} ${lbl(170, 82, 'FOOTLOOSE', 'middle', 6.2)} ${lbl(288, 82, 'MARKET (M)', 'middle', 6.2)}
+          ${box(26, 114, 88, 36, 'MI > 1 (Gross)', 'Weight-Losing', 'url(#inkHatch)')}
+          ${box(126, 114, 88, 36, 'MI = 1 (Pure)', 'Any Point on Line', 'url(#inkDots)')}
+          ${box(226, 114, 88, 36, 'MI < 1 (Ubiquitous)', 'Weight-Gaining', '#ffffff')}
+          ${lbl(170, 44, 'MATERIAL INDEX (MI) = Localized Raw Wt ÷ Product Wt', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 263B: MATERIAL INDEX & LOCATION ORIENTATION', 'middle', 6.4)}
+        `);
+
+        case '264': return s === 0 ? wrap(`
+          <polygon points="170,32 68,148 272,148" fill="none" stroke="#111827" stroke-width="1.6"/>
+          <circle cx="170" cy="32" r="4.5" fill="#111827"/>
+          <circle cx="68" cy="148" r="4.5" fill="#111827"/>
+          <circle cx="272" cy="148" r="4.5" fill="#111827"/>
+          <circle cx="158" cy="108" r="5.5" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.6"/>
+          <line x1="170" y1="32" x2="158" y2="108" stroke="#111827" stroke-width="1.1" stroke-dasharray="4,2"/>
+          <line x1="68" y1="148" x2="158" y2="108" stroke="#111827" stroke-width="1.1" stroke-dasharray="4,2"/>
+          <line x1="272" y1="148" x2="158" y2="108" stroke="#111827" stroke-width="1.1" stroke-dasharray="4,2"/>
+          ${lbl(170, 22, 'MARKET (M)', 'middle', 6.6)}
+          ${lbl(52, 162, 'RAW MATERIAL 1 (R₁)', 'middle', 6.2)}
+          ${lbl(286, 162, 'RAW MATERIAL 2 (R₂)', 'middle', 6.2)}
+          ${lbl(174, 112, 'P (Least Cost)', 'start', 6.2)}
+          ${lbl(170, 189, 'FIG 264A: WEBER LOCATIONAL TRIANGLE (R₁, R₂, M)', 'middle', 6.5)}
+        `) : wrap(`
+          <rect x="64" y="40" width="212" height="92" rx="4" fill="#ffffff" stroke="#111827" stroke-width="1.4"/>
+          <circle cx="170" cy="40" r="4" fill="#111827"/> <circle cx="64" cy="132" r="4" fill="#111827"/> <circle cx="276" cy="132" r="4" fill="#111827"/>
+          <circle cx="164" cy="90" r="5" fill="#111827"/>
+          <line x1="170" y1="40" x2="164" y2="90" stroke="#111827" stroke-width="1.3"/>
+          <line x1="64" y1="132" x2="164" y2="90" stroke="#111827" stroke-width="1.3"/>
+          <line x1="276" y1="132" x2="164" y2="90" stroke="#111827" stroke-width="1.3"/>
+          ${box(48, 144, 34, 22, 'W₁', '', 'url(#inkHatch)')}
+          ${box(258, 144, 34, 22, 'W₂', '', 'url(#inkDots)')}
+          ${box(153, 14, 34, 20, 'Wₘ', '', '#ffffff')}
+          ${lbl(170, 108, 'EQUILIBRIUM KNOT (P)', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 264B: VARIGNON FRAME WEIGHT-PULL MECHANICS', 'middle', 6.4)}
+        `);
+
+        case '265': return s === 0 ? wrap(`
+          <circle cx="170" cy="96" r="68" fill="none" stroke="#111827" stroke-width="1.0" stroke-dasharray="4,2"/>
+          <circle cx="170" cy="96" r="50" fill="none" stroke="#111827" stroke-width="1.8"/>
+          <circle cx="170" cy="96" r="32" fill="none" stroke="#111827" stroke-width="1.1"/>
+          <circle cx="170" cy="96" r="16" fill="url(#inkDots)" stroke="#111827" stroke-width="1.1"/>
+          <circle cx="170" cy="96" r="3.5" fill="#111827"/>
+          ${lbl(170, 90, 'P', 'middle', 6.4)}
+          ${lbl(198, 96, '+$1', 'middle', 5.8)} ${lbl(214, 96, '+$2', 'middle', 5.8)} ${lbl(232, 96, '+$3', 'middle', 6.0)}
+          ${arr(274, 54, 214, 70)} ${lbl(286, 48, 'CRITICAL ISODAPANE', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 265A: CONCENTRIC ISODAPANES AROUND POINT P', 'middle', 6.4)}
+        `) : wrap(`
+          <circle cx="144" cy="96" r="56" fill="url(#inkDots)" fill-opacity="0.45" stroke="#111827" stroke-width="1.9"/>
+          <circle cx="144" cy="96" r="28" fill="none" stroke="#111827" stroke-width="1.0" stroke-dasharray="3,2"/>
+          <circle cx="144" cy="96" r="3.5" fill="#111827"/>
+          <circle cx="178" cy="80" r="4.5" fill="#111827"/>
+          <circle cx="242" cy="96" r="4.5" fill="#ffffff" stroke="#111827" stroke-width="1.5"/>
+          ${lbl(144, 108, 'P', 'middle', 6.3)}
+          ${lbl(184, 72, 'L₁ (ATTRACT)', 'start', 6.0)}
+          ${lbl(246, 86, 'L₂ (REJECT)', 'start', 6.0)}
+          ${lbl(144, 34, 'CRITICAL ISODAPANE (ΔT = ΔL)', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 265B: LABOUR SITE INSIDE vs OUTSIDE CRITICAL RING', 'middle', 6.3)}
+        `);
+
+        case '266': return s === 0 ? wrap(`
+          ${axes(42, 154, 308, 24, 'DISTANCE FROM TRANSPORT CORE (P → L)', 'UNIT COST ($)')}
+          <line x1="48" y1="138" x2="296" y2="60" stroke="#111827" stroke-width="1.5" stroke-dasharray="5,3"/>
+          <line x1="48" y1="68" x2="296" y2="140" stroke="#111827" stroke-width="1.4" stroke-dasharray="2,2"/>
+          <path d="M 48,58 Q 168,118 296,52" fill="none" stroke="#111827" stroke-width="2.0"/>
+          <circle cx="170" cy="87" r="4" fill="#111827"/>
+          <line x1="170" y1="87" x2="170" y2="154" stroke="#111827" stroke-width="1" stroke-dasharray="3,2"/>
+          ${lbl(266, 62, 'TRANSPORT ↑', 'end', 6.0)} ${lbl(268, 134, 'LABOUR ↓', 'end', 6.0)}
+          ${lbl(170, 76, 'MIN TOTAL COST (L*)', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 266A: LABOUR vs TRANSPORT COST MINIMISATION', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(24, 36, 122, 46, 'HIGH LABOUR COEFF.', 'Textiles · Garments · Shoes', 'url(#inkHatch)')}
+          ${box(194, 36, 122, 46, 'LOW LABOUR COEFF.', 'Steel · Cement · Refining', 'url(#inkDots)')}
+          ${box(24, 114, 122, 38, 'SHIFTS TO CHEAP LABOUR', 'Deviates from P → L')}
+          ${box(194, 114, 122, 38, 'STAYS AT TRANSPORT P', 'Raw Material / Market')}
+          ${arr(85, 82, 85, 114)} ${arr(255, 82, 255, 114)}
+          ${lbl(170, 189, 'FIG 266B: LABOUR COEFFICIENT & LOCATION SHIFT', 'middle', 6.4)}
+        `);
+
+        case '267': return s === 0 ? wrap(`
+          <circle cx="136" cy="96" r="48" fill="none" stroke="#111827" stroke-width="1.4"/>
+          <circle cx="204" cy="96" r="48" fill="none" stroke="#111827" stroke-width="1.4"/>
+          <circle cx="170" cy="68" r="44" fill="none" stroke="#111827" stroke-width="1.4"/>
+          <circle cx="170" cy="88" r="14" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.6"/>
+          ${lbl(108, 108, 'FIRM A', 'middle', 6.1)} ${lbl(232, 108, 'FIRM B', 'middle', 6.1)} ${lbl(170, 36, 'FIRM C', 'middle', 6.1)}
+          ${arr(258, 146, 182, 96)} ${lbl(266, 156, 'AGGLOMERATION ZONE', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 267A: OVERLAPPING CRITICAL ISODAPANES', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 154, 308, 24, 'INDUSTRIAL CLUSTER SIZE', 'AVERAGE UNIT COST')}
+          <path d="M 52,50 Q 170,158 296,46" fill="none" stroke="#111827" stroke-width="2.0"/>
+          <line x1="170" y1="102" x2="170" y2="154" stroke="#111827" stroke-width="1.1" stroke-dasharray="3,2"/>
+          ${lbl(108, 116, 'AGGLOMERATION', 'middle', 6.1)} ${lbl(108, 126, '(Economies ↓ Cost)', 'middle', 5.7)}
+          ${lbl(236, 116, 'DEGLOMERATION', 'middle', 6.1)} ${lbl(236, 126, '(Congestion ↑ Cost)', 'middle', 5.7)}
+          ${lbl(170, 92, 'OPTIMAL SCALE', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 267B: AGGLOMERATION TO DEGLOMERATION U-CURVE', 'middle', 6.4)}
+        `);
+
+        case '268': return s === 0 ? wrap(`
+          <ellipse cx="170" cy="136" rx="86" ry="22" fill="url(#inkDots)" stroke="#111827" stroke-width="1.3"/>
+          <polygon points="170,38 84,136 256,136" fill="url(#inkHatch)" fill-opacity="0.45" stroke="#111827" stroke-width="1.6"/>
+          <line x1="170" y1="38" x2="170" y2="136" stroke="#111827" stroke-width="1.1" stroke-dasharray="3,2"/>
+          ${lbl(170, 28, 'PEAK DEMAND AT FACTORY (P)', 'middle', 6.3)}
+          ${lbl(72, 148, 'Q = 0', 'middle', 6.0)} ${lbl(268, 148, 'Q = 0', 'middle', 6.0)}
+          ${lbl(170, 168, 'DEMAND CONE ROTATED 360° → CIRCULAR MARKET', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 268A: LÖSCH SPATIAL DEMAND CONE (1940)', 'middle', 6.4)}
+        `) : wrap(`
+          ${hex(170, 96, 30, 'url(#inkHatch)', 1.6)}
+          ${hex(170, 44, 30, '#ffffff', 1.2)}
+          ${hex(170, 148, 30, '#ffffff', 1.2)}
+          ${hex(125, 70, 30, 'url(#inkDots)', 1.2)}
+          ${hex(215, 70, 30, 'url(#inkDots)', 1.2)}
+          ${hex(125, 122, 30, '#ffffff', 1.2)}
+          ${hex(215, 122, 30, '#ffffff', 1.2)}
+          ${[[170,96],[170,44],[170,148],[125,70],[215,70],[125,122],[215,122]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.6" fill="#111827"/>`).join('')}
+          ${lbl(170, 189, 'FIG 268B: LÖSCH SPACE-FILLING HEXAGONAL MARKET AREAS', 'middle', 6.3)}
+        `);
+
+        case '269': return s === 0 ? wrap(`
+          <line x1="36" y1="68" x2="304" y2="68" stroke="#111827" stroke-width="1.8"/>
+          <circle cx="103" cy="68" r="5" fill="#111827"/> <circle cx="237" cy="68" r="5" fill="#ffffff" stroke="#111827" stroke-width="1.6"/>
+          ${lbl(103, 56, 'A (25%)', 'middle', 6.1)} ${lbl(237, 56, 'B (75%)', 'middle', 6.1)}
+          ${lbl(170, 40, 'STEP 1: SOCIALLY OPTIMAL QUARTILES', 'middle', 6.1)}
+          ${arr(114, 78, 152, 114)} ${arr(226, 78, 188, 114)}
+          <line x1="36" y1="132" x2="304" y2="132" stroke="#111827" stroke-width="1.8"/>
+          <circle cx="163" cy="132" r="5" fill="#111827"/> <circle cx="177" cy="132" r="5" fill="#ffffff" stroke="#111827" stroke-width="1.6"/>
+          ${lbl(170, 150, 'STEP 2: NASH EQUILIBRIUM AT MIDPOINT (50%)', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 269A: HOTELLING LINEAR MARKET CLUSTERING (1929)', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(26, 36, 134, 48, 'FIRM A CAPTIVE TURF', 'Left 50% of Consumers', 'url(#inkHatch)')}
+          ${box(180, 36, 134, 48, 'FIRM B CAPTIVE TURF', 'Right 50% of Consumers', 'url(#inkDots)')}
+          <line x1="170" y1="26" x2="170" y2="152" stroke="#111827" stroke-width="1.6" stroke-dasharray="4,2"/>
+          ${box(96, 108, 148, 40, 'MINIMUM DIFFERENTIATION', 'Back-to-Back Midpoint Lock')}
+          ${lbl(170, 189, 'FIG 269B: PRINCIPLE OF MINIMUM DIFFERENTIATION', 'middle', 6.4)}
+        `);
+
+        case '270': return s === 0 ? wrap(`
+          <circle cx="170" cy="96" r="64" fill="none" stroke="#111827" stroke-width="1.1" stroke-dasharray="4,2"/>
+          <circle cx="170" cy="96" r="40" fill="url(#inkDots)" fill-opacity="0.45" stroke="#111827" stroke-width="1.3"/>
+          <circle cx="170" cy="96" r="18" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.8"/>
+          ${lbl(170, 99, 'POLE', 'middle', 6.4)}
+          ${arr(188, 96, 228, 96)} ${arr(152, 96, 112, 96)} ${arr(170, 78, 170, 38)} ${arr(170, 114, 170, 154)}
+          ${lbl(266, 98, 'SPREAD', 'middle', 6.1)} ${lbl(74, 98, 'SPREAD', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 270A: PERROUX GROWTH POLE & SPREAD WAVES', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(22, 66, 94, 56, 'LAGGING PERIPHERY', 'Labour & Raw Outflow', 'url(#inkDots)')}
+          ${box(224, 66, 94, 56, 'GROWTH POLE', 'Propulsive Industry', 'url(#inkHatch)')}
+          ${curveArr('M 116,78 Q 170,42 224,78')}
+          ${curveArr('M 224,110 Q 170,146 116,110', '4,2')}
+          ${lbl(170, 52, 'BACKWASH EFFECT (Polarization)', 'middle', 6.1)}
+          ${lbl(170, 146, 'SPREAD / TRICKLE-DOWN EFFECT', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 270B: BACKWASH vs SPREAD DYNAMICS (MYRDAL/HIRSCHMAN)', 'middle', 6.2)}
+        `);
+
+        case '271': return s === 0 ? wrap(`
+          ${box(22, 34, 68, 112, 'STG 1', 'Local Nodes', '#ffffff')}
+          ${box(98, 34, 68, 112, 'STG 2', 'Primate Core', 'url(#inkHatch)')}
+          ${box(174, 34, 68, 112, 'STG 3', 'Sub-Cores', 'url(#inkDots)')}
+          ${box(250, 34, 68, 112, 'STG 4', 'Integrated', '#ffffff')}
+          <circle cx="56" cy="112" r="4" fill="#111827"/>
+          <circle cx="132" cy="112" r="9" fill="#111827"/>
+          <circle cx="208" cy="108" r="7" fill="#111827"/> <circle cx="192" cy="126" r="3.5" fill="#111827"/> <circle cx="224" cy="126" r="3.5" fill="#111827"/>
+          <circle cx="284" cy="106" r="5" fill="#111827"/> <circle cx="268" cy="126" r="4.5" fill="#111827"/> <circle cx="300" cy="126" r="4.5" fill="#111827"/>
+          <line x1="284" y1="106" x2="268" y2="126" stroke="#111827" stroke-width="1"/> <line x1="284" y1="106" x2="300" y2="126" stroke="#111827" stroke-width="1"/> <line x1="268" y1="126" x2="300" y2="126" stroke="#111827" stroke-width="1"/>
+          ${lbl(170, 189, 'FIG 271A: FRIEDMANN 4-STAGE CORE-PERIPHERY MODEL (1966)', 'middle', 6.3)}
+        `) : wrap(`
+          <circle cx="170" cy="96" r="64" fill="url(#inkDots)" stroke="#111827" stroke-width="1.3"/>
+          <circle cx="170" cy="96" r="28" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.8"/>
+          ${lbl(170, 99, 'CORE', 'middle', 6.8)}
+          ${lbl(170, 46, 'DEPENDENT PERIPHERY', 'middle', 6.1)}
+          ${arr(116, 96, 140, 96)} ${arr(224, 96, 200, 96)}
+          ${lbl(70, 98, 'RAW/LABOUR', 'middle', 5.8)} ${lbl(272, 98, 'CAPITAL/PROFIT', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 271B: UNEVEN CORE–PERIPHERY DEPENDENCY FLOWS', 'middle', 6.4)}
+        `);
+
+        case '272': return s === 0 ? wrap(`
+          <circle cx="170" cy="96" r="68" fill="url(#inkDots)" stroke="#111827" stroke-width="1.2"/>
+          <circle cx="170" cy="96" r="46" fill="#ffffff" stroke="#111827" stroke-width="1.4"/>
+          <circle cx="170" cy="96" r="24" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.8"/>
+          ${lbl(170, 99, 'CORE', 'middle', 6.6)}
+          ${lbl(170, 62, 'SEMI-PERIPHERY', 'middle', 6.1)}
+          ${lbl(170, 38, 'PERIPHERY', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 272A: WALLERSTEIN WORLD-SYSTEMS 3-TIER STRUCTURE', 'middle', 6.3)}
+        `) : wrap(`
+          ${box(22, 66, 86, 56, 'PERIPHERY', 'Low-Wage Raw', 'url(#inkDots)')}
+          ${box(127, 66, 86, 56, 'SEMI-PERIPHERY', 'Industrial Buffer', '#ffffff')}
+          ${box(232, 66, 86, 56, 'CORE STATES', 'High-Tech & Finance', 'url(#inkHatch)')}
+          ${arr(108, 82, 127, 82)} ${arr(213, 82, 232, 82)}
+          ${arr(232, 108, 213, 108, '4,2')} ${arr(127, 108, 108, 108, '4,2')}
+          ${lbl(170, 48, 'RAW COMMODITIES & SURPLUS VALUE →', 'middle', 6.0)}
+          ${lbl(170, 146, '← HIGH-VALUE CAPITAL GOODS & FDI', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 272B: UNEQUAL EXCHANGE IN WORLD-SYSTEMS THEORY', 'middle', 6.3)}
+        `);
+
+        case '273': return s === 0 ? wrap(`
+          ${axes(40, 154, 312, 24, 'TIME / MODERNIZATION', 'GDP PER CAPITA & OUTPUT')}
+          <path d="M 42,146 L 96,144 C 122,140 144,126 168,94 C 194,64 232,46 302,38" fill="none" stroke="#111827" stroke-width="2.0"/>
+          ${[96, 148, 198, 250].map(x => `<line x1="${x}" y1="30" x2="${x}" y2="154" stroke="#111827" stroke-width="0.8" stroke-dasharray="3,2"/>`).join('')}
+          ${lbl(68, 134, '1.TRAD', 'middle', 5.8)} ${lbl(122, 122, '2.PRE', 'middle', 5.8)} ${lbl(173, 74, '3.TAKE-OFF', 'middle', 6.0)} ${lbl(224, 52, '4.MATURE', 'middle', 5.8)} ${lbl(280, 32, '5.MASS', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 273A: ROSTOW 5 STAGES OF ECONOMIC GROWTH (1960)', 'middle', 6.3)}
+        `) : wrap(`
+          ${axes(42, 154, 308, 24, 'ROSTOW STAGES (1 → 5)', 'INVESTMENT (% OF GDP)')}
+          <rect x="54" y="132" width="38" height="22" fill="url(#inkDots)" stroke="#111827" stroke-width="1.1"/>
+          <rect x="104" y="116" width="38" height="38" fill="url(#inkDots)" stroke="#111827" stroke-width="1.1"/>
+          <rect x="154" y="80" width="38" height="74" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.6"/>
+          <rect x="204" y="58" width="38" height="96" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <rect x="254" y="66" width="38" height="88" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <line x1="42" y1="96" x2="306" y2="96" stroke="#111827" stroke-width="1.1" stroke-dasharray="4,2"/>
+          ${lbl(266, 90, '>10% TAKE-OFF LINE', 'end', 5.9)}
+          ${lbl(170, 189, 'FIG 273B: CAPITAL INVESTMENT THRESHOLD AT TAKE-OFF', 'middle', 6.4)}
+        `);
+
+        case '274': return s === 0 ? wrap(`
+          ${box(122, 72, 96, 44, 'CORE FIRMS', 'Anchor & Rivals', 'url(#inkHatch)')}
+          ${box(20, 24, 92, 34, 'SKILLED LABOUR', 'Talent Pool', '#ffffff')}
+          ${box(228, 24, 92, 34, 'SUPPLIERS', 'JIT Components', 'url(#inkDots)')}
+          ${box(20, 132, 92, 34, 'INFRASTRUCTURE', 'Power · Ports', '#ffffff')}
+          ${box(228, 132, 92, 34, 'R&D / SPILLOVERS', 'Universities', 'url(#inkDots)')}
+          ${arr(96, 58, 136, 72)} ${arr(244, 58, 204, 72)} ${arr(96, 132, 136, 116)} ${arr(244, 132, 204, 116)}
+          ${lbl(170, 189, 'FIG 274A: MARSHALLIAN INDUSTRIAL CLUSTER ECOSYSTEM', 'middle', 6.4)}
+        `) : wrap(`
+          <polygon points="170,26 270,94 170,162 70,94" fill="none" stroke="#111827" stroke-width="1.6"/>
+          <line x1="170" y1="26" x2="170" y2="162" stroke="#111827" stroke-width="0.9" stroke-dasharray="3,2"/>
+          <line x1="70" y1="94" x2="270" y2="94" stroke="#111827" stroke-width="0.9" stroke-dasharray="3,2"/>
+          ${box(120, 20, 100, 24, 'FIRM RIVALRY', '', '#ffffff')}
+          ${box(14, 82, 86, 24, 'FACTOR INPUTS', '', 'url(#inkDots)')}
+          ${box(240, 82, 86, 24, 'DEMAND COND.', '', 'url(#inkDots)')}
+          ${box(112, 146, 116, 24, 'RELATED SUPPLIERS', '', 'url(#inkHatch)')}
+          ${lbl(170, 189, 'FIG 274B: PORTER COMPETITIVE CLUSTER DIAMOND', 'middle', 6.4)}
+        `);
+
+        case '275': return s === 0 ? wrap(`
+          ${box(14, 62, 68, 56, 'RAW INPUTS', 'Minerals / Agri', 'url(#inkDots)')}
+          ${box(96, 62, 68, 56, 'R&D & PARTS', 'Chips / Design', 'url(#inkHatch)')}
+          ${box(178, 62, 68, 56, 'ASSEMBLY', 'Global Factories', '#ffffff')}
+          ${box(260, 62, 68, 56, 'MARKETS', 'Global Retail', 'url(#inkDots)')}
+          ${arr(82, 90, 96, 90)} ${arr(164, 90, 178, 90)} ${arr(246, 90, 260, 90)}
+          ${lbl(170, 42, 'CROSS-BORDER VERTICAL SPECIALISATION (GPN)', 'middle', 6.1)}
+          ${lbl(170, 144, 'COORDINATED BY LEAD MNCs & CONTAINER LOGISTICS', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 275A: GLOBAL PRODUCTION NETWORK VALUE CHAIN', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(22, 26, 78, 30, 'USA / EU', 'IP & Design', 'url(#inkHatch)')}
+          ${box(22, 76, 78, 30, 'TAIWAN / KR', 'Chips & OLED', '#ffffff')}
+          ${box(22, 126, 78, 30, 'CHILE / AUS', 'Lithium / Ore', 'url(#inkDots)')}
+          ${box(144, 72, 74, 42, 'ASSEMBLY HUB', 'China / India / VN', 'url(#inkHatch)')}
+          ${box(248, 72, 74, 42, 'WORLD MARKET', 'Air & Sea Freight', '#ffffff')}
+          ${arr(100, 41, 144, 82)} ${arr(100, 91, 144, 93)} ${arr(100, 141, 144, 104)} ${arr(218, 93, 248, 93)}
+          ${lbl(170, 189, 'FIG 275B: MULTI-COUNTRY COMPONENT CONVERGENCE', 'middle', 6.4)}
+        `);
+
+        case '276': return s === 0 ? wrap(`
+          <circle cx="72" cy="84" r="28" fill="url(#inkDots)" stroke="#111827" stroke-width="1.5"/>
+          <circle cx="170" cy="54" r="26" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.5"/>
+          <circle cx="268" cy="96" r="30" fill="#ffffff" stroke="#111827" stroke-width="1.6"/>
+          ${lbl(72, 87, 'N. AMERICA', 'middle', 6.0)} ${lbl(170, 57, 'EUROPE', 'middle', 6.1)} ${lbl(268, 99, 'EAST ASIA', 'middle', 6.1)}
+          ${curveArr('M 98,70 Q 124,52 144,54')}
+          ${curveArr('M 196,58 Q 236,64 246,74')}
+          ${curveArr('M 238,106 Q 168,144 96,104')}
+          ${lbl(170, 146, 'TRANSPACIFIC · SUEZ · MALACCA CORRIDORS', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 276A: TRIADIC INTERNATIONAL TRADE NETWORK', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 152, 308, 28, 'TRADING ECONOMIES', 'EXPORTS vs IMPORTS ($B)')}
+          <rect x="64" y="54" width="32" height="98" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          <rect x="100" y="92" width="32" height="60" fill="url(#inkDots)" stroke="#111827" stroke-width="1.2"/>
+          <rect x="188" y="88" width="32" height="64" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          <rect x="224" y="48" width="32" height="104" fill="url(#inkDots)" stroke="#111827" stroke-width="1.2"/>
+          ${lbl(98, 44, 'TRADE SURPLUS (X > M)', 'middle', 6.0)}
+          ${lbl(222, 40, 'TRADE DEFICIT (M > X)', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 276B: BALANCE OF TRADE (SURPLUS vs DEFICIT)', 'middle', 6.4)}
+        `);
+
+        case '277': return s === 0 ? wrap(`
+          <circle cx="170" cy="96" r="14" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.8"/>
+          ${[[72,46],[268,46],[62,140],[278,140],[170,30],[170,160]].map(([x,y]) =>
+            `<line x1="170" y1="96" x2="${x}" y2="${y}" stroke="#111827" stroke-width="1.4"/>` +
+            `<circle cx="${x}" cy="${y}" r="6" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>`
+          ).join('')}
+          ${lbl(170, 99, 'HUB', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 277A: HUB-AND-SPOKE TRANSPORT NETWORK (e = v − 1)', 'middle', 6.3)}
+        `) : wrap(`
+          ${[[72,54],[170,42],[268,54],[88,136],[252,136]].map(([x,y], i) => `<circle cx="${x}" cy="${y}" r="6.5" fill="${i===1?'url(#inkHatch)':'#ffffff'}" stroke="#111827" stroke-width="1.4"/>`).join('')}
+          <line x1="78" y1="54" x2="163" y2="42" stroke="#111827" stroke-width="1.3"/>
+          <line x1="177" y1="42" x2="262" y2="54" stroke="#111827" stroke-width="1.3"/>
+          <line x1="72" y1="60" x2="88" y2="130" stroke="#111827" stroke-width="1.3"/>
+          <line x1="268" y1="60" x2="252" y2="130" stroke="#111827" stroke-width="1.3"/>
+          <line x1="94" y1="136" x2="246" y2="136" stroke="#111827" stroke-width="1.3"/>
+          <line x1="170" y1="48" x2="92" y2="132" stroke="#111827" stroke-width="1.1" stroke-dasharray="4,2"/>
+          <line x1="170" y1="48" x2="248" y2="132" stroke="#111827" stroke-width="1.1" stroke-dasharray="4,2"/>
+          ${lbl(170, 156, 'VERTICES (v = 5) · EDGES (e = 7) · CIRCUITS (μ = 3)', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 277B: GRAPH THEORY CIRCUIT & MESH TOPOLOGY', 'middle', 6.4)}
+        `);
+
+        case '278': return s === 0 ? wrap(`
+          ${box(18, 34, 94, 112, '', '', '#ffffff')}
+          ${box(123, 34, 94, 112, '', '', '#ffffff')}
+          ${box(228, 34, 94, 112, '', '', '#ffffff')}
+          <line x1="40" y1="120" x2="65" y2="62" stroke="#111827" stroke-width="1.3"/> <line x1="65" y1="62" x2="90" y2="120" stroke="#111827" stroke-width="1.3"/>
+          <line x1="145" y1="120" x2="170" y2="62" stroke="#111827" stroke-width="1.3"/> <line x1="170" y1="62" x2="195" y2="120" stroke="#111827" stroke-width="1.3"/> <line x1="145" y1="120" x2="195" y2="120" stroke="#111827" stroke-width="1.3"/>
+          <line x1="250" y1="120" x2="275" y2="62" stroke="#111827" stroke-width="1.3"/> <line x1="275" y1="62" x2="300" y2="120" stroke="#111827" stroke-width="1.3"/> <line x1="250" y1="120" x2="300" y2="120" stroke="#111827" stroke-width="1.3"/> <line x1="250" y1="62" x2="300" y2="62" stroke="#111827" stroke-width="1.2"/> <line x1="250" y1="62" x2="300" y2="120" stroke="#111827" stroke-width="1.1"/>
+          ${lbl(65, 160, 'SPARSE (β < 1)', 'middle', 6.2)} ${lbl(170, 160, 'CIRCUIT (β = 1)', 'middle', 6.2)} ${lbl(275, 160, 'DENSE (β > 1.5)', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 278A: SPARSE TREE TO DENSE TRANSPORT MESH', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(24, 30, 90, 56, 'BETA (β)', 'β = e / v', 'url(#inkDots)')}
+          ${box(125, 30, 90, 56, 'GAMMA (γ)', 'e / 3(v − 2)', 'url(#inkHatch)')}
+          ${box(226, 30, 90, 56, 'ALPHA (α)', '(e−v+p)/(2v−5)', '#ffffff')}
+          ${axes(42, 156, 308, 102, 'NETWORK MATURITY', 'INDEX')}
+          <path d="M 46,150 C 120,144 200,124 300,108" fill="none" stroke="#111827" stroke-width="1.8"/>
+          ${lbl(244, 126, 'γ → 1.0 (100% CONNECTED)', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 278B: KANSKY NETWORK CONNECTIVITY INDICES', 'middle', 6.4)}
+        `);
+
+        case '279': return s === 0 ? wrap(`
+          <path d="M 170,32 C 194,68 256,74 282,96 C 256,118 194,124 170,160 C 146,124 84,118 58,96 C 84,74 146,68 170,32 Z" fill="url(#inkDots)" fill-opacity="0.45" stroke="#111827" stroke-width="1.3"/>
+          <path d="M 170,56 C 186,78 226,82 244,96 C 226,110 186,114 170,136 C 154,114 114,110 96,96 C 114,82 154,78 170,56 Z" fill="url(#inkHatch)" fill-opacity="0.5" stroke="#111827" stroke-width="1.5"/>
+          <line x1="48" y1="96" x2="292" y2="96" stroke="#111827" stroke-width="1.6"/>
+          <line x1="170" y1="26" x2="170" y2="166" stroke="#111827" stroke-width="1.6"/>
+          <circle cx="170" cy="96" r="5" fill="#111827"/>
+          ${lbl(276, 86, '60 MIN', 'middle', 5.8)} ${lbl(224, 86, '30 MIN', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 279A: STAR-WARPED ISOCHRONE ACCESSIBILITY RINGS', 'middle', 6.3)}
+        `) : wrap(`
+          ${axes(42, 154, 308, 24, 'HAUL DISTANCE (km)', 'TOTAL TRANSPORT COST')}
+          <line x1="44" y1="138" x2="210" y2="34" stroke="#111827" stroke-width="1.6"/>
+          <line x1="44" y1="112" x2="286" y2="54" stroke="#111827" stroke-width="1.6" stroke-dasharray="5,3"/>
+          <line x1="44" y1="88" x2="304" y2="70" stroke="#111827" stroke-width="1.8"/>
+          ${lbl(154, 52, 'ROAD (Short)', 'middle', 6.0)}
+          ${lbl(246, 56, 'RAIL (Med)', 'middle', 6.0)}
+          ${lbl(284, 82, 'SHIP (Long)', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 279B: DISTANCE–COST MODAL CROSSOVER MODEL', 'middle', 6.4)}
+        `);
+
+        case '280': return s === 0 ? wrap(`
+          <circle cx="76" cy="96" r="34" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.6"/>
+          <circle cx="264" cy="96" r="28" fill="url(#inkDots)" stroke="#111827" stroke-width="1.6"/>
+          ${lbl(76, 94, 'ECONOMY i', 'middle', 6.3)} ${lbl(76, 105, '(GDPᵢ)', 'middle', 6.0)}
+          ${lbl(264, 94, 'ECONOMY j', 'middle', 6.3)} ${lbl(264, 105, '(GDPⱼ)', 'middle', 6.0)}
+          <path d="M 112,86 L 234,86" stroke="#111827" stroke-width="2.6" marker-end="url(#inkArr)"/>
+          <path d="M 234,106 L 112,106" stroke="#111827" stroke-width="2.0" marker-end="url(#inkArr)"/>
+          ${lbl(173, 76, 'Tᵢⱼ = G · (GDPᵢ × GDPⱼ) / Dᵢⱼ^β', 'middle', 6.3)}
+          ${lbl(173, 126, 'DISTANCE FRICTION (Dᵢⱼ)', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 280A: TINBERGEN GRAVITY MODEL OF TRADE (1962)', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 154, 308, 24, 'GEOGRAPHIC DISTANCE (Dᵢⱼ)', 'BILATERAL TRADE FLOW (Tᵢⱼ)')}
+          <path d="M 50,34 C 76,94 128,130 298,148" fill="none" stroke="#111827" stroke-width="2.0"/>
+          <path d="M 50,58 C 86,108 148,136 298,150" fill="none" stroke="#111827" stroke-width="1.4" stroke-dasharray="5,3"/>
+          ${lbl(132, 76, 'HIGH GDP PAIR (Large Mass)', 'start', 6.0)}
+          ${lbl(154, 114, 'SMALLER GDP PAIR', 'start', 5.9)}
+          ${lbl(170, 189, 'FIG 280B: INVERSE-DISTANCE TRADE DECAY CURVE', 'middle', 6.4)}
+        `);
+
+        default: return wrap(lbl(170, 100, 'Economic Geography Diagram'));
+      }
+    }
+    
+
+    // =========================================================================
+    // THREE.JS SCENE, CAMERA, ORBIT CONTROLS & BEACON
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const labelsLayer = document.getElementById('labels-layer');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(44, container.clientWidth / Math.max(container.clientHeight, 1), 0.1, 200);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.insertBefore(renderer.domElement, container.firstChild);
+
+    // Lighting
+    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+    const sunLight = new THREE.DirectionalLight(0xfff7e6, 0.92);
+    sunLight.position.set(12, 18, 14);
+    sunLight.castShadow = true;
+    scene.add(sunLight);
+    const fillLight = new THREE.DirectionalLight(0x90caf9, 0.42);
+    fillLight.position.set(-12, 8, -10);
+    scene.add(fillLight);
+
+    // Ground grid (subtle warm grid matching Unit 1 & 2)
+    const gridHelper = new THREE.GridHelper(24, 24, 0xcabca6, 0xe3d8c6);
+    gridHelper.position.y = -3.22;
+    scene.add(gridHelper);
+
+    const modelGroup = new THREE.Group();
+    const processActorsGroup = new THREE.Group();
+    scene.add(modelGroup);
+    scene.add(processActorsGroup);
+
+    // Pulsing 3D Beacon for clicked feature pins
+    const beaconGroup = new THREE.Group();
+    beaconGroup.visible = false;
+    const beaconSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0x6BAF5D })
+    );
+    const beaconRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.24, 0.34, 28),
+      new THREE.MeshBasicMaterial({ color: 0x6BAF5D, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+    );
+    beaconRing.rotation.x = -Math.PI / 2;
+    beaconGroup.add(beaconSphere, beaconRing);
+    scene.add(beaconGroup);
+
+    
+    // =========================================================================
+    // 22 DEDICATED ANIMATED 3D ECONOMIC GEOGRAPHY BUILDERS (44 VIEWS)
+    // =========================================================================
+    function makeEconMat(color, opts={}) {
+      return new THREE.MeshStandardMaterial({
+        color, roughness: opts.roughness ?? 0.48, metalness: opts.metalness ?? 0.1,
+        transparent: !!opts.transparent, opacity: opts.opacity ?? 1, side: opts.double ? THREE.DoubleSide : THREE.FrontSide
+      });
+    }
+
+    function addBaseSlab(w=13, h=0.6, d=5.6, y=-2.45, col=0xe7dec8) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), makeEconMat(col, { roughness: 0.84 }));
+      m.position.y = y; modelGroup.add(m); return m;
+    }
+
+    function addFlowTube(pts, color=0x6baf5d, radius=0.09, count=6, speed=0.25) {
+      const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, radius, 8, false), makeEconMat(color, { transparent: true, opacity: 0.68 }));
+      modelGroup.add(tube);
+      for (let i = 0; i < count; i++) {
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.75, 10, 10), new THREE.MeshBasicMaterial({ color }));
+        bead.userData = { flowCurve: curve, offset: i / count, speed };
+        processActorsGroup.add(bead);
+      }
+      return curve;
+    }
+
+    function add3DCurve(fnY, xMin, xMax, color=0x2563eb, zPos=0, radius=0.11) {
+      const pts = [];
+      const span = Math.max(0.4, xMax - xMin);
+      for (let i = 0; i <= 40; i++) {
+        const u = i / 40;
+        pts.push(new THREE.Vector3(xMin + u * span, fnY(u), zPos));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      modelGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 44, radius, 8, false), makeEconMat(color)));
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.85, 12, 12), new THREE.MeshBasicMaterial({ color }));
+      bead.userData = { flowCurve: curve, offset: 0, speed: 0.24 };
+      processActorsGroup.add(bead);
+    }
+
+    function addHexPrism(x, z, radius, height, color, yBase=-2.15) {
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 6), makeEconMat(color));
+      mesh.position.set(x, yBase + height / 2, z);
+      modelGroup.add(mesh);
+      return mesh;
+    }
+
+    function addRing(x, y, z, innerR, outerR, color, opacity=0.72) {
+      const r = new THREE.Mesh(new THREE.RingGeometry(innerR, outerR, 48), makeEconMat(color, { transparent: true, opacity, double: true }));
+      r.rotation.x = -Math.PI / 2;
+      r.position.set(x, y, z);
+      modelGroup.add(r);
+      return r;
+    }
+
+    function buildEconScene(topic, sub, val) {
+      const p = Math.max(0.08, Math.min(1, val / 100));
+      const id = topic.id;
+      const s = sub || 0;
+
+      if (id === '259') {
+        addBaseSlab(13.0, 0.5, 5.4, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // 3-Sector Dynamic Employment Pillars (Primary ↓, Secondary arch, Tertiary ↑)
+          const hPrim = Math.max(0.45, 3.8 * (1 - 0.82 * p));
+          const hSec = Math.max(0.6, 0.9 + 2.8 * Math.sin(p * Math.PI));
+          const hTert = Math.max(0.55, 0.6 + 3.4 * p);
+          [[-4.0, hPrim, 0x22c55e], [0, hSec, 0xf59e0b], [4.0, hTert, 0x2563eb]].forEach(([x, h, col]) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(2.3, h, 2.2), makeEconMat(col));
+            b.position.set(x, -2.2 + h / 2, 0); modelGroup.add(b);
+          });
+          addFlowTube([[-4.0, -2.0 + hPrim, 1.2], [0, -1.8 + hSec, 1.2], [4.0, -2.0 + hTert, 1.2]], 0xef4444, 0.09, 8, 0.25);
+        } else {
+          // Clark-Fisher 3-Curve Employment Transition
+          add3DCurve((u) => 2.1 - 3.9 * Math.pow(u, 0.85), -5.4, -5.4 + 10.8 * p, 0x22c55e, 0.7);
+          add3DCurve((u) => -1.7 + 2.9 * Math.sin(u * Math.PI * 0.92), -5.4, -5.4 + 10.8 * p, 0xf59e0b, 0.0);
+          add3DCurve((u) => -1.9 + 4.0 * Math.pow(u, 1.25), -5.4, -5.4 + 10.8 * p, 0x2563eb, -0.7);
+        }
+      } else if (id === '260') {
+        addBaseSlab(13.0, 0.5, 5.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // 4-Tier Stepped Economic Hierarchy Stack
+          const tiers = [
+            { w: 9.2, h: 0.75, col: 0x22c55e },
+            { w: 7.4, h: 0.85, col: 0xf59e0b },
+            { w: 5.6, h: 0.95, col: 0x2563eb },
+            { w: 3.8 + 1.4 * p, h: 0.8 + 1.2 * p, col: 0x8b5cf6 }
+          ];
+          let yCur = -2.2;
+          tiers.forEach((t) => {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(t.w, t.h, 3.2), makeEconMat(t.col));
+            m.position.set(0, yCur + t.h / 2, 0); modelGroup.add(m);
+            yCur += t.h + 0.08;
+          });
+          const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.48), makeEconMat(0xeab308));
+          orb.position.set(0, yCur + 0.55, 0); orb.userData = { spinY: 1.5, pulse: true }; processActorsGroup.add(orb);
+        } else {
+          // Quaternary Knowledge Hub fed by University, Cloud, and Venture Capital nodes
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 2.2 + 1.2 * p, 8), makeEconMat(0x8b5cf6));
+          hub.position.set(0, -1.1 + 0.6 * p, 0); modelGroup.add(hub);
+          [[-4.2, 1.4, 0x2563eb], [4.2, 1.4, 0x22c55e], [0, -2.0, 0xf59e0b]].forEach(([x, z, col]) => {
+            const sat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 1.5), makeEconMat(col));
+            sat.position.set(x, -1.6, z); modelGroup.add(sat);
+            addFlowTube([[x, -0.9, z], [x * 0.4, 0.8, z * 0.4], [0, 0.5 + 0.6 * p, 0]], col, 0.08, 6, 0.28);
+          });
+        }
+      } else if (id === '261') {
+        addBaseSlab(12.8, 0.5, 5.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // 5-Sector Tapered Pyramid with Glowing Gold-Collar Quinary Apex
+          const cols = [0x22c55e, 0xf59e0b, 0x2563eb, 0x8b5cf6, 0xeab308];
+          cols.forEach((col, i) => {
+            const rBot = 3.8 - i * 0.68;
+            const rTop = Math.max(0.15, rBot - 0.62);
+            const h = 0.72 + (i === 4 ? 0.6 * p : 0);
+            const frust = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 4), makeEconMat(col));
+            frust.rotation.y = Math.PI / 4;
+            frust.position.set(0, -1.9 + i * 0.78 + (i === 4 ? 0.3 * p : 0), 0);
+            modelGroup.add(frust);
+          });
+          const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), makeEconMat(0xfef08a));
+          crown.position.set(0, 2.3 + 0.4 * p, 0); crown.userData = { spinY: 1.8, pulse: true }; processActorsGroup.add(crown);
+        } else {
+          // Quinary Command Tower radiating Directives to Global Branches
+          const tower = new THREE.Mesh(new THREE.BoxGeometry(1.6, 3.6 + 0.9 * p, 1.6), makeEconMat(0xeab308));
+          tower.position.set(0, -0.4 + 0.45 * p, 0); modelGroup.add(tower);
+          for (let i = 0; i < 6; i++) {
+            const ang = (i / 6) * Math.PI * 2;
+            const x = Math.cos(ang) * 4.4, z = Math.sin(ang) * 2.1;
+            const branch = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.0, 1.1), makeEconMat(i % 2 === 0 ? 0x2563eb : 0x8b5cf6));
+            branch.position.set(x, -1.7, z); modelGroup.add(branch);
+            addFlowTube([[0, 1.4 + 0.4 * p, 0], [x * 0.5, 1.6, z * 0.5], [x, -1.1, z]], 0xf59e0b, 0.07, 5, 0.3);
+          }
+        }
+      } else if (id === '262') {
+        addBaseSlab(13.2, 0.5, 5.4, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Extractive → Manufacturing → Service 3-Stage Value Chain
+          const mine = new THREE.Mesh(new THREE.ConeGeometry(1.6, 1.8, 6), makeEconMat(0x22c55e));
+          mine.position.set(-4.4, -1.3, 0); modelGroup.add(mine);
+          const fact = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.9, 2.2), makeEconMat(0xf59e0b));
+          fact.position.set(0, -1.25, 0); modelGroup.add(fact);
+          const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 1.6, 10), makeEconMat(0x475569));
+          stack.position.set(0.6, 0.3, -0.4); modelGroup.add(stack);
+          const hq = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.6 + 1.4 * p, 1.8), makeEconMat(0x2563eb));
+          hq.position.set(4.4, -0.9 + 0.7 * p, 0); modelGroup.add(hq);
+          addFlowTube([[-3.4, -1.0, 0.8], [-1.2, -0.4, 0.8]], 0x22c55e, 0.09, 5, 0.28);
+          addFlowTube([[1.2, -0.4, 0.8], [3.5, 0.2 + 0.6 * p, 0.8]], 0xf59e0b, 0.09, 5, 0.28);
+        } else {
+          // Stan Shih Smile Curve of Value Added (High R&D & Branding, Low Assembly)
+          add3DCurve((u) => 2.0 - 3.2 * Math.sin(u * Math.PI) * (0.55 + 0.45 * p), -5.4, 5.4, 0x2563eb, 0.2, 0.14);
+          [[-4.8, 1.6, 0x8b5cf6], [0, -1.2 * (0.55 + 0.45 * p) + 0.6, 0xf59e0b], [4.8, 1.6, 0x22c55e]].forEach(([x, y, col]) => {
+            const pNode = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), makeEconMat(col));
+            pNode.position.set(x, y, 0.2); pNode.userData = { pulse: true }; processActorsGroup.add(pNode);
+          });
+        }
+      } else if (id === '263') {
+        addBaseSlab(13.0, 0.5, 5.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Weber 3-Factor Cost Minimization (Transport Core, Labour Pull, Agglomeration Cluster)
+          const tNode = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 1.6, 16), makeEconMat(0x2563eb));
+          tNode.position.set(-3.8, -1.4, 0.6); modelGroup.add(tNode);
+          const lNode = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.1, 1.4, 16), makeEconMat(0xef4444));
+          lNode.position.set(3.8, -1.5, 0.6); modelGroup.add(lNode);
+          const aNode = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.4, 1.8, 16), makeEconMat(0x22c55e));
+          aNode.position.set(0, -1.3, -1.8); modelGroup.add(aNode);
+          const px = -3.8 + 7.6 * p * 0.65;
+          const pz = 0.6 - 2.0 * Math.sin(p * Math.PI);
+          const plant = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.5, 1.3), makeEconMat(0xf59e0b));
+          plant.position.set(px, -1.4, pz); modelGroup.add(plant);
+          addFlowTube([[-3.8, -0.5, 0.6], [px, -0.4, pz]], 0x2563eb, 0.08, 5, 0.25);
+          addFlowTube([[3.8, -0.7, 0.6], [px, -0.4, pz]], 0xef4444, 0.08, 5, 0.25);
+          addFlowTube([[0, -0.3, -1.8], [px, -0.4, pz]], 0x22c55e, 0.08, 5, 0.25);
+        } else {
+          // Material Index (MI) Linear Slider: Raw Material (MI>1) ↔ Market (MI<1)
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.22, 0.7), makeEconMat(0x475569));
+          rail.position.set(0, -1.4, 0); modelGroup.add(rail);
+          const raw = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.2, 6), makeEconMat(0x1e293b));
+          raw.position.set(-4.8, -1.1, 0); modelGroup.add(raw);
+          const mkt = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.2, 1.7), makeEconMat(0x2563eb));
+          mkt.position.set(4.8, -1.1, 0); modelGroup.add(mkt);
+          const plantX = -4.2 + 8.4 * p;
+          const fac = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.7, 1.4), makeEconMat(0xef4444));
+          fac.position.set(plantX, -0.4, 0); modelGroup.add(fac);
+          addFlowTube([[-4.6, -0.2, 0.9], [plantX, 0.3, 0.9], [4.6, -0.2, 0.9]], 0xf59e0b, 0.08, 8, 0.28);
+        }
+      } else if (id === '264') {
+        addBaseSlab(13.0, 0.5, 6.4, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Weber Locational Triangle (R1, R2, M) with Moving Equilibrium Plant P
+          const r1 = [-4.2, -1.8, 1.8], r2 = [4.2, -1.8, 1.8], mkt = [0, -1.8, -2.2];
+          const px = (r1[0] * (1.2 - 0.6 * p) + r2[0] * (0.4 + 0.5 * p) + mkt[0] * 0.8) / (2.4 - 0.1 * p);
+          const pz = (r1[2] * (1.1 - 0.5 * p) + r2[2] * 0.7 + mkt[2] * (0.5 + 0.9 * p)) / (2.3 + 0.4 * p);
+          [[r1, 0x1e293b], [r2, 0xb45309], [mkt, 0x2563eb]].forEach(([pt, col]) => {
+            const v = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 1.5, 14), makeEconMat(col));
+            v.position.set(pt[0], -1.45, pt[2]); modelGroup.add(v);
+            addFlowTube([[pt[0], -0.7, pt[2]], [px, -0.4, pz]], col, 0.08, 5, 0.26);
+          });
+          const plant = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.6, 1.2), makeEconMat(0xef4444));
+          plant.position.set(px, -1.4, pz); modelGroup.add(plant);
+        } else {
+          // Varignon Mechanical Frame with Hanging Tonnage Weights
+          const table = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.25, 5.0), makeEconMat(0xd6c4a8));
+          table.position.set(0, 0.2, 0); modelGroup.add(table);
+          const corners = [[-4.4, 2.0, 0x1e293b, 0.9 + 0.8 * p], [4.4, 2.0, 0xb45309, 1.1], [0, -2.2, 0x2563eb, 1.4 - 0.5 * p]];
+          const kx = -1.2 * p + 0.4, kz = 0.6 * p - 0.2;
+          corners.forEach(([x, z, col, wt]) => {
+            const pulley = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.08, 8, 18), makeEconMat(0x475569));
+            pulley.position.set(x, 0.45, z); modelGroup.add(pulley);
+            const weight = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, wt, 12), makeEconMat(col));
+            weight.position.set(x, -0.9 - wt / 2, z); modelGroup.add(weight);
+            addFlowTube([[kx, 0.5, kz], [x, 0.5, z], [x, -0.9, z]], col, 0.06, 4, 0.2);
+          });
+          const knot = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 16), makeEconMat(0xef4444));
+          knot.position.set(kx, 0.52, kz); knot.userData = { pulse: true }; processActorsGroup.add(knot);
+        }
+      } else if (id === '265') {
+        addBaseSlab(13.0, 0.5, 6.4, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Concentric 3D Isodapane Cost Contours rising around P
+          const core = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.4, 16), makeEconMat(0xf59e0b));
+          core.position.set(0, -1.5, 0); modelGroup.add(core);
+          [1.2, 2.1, 3.0, 3.9].forEach((r, idx) => {
+            const isCrit = idx === 2;
+            const ring = new THREE.Mesh(
+              new THREE.TorusGeometry(r * (0.75 + 0.25 * p), isCrit ? 0.14 : 0.07, 10, 48),
+              makeEconMat(isCrit ? 0xef4444 : 0x2563eb)
+            );
+            ring.rotation.x = Math.PI / 2;
+            ring.position.set(0, -2.0 + idx * 0.28, 0);
+            modelGroup.add(ring);
+          });
+          const sweep = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+          sweep.position.set(3.0 * (0.75 + 0.25 * p), -1.44, 0); sweep.userData = { pulse: true }; processActorsGroup.add(sweep);
+        } else {
+          // Critical Isodapane Threshold: Cheap Labour L1 (Inside = Attract) vs L2 (Outside = Reject)
+          const critR = 2.6 * (0.75 + 0.3 * p);
+          addRing(-0.6, -2.18, 0, critR - 0.18, critR, 0xef4444, 0.9);
+          addRing(-0.6, -2.2, 0, 0.1, critR - 0.18, 0x22c55e, 0.22);
+          const pSite = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.2, 0.9), makeEconMat(0xf59e0b));
+          pSite.position.set(-0.6, -1.6, 0); modelGroup.add(pSite);
+          const lIn = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.7, 14), makeEconMat(0x22c55e));
+          lIn.position.set(-0.6 + critR * 0.55, -1.35, 0.5); modelGroup.add(lIn);
+          const lOut = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.1, 14), makeEconMat(0x94a3b8));
+          lOut.position.set(4.2, -1.65, -0.6); modelGroup.add(lOut);
+          addFlowTube([[-0.6, -0.8, 0], [-0.6 + critR * 0.55, -0.4, 0.5]], 0x22c55e, 0.09, 6, 0.28);
+        }
+      } else if (id === '266') {
+        addBaseSlab(13.0, 0.5, 5.4, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // 3D Cost Trade-Off Curves: Rising Transport + Falling Labour = U-Shaped Total Cost
+          add3DCurve((u) => -1.7 + 3.2 * u, -5.2, -5.2 + 10.4 * p, 0x2563eb, 0.8);
+          add3DCurve((u) => 1.7 - 3.1 * u, -5.2, -5.2 + 10.4 * p, 0x22c55e, -0.8);
+          add3DCurve((u) => 1.4 - 2.4 * Math.sin(u * Math.PI), -5.2, -5.2 + 10.4 * p, 0xef4444, 0.0, 0.14);
+          const minPt = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 16), makeEconMat(0xf59e0b));
+          minPt.position.set(0, -1.0, 0); minPt.userData = { pulse: true }; processActorsGroup.add(minPt);
+        } else {
+          // High Labour Coefficient (Apparel → Cheap Labour) vs Low Labour Coefficient (Steel → Transport Core)
+          const core = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 2.2), makeEconMat(0x2563eb));
+          core.position.set(-4.2, -1.1, 0); modelGroup.add(core);
+          const cheap = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.6, 2.2), makeEconMat(0x22c55e));
+          cheap.position.set(4.2, -1.4, 0); modelGroup.add(cheap);
+          const apparel = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 1.6, 14), makeEconMat(0xf59e0b));
+          apparel.position.set(-2.2 + 5.6 * p, -1.4, 1.1); modelGroup.add(apparel);
+          const steel = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 1.9, 14), makeEconMat(0x475569));
+          steel.position.set(-3.4 + 0.8 * p, -1.25, -1.1); modelGroup.add(steel);
+          addFlowTube([[-4.0, -0.4, 1.1], [-2.2 + 5.6 * p, -0.4, 1.1], [4.0, -0.4, 1.1]], 0x22c55e, 0.08, 7, 0.28);
+        }
+      } else if (id === '267') {
+        addBaseSlab(13.0, 0.5, 6.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Overlapping Critical Isodapanes Pulling 3 Firms into Central Agglomeration Lens
+          const spread = 2.4 * (1 - 0.45 * p);
+          const pts = [[-spread, 0.9], [spread, 0.9], [0, -spread * 0.9]];
+          pts.forEach(([x, z]) => {
+            addRing(x, -2.18, z, 2.25, 2.4, 0x2563eb, 0.78);
+            const f = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.3, 0.85), makeEconMat(0xf59e0b));
+            f.position.set(x, -1.55, z); modelGroup.add(f);
+            addFlowTube([[x, -0.9, z], [0, -0.5, 0]], 0x22c55e, 0.07, 5, 0.26);
+          });
+          const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.95 + 0.45 * p, 1.1, 1.8 + 0.8 * p, 20), makeEconMat(0x22c55e));
+          lens.position.set(0, -1.3 + 0.4 * p, 0); modelGroup.add(lens);
+        } else {
+          // Congestion Spike Driving Deglomeration Outward to Suburban Satellites
+          const coreH = 2.2 + 1.6 * p;
+          const congested = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.6, coreH, 16), makeEconMat(0xef4444));
+          congested.position.set(0, -2.2 + coreH / 2, 0); modelGroup.add(congested);
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            const dist = 2.2 + 2.6 * p;
+            const sx = Math.cos(a) * dist, sz = Math.sin(a) * (dist * 0.55);
+            const sat = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.0, 0.85), makeEconMat(0xf59e0b));
+            sat.position.set(sx, -1.7, sz); modelGroup.add(sat);
+            addFlowTube([[0, -0.5, 0], [sx, -1.2, sz]], 0xef4444, 0.06, 4, 0.3);
+          }
+        }
+      } else if (id === '268') {
+        addBaseSlab(13.0, 0.5, 6.4, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Lösch Spatial Demand Cone (Peak Sales at Factory, Zero at Market Margin)
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(3.4 * (0.65 + 0.35 * p), 3.6 * (0.6 + 0.4 * p), 32), makeEconMat(0x2563eb, { transparent: true, opacity: 0.72 }));
+          cone.position.set(0, -2.2 + 1.8 * (0.6 + 0.4 * p), 0); modelGroup.add(cone);
+          addRing(0, -2.18, 0, 3.2 * (0.65 + 0.35 * p), 3.45 * (0.65 + 0.35 * p), 0xef4444, 0.85);
+          const fac = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.8, 12), makeEconMat(0xf59e0b));
+          fac.position.set(0, -2.2 + 3.6 * (0.6 + 0.4 * p), 0); fac.userData = { pulse: true }; processActorsGroup.add(fac);
+        } else {
+          // Space-Filling 7-Cell Hexagonal Honeycomb Market Lattice
+          const r = 1.38;
+          const dx = r * Math.sqrt(3), dz = r * 1.5;
+          const centers = [[0, 0, 0xf59e0b], [dx, 0, 0x22c55e], [-dx, 0, 0x22c55e], [dx/2, dz, 0x2563eb], [-dx/2, dz, 0x2563eb], [dx/2, -dz, 0x38bdf8], [-dx/2, -dz, 0x38bdf8]];
+          centers.forEach(([x, z, col], i) => {
+            const h = (i === 0 ? 1.5 : 0.75) * (0.55 + 0.45 * p);
+            addHexPrism(x, z, r * 0.94, h, col);
+          });
+          addFlowTube([[-dx, -1.1, 0], [0, -0.4, 0], [dx, -1.1, 0]], 0xf59e0b, 0.08, 6, 0.25);
+        }
+      } else if (id === '269') {
+        addBaseSlab(13.2, 0.5, 5.2, -2.5, 0xfde68a);
+        if (s === 0) {
+          // Linear Beach Market: Vendors A & B Converging from Quartiles (25%/75%) to Midpoint (50%)
+          const beach = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.28, 2.2), makeEconMat(0xf59e0b));
+          beach.position.set(0, -2.05, 0); modelGroup.add(beach);
+          const posA = -3.0 * (1 - p) - 0.55 * p;
+          const posB = 3.0 * (1 - p) + 0.55 * p;
+          const firmA = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.0, 1.2), makeEconMat(0x2563eb));
+          firmA.position.set(posA, -0.9, 0); modelGroup.add(firmA);
+          const firmB = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.0, 1.2), makeEconMat(0xef4444));
+          firmB.position.set(posB, -0.9, 0); modelGroup.add(firmB);
+          addFlowTube([[-4.8, -1.3, 1.2], [posA, -0.8, 1.2]], 0x2563eb, 0.07, 5, 0.26);
+          addFlowTube([[4.8, -1.3, 1.2], [posB, -0.8, 1.2]], 0xef4444, 0.07, 5, 0.26);
+        } else {
+          // Captive 50/50 Turf Slabs & Back-to-Back Minimum Differentiation Lock
+          const turfA = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.45, 3.0), makeEconMat(0x2563eb, { transparent: true, opacity: 0.65 }));
+          turfA.position.set(-2.9, -1.9, 0); modelGroup.add(turfA);
+          const turfB = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.45, 3.0), makeEconMat(0xef4444, { transparent: true, opacity: 0.65 }));
+          turfB.position.set(2.9, -1.9, 0); modelGroup.add(turfB);
+          const wall = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.2 * p + 0.5, 3.2), makeEconMat(0x22c55e));
+          wall.position.set(0, -2.0 + (3.2 * p + 0.5) / 2, 0); modelGroup.add(wall);
+          const aShop = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.8, 12), makeEconMat(0x1d4ed8));
+          aShop.position.set(-0.7, -0.9, 0); modelGroup.add(aShop);
+          const bShop = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.8, 12), makeEconMat(0xdc2626));
+          bShop.position.set(0.7, -0.9, 0); modelGroup.add(bShop);
+        }
+      } else if (id === '270') {
+        addBaseSlab(13.0, 0.5, 6.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Central Propulsive Growth Pole Radiating Spread Waves & Linked Ancillaries
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 2.8 + 1.0 * p, 16), makeEconMat(0xef4444));
+          pole.position.set(0, -0.8 + 0.5 * p, 0); modelGroup.add(pole);
+          [1.9, 3.1, 4.3].forEach((r, i) => addRing(0, -2.18 + i * 0.04, 0, r * (0.65 + 0.35 * p) - 0.12, r * (0.65 + 0.35 * p), 0x22c55e, 0.75 - i * 0.18));
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            const x = Math.cos(a) * 3.8, z = Math.sin(a) * 2.1;
+            const anc = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.8 + 0.8 * p, 0.85), makeEconMat(0xf59e0b));
+            anc.position.set(x, -1.8 + 0.4 * p, z); modelGroup.add(anc);
+            addFlowTube([[0, 0.2, 0], [x * 0.5, 0.6, z * 0.5], [x, -1.2, z]], 0x22c55e, 0.07, 5, 0.28);
+          }
+        } else {
+          // Backwash (Periphery → Pole) vs Spread (Pole → Periphery) Dual Arcs
+          const periph = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.2, 2.8), makeEconMat(0x94a3b8));
+          periph.position.set(-4.2, -1.6, 0); modelGroup.add(periph);
+          const pole = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6 + 1.1 * p, 2.8), makeEconMat(0xef4444));
+          pole.position.set(4.2, -0.9 + 0.55 * p, 0); modelGroup.add(pole);
+          addFlowTube([[-3.2, -0.6, 0.8], [0, 1.5, 0.8], [3.2, 0.5, 0.8]], 0x2563eb, 0.1, 8, 0.28);
+          addFlowTube([[3.2, -0.4, -0.8], [0, 0.6 + 0.9 * p, -0.8], [-3.2, -0.8, -0.8]], 0x22c55e, 0.1, 8, 0.24);
+        }
+      } else if (id === '271') {
+        addBaseSlab(13.2, 0.5, 6.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Friedmann 4-Stage Spatial Integration Panels
+          const xs = [-4.6, -1.5, 1.6, 4.6];
+          xs.forEach((cx, stg) => {
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.2, 4.2), makeEconMat(stg === 1 ? 0xfee2e2 : 0xf8fafc));
+            pad.position.set(cx, -2.1, 0); modelGroup.add(pad);
+            const hCore = (stg === 0 ? 0.7 : stg === 1 ? 2.8 : stg === 2 ? 2.2 : 1.8) * (0.55 + 0.45 * p);
+            const c = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, hCore, 12), makeEconMat(0xef4444));
+            c.position.set(cx, -2.0 + hCore / 2, 0); modelGroup.add(c);
+            if (stg >= 2) {
+              [[-0.7, 1.1], [0.7, -1.1]].forEach(([dx, dz]) => {
+                const subC = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, hCore * (stg === 3 ? 0.85 : 0.5), 10), makeEconMat(0xf59e0b));
+                subC.position.set(cx + dx, -2.0 + hCore * (stg === 3 ? 0.42 : 0.25), dz); modelGroup.add(subC);
+              });
+            }
+          });
+          addFlowTube([[-4.6, 0.6, 0], [4.6, 0.6, 0]], 0x22c55e, 0.08, 9, 0.25);
+        } else {
+          // Elevated Core Plateau Draining Surrounding Dependent Periphery Basin
+          const periph = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.8, 0.45, 32), makeEconMat(0x94a3b8));
+          periph.position.set(0, -2.0, 0); modelGroup.add(periph);
+          const core = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.0, 2.2 + 1.0 * p, 24), makeEconMat(0xef4444));
+          core.position.set(0, -1.1 + 0.5 * p, 0); modelGroup.add(core);
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            addFlowTube([[Math.cos(a) * 4.2, -1.6, Math.sin(a) * 2.2], [Math.cos(a) * 1.4, 0.4, Math.sin(a) * 0.8]], 0x22c55e, 0.07, 5, 0.28);
+          }
+        }
+      } else if (id === '272') {
+        addBaseSlab(13.0, 0.5, 6.4, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Wallerstein 3-Tier Concentric World-System Discs (Core, Semi-Periphery, Periphery)
+          const pDisc = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.7, 0.45, 36), makeEconMat(0x94a3b8));
+          pDisc.position.set(0, -2.0, 0); modelGroup.add(pDisc);
+          const spDisc = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 3.1, 1.15 + 0.4 * p, 32), makeEconMat(0xf59e0b));
+          spDisc.position.set(0, -1.6 + 0.2 * p, 0); modelGroup.add(spDisc);
+          const cDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.6, 2.2 + 0.9 * p, 28), makeEconMat(0x2563eb));
+          cDisc.position.set(0, -1.1 + 0.45 * p, 0); modelGroup.add(cDisc);
+          const globe = new THREE.Mesh(new THREE.IcosahedronGeometry(0.6, 1), makeEconMat(0x38bdf8));
+          globe.position.set(0, 1.2 + 0.5 * p, 0); globe.userData = { spinY: 1.2 }; processActorsGroup.add(globe);
+        } else {
+          // Linear Unequal Exchange Escalator: Periphery → Semi-Periphery → Core
+          [[-4.4, 1.1, 0x94a3b8], [0, 2.0, 0xf59e0b], [4.4, 3.1 + 0.8 * p, 0x2563eb]].forEach(([x, h, col]) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(2.3, h, 2.4), makeEconMat(col));
+            b.position.set(x, -2.2 + h / 2, 0); modelGroup.add(b);
+          });
+          addFlowTube([[-3.3, -1.2, 0.9], [0, 0.2, 0.9], [3.3, 1.2, 0.9]], 0xef4444, 0.1, 9, 0.3);
+          addFlowTube([[3.3, 0.4, -0.9], [0, -0.4, -0.9], [-3.3, -1.5, -0.9]], 0x22c55e, 0.08, 7, 0.22);
+        }
+      } else if (id === '273') {
+        addBaseSlab(13.2, 0.5, 5.4, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Rostow 5-Stage Ascending Modernization Steps + Take-Off Rocket Arc
+          const hs = [0.6, 1.2, 2.2, 3.1, 3.9];
+          const cols = [0x94a3b8, 0x38bdf8, 0xf59e0b, 0x2563eb, 0x22c55e];
+          hs.forEach((h, i) => {
+            const hh = h * (0.4 + 0.6 * p);
+            const step = new THREE.Mesh(new THREE.BoxGeometry(2.0, hh, 2.2), makeEconMat(cols[i]));
+            step.position.set(-4.6 + i * 2.3, -2.2 + hh / 2, 0); modelGroup.add(step);
+          });
+          addFlowTube([[-4.6, -1.3, 1.3], [-2.3, -0.8, 1.3], [0, 0.2, 1.3], [2.3, 1.1, 1.3], [4.6, 1.8, 1.3]], 0xef4444, 0.09, 10, 0.28);
+        } else {
+          // Capital Investment % of GDP Bar Chart Crossing the 10% Take-Off Plane
+          const inv = [0.7, 1.2, 2.6, 3.4, 3.0];
+          inv.forEach((h, i) => {
+            const hh = h * (0.5 + 0.5 * p);
+            const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, hh, 16), makeEconMat(i >= 2 ? 0x22c55e : 0x94a3b8));
+            cyl.position.set(-4.4 + i * 2.2, -2.2 + hh / 2, 0); modelGroup.add(cyl);
+          });
+          const plane = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.08, 2.8), makeEconMat(0xef4444, { transparent: true, opacity: 0.62 }));
+          plane.position.set(0, -0.6, 0); modelGroup.add(plane);
+        }
+      } else if (id === '274') {
+        addBaseSlab(13.0, 0.5, 6.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Marshallian Cluster Hub surrounded by Suppliers, Labour Pool, Infra, and R&D
+          const core = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2 + 0.9 * p, 2.2), makeEconMat(0x2563eb));
+          core.position.set(0, -1.1 + 0.45 * p, 0); modelGroup.add(core);
+          [[-3.8, 1.6, 0x22c55e], [3.8, 1.6, 0xf59e0b], [-3.8, -1.6, 0x64748b], [3.8, -1.6, 0x8b5cf6]].forEach(([x, z, col]) => {
+            const sat = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 1.4, 14), makeEconMat(col));
+            sat.position.set(x, -1.5, z); modelGroup.add(sat);
+            addFlowTube([[x, -0.7, z], [0, 0.3, 0]], col, 0.08, 5, 0.28);
+          });
+        } else {
+          // Porter Competitive Cluster Diamond (4 Interconnected Vertices)
+          const pts = [[0, 1.6, 0], [-4.2, -0.2, 0], [4.2, -0.2, 0], [0, -1.8, 0]];
+          const cols = [0xef4444, 0x2563eb, 0x22c55e, 0xf59e0b];
+          pts.forEach(([x, y, z], i) => {
+            const node = new THREE.Mesh(new THREE.OctahedronGeometry(0.65 * (0.75 + 0.3 * p)), makeEconMat(cols[i]));
+            node.position.set(x, y, z); node.userData = { spinY: 1.0 }; processActorsGroup.add(node);
+          });
+          addFlowTube([[0, 1.6, 0], [4.2, -0.2, 0], [0, -1.8, 0], [-4.2, -0.2, 0], [0, 1.6, 0]], 0x8b5cf6, 0.09, 12, 0.25);
+        }
+      } else if (id === '275') {
+        addBaseSlab(13.2, 0.5, 5.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // 4-Stage Transnational Global Production Network Pipeline
+          const stages = [[-4.6, 1.3, 0x22c55e], [-1.5, 2.3, 0x8b5cf6], [1.6, 1.8, 0xf59e0b], [4.6, 2.7 + 0.8 * p, 0x2563eb]];
+          stages.forEach(([x, h, col]) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(1.9, h, 2.0), makeEconMat(col));
+            b.position.set(x, -2.2 + h / 2, 0); modelGroup.add(b);
+          });
+          addFlowTube([[-4.6, -0.6, 1.2], [-1.5, 0.4, 1.2], [1.6, 0.0, 1.2], [4.6, 0.9, 1.2]], 0xf59e0b, 0.1, 10, 0.3);
+        } else {
+          // Multi-Country Component Convergence into Assembly Hub → Global Market
+          const sources = [[-4.8, 1.8, 0x8b5cf6], [-4.8, 0, 0x2563eb], [-4.8, -1.8, 0x22c55e]];
+          sources.forEach(([x, z, col]) => {
+            const sNode = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.3, 12), makeEconMat(col));
+            sNode.position.set(x, -1.55, z); modelGroup.add(sNode);
+            addFlowTube([[x, -0.8, z], [-1.8, -0.2, z * 0.4], [0.6, -0.6, 0]], col, 0.08, 6, 0.28);
+          });
+          const hub = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.0 + 0.8 * p, 2.2), makeEconMat(0xf59e0b));
+          hub.position.set(0.6, -1.2 + 0.4 * p, 0); modelGroup.add(hub);
+          const mkt = new THREE.Mesh(new THREE.SphereGeometry(1.05, 18, 18), makeEconMat(0x2563eb));
+          mkt.position.set(4.6, -1.1, 0); modelGroup.add(mkt);
+          addFlowTube([[1.6, -0.4, 0], [4.0, -0.6, 0]], 0xef4444, 0.11, 6, 0.32);
+        }
+      } else if (id === '276') {
+        addBaseSlab(13.2, 0.5, 6.2, -2.5, 0xdbeafe);
+        if (s === 0) {
+          // Triadic International Maritime Trade Network (N. America, Europe, East Asia)
+          const hubs = [[-4.2, 1.2, 0x2563eb, 1.15], [0, -1.8, 0x8b5cf6, 1.05], [4.2, 1.2, 0x22c55e, 1.25]];
+          hubs.forEach(([x, z, col, r]) => {
+            const h = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, 1.4 + 0.8 * p, 20), makeEconMat(col));
+            h.position.set(x, -1.5 + 0.4 * p, z); modelGroup.add(h);
+          });
+          addFlowTube([[-3.6, -0.4, 1.0], [-1.8, 0.9, -0.5], [-0.4, -0.4, -1.6]], 0x2563eb, 0.09, 7, 0.25);
+          addFlowTube([[0.4, -0.4, -1.6], [2.2, 0.9, -0.5], [3.6, -0.4, 1.0]], 0x22c55e, 0.09, 7, 0.28);
+          addFlowTube([[3.4, -0.3, 1.4], [0, 1.4, 2.0], [-3.4, -0.3, 1.4]], 0xf59e0b, 0.11, 9, 0.3);
+        } else {
+          // Trade Balance Comparison: Surplus Nation (X > M) vs Deficit Nation (M > X)
+          const bars = [
+            [-4.0, 3.2 * p + 0.6, 0x22c55e], [-2.2, 1.6 * p + 0.5, 0x2563eb],
+            [2.2, 1.5 * p + 0.5, 0x22c55e], [4.0, 3.4 * p + 0.6, 0xef4444]
+          ];
+          bars.forEach(([x, h, col]) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, h, 2.0), makeEconMat(col));
+            b.position.set(x, -2.2 + h / 2, 0); modelGroup.add(b);
+          });
+          const div = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.6, 2.8), makeEconMat(0x1e293b));
+          div.position.set(0, -0.4, 0); modelGroup.add(div);
+        }
+      } else if (id === '277') {
+        addBaseSlab(13.0, 0.5, 6.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Hub-and-Spoke Transport Network (1 Central Hub + 6 Spoke Cities)
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 2.0 + 0.8 * p, 16), makeEconMat(0xef4444));
+          hub.position.set(0, -1.2 + 0.4 * p, 0); modelGroup.add(hub);
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            const x = Math.cos(a) * 4.5, z = Math.sin(a) * 2.3;
+            const node = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 1.0, 12), makeEconMat(0x2563eb));
+            node.position.set(x, -1.7, z); modelGroup.add(node);
+            addFlowTube([[x, -1.1, z], [0, -0.2, 0]], 0x22c55e, 0.08, 5, 0.28);
+          }
+        } else {
+          // Graph Theory Circuit Mesh (5 Vertices, 7+ Edges forming Closed Loops)
+          const verts = [[-4.2, -1.4], [0, -2.0], [4.2, -1.4], [-3.2, 1.8], [3.2, 1.8]];
+          verts.forEach(([x, z], i) => {
+            const v = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), makeEconMat(i === 1 ? 0xef4444 : 0x2563eb));
+            v.position.set(x, -1.4, z); modelGroup.add(v);
+          });
+          const edges = [[0,1],[1,2],[0,3],[2,4],[3,4],[1,3],[1,4]];
+          const activeEdges = Math.max(4, Math.round(edges.length * p));
+          edges.slice(0, activeEdges).forEach(([a, b]) => {
+            addFlowTube([[verts[a][0], -1.4, verts[a][1]], [verts[b][0], -1.4, verts[b][1]]], 0x22c55e, 0.08, 4, 0.25);
+          });
+        }
+      } else if (id === '278') {
+        addBaseSlab(13.2, 0.5, 5.8, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // 3 Side-by-Side Network Density Grids: Sparse Tree → Circuit → Dense Planar Mesh
+          const panels = [-4.3, 0, 4.3];
+          panels.forEach((cx, pi) => {
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.22, 4.2), makeEconMat(0xf8fafc));
+            pad.position.set(cx, -2.1, 0); modelGroup.add(pad);
+            const pts = [[cx-1.0, -1.1], [cx+1.0, -1.1], [cx-1.0, 1.1], [cx+1.0, 1.1]];
+            pts.forEach(([x, z]) => {
+              const n = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.8 + 0.5 * p, 10), makeEconMat(0x2563eb));
+              n.position.set(x, -1.6 + 0.25 * p, z); modelGroup.add(n);
+            });
+            const links = pi === 0 ? [[0,1],[0,2]] : pi === 1 ? [[0,1],[1,3],[3,2],[2,0]] : [[0,1],[1,3],[3,2],[2,0],[0,3],[1,2]];
+            links.forEach(([a, b]) => addFlowTube([[pts[a][0], -1.3, pts[a][1]], [pts[b][0], -1.3, pts[b][1]]], pi === 2 ? 0x22c55e : 0xf59e0b, 0.06, 3, 0.26));
+          });
+        } else {
+          // Kansky Beta, Gamma & Alpha Connectivity Index Bars Rising with Network Maturity
+          const vals = [1.5 * p + 0.5, 3.2 * p + 0.4, 2.5 * p + 0.3];
+          const cols = [0x38bdf8, 0x22c55e, 0xf59e0b];
+          vals.forEach((h, i) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(2.1, h, 2.2), makeEconMat(cols[i]));
+            b.position.set(-3.6 + i * 3.6, -2.2 + h / 2, 0); modelGroup.add(b);
+          });
+          add3DCurve((u) => -1.6 + 3.4 * u, -4.8, -4.8 + 9.6 * p, 0xef4444, 1.4, 0.09);
+        }
+      } else if (id === '279') {
+        addBaseSlab(13.0, 0.5, 6.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Star-Warped Isochrone Rings Stretched Along High-Speed Express Corridors
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 2.2, 16), makeEconMat(0x22c55e));
+          hub.position.set(0, -1.1, 0); modelGroup.add(hub);
+          const stretch = 1 + 0.7 * p;
+          const cor1 = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.14, 0.45), makeEconMat(0x2563eb));
+          cor1.position.set(0, -2.1, 0); modelGroup.add(cor1);
+          const cor2 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 5.2), makeEconMat(0x2563eb));
+          cor2.position.set(0, -2.1, 0); modelGroup.add(cor2);
+          [1.6, 2.8, 3.9].forEach((r, idx) => {
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.09, 8, 40), makeEconMat([0x22c55e, 0xf59e0b, 0xef4444][idx]));
+            ring.rotation.x = Math.PI / 2;
+            ring.scale.set(stretch, 1, 0.72);
+            ring.position.set(0, -1.95 + idx * 0.18, 0);
+            modelGroup.add(ring);
+          });
+          addFlowTube([[-4.6, -1.9, 0], [4.6, -1.9, 0]], 0x38bdf8, 0.08, 8, 0.35);
+        } else {
+          // Modal Cost Crossover Curves (Road vs Rail vs Maritime Ship)
+          add3DCurve((u) => -1.8 + 4.0 * u, -5.2, -5.2 + 10.4 * p, 0xef4444, 0.8);
+          add3DCurve((u) => -1.0 + 2.4 * u, -5.2, -5.2 + 10.4 * p, 0xf59e0b, 0.0);
+          add3DCurve((u) => -0.2 + 1.1 * u, -5.2, -5.2 + 10.4 * p, 0x2563eb, -0.8);
+        }
+      } else if (id === '280') {
+        addBaseSlab(13.2, 0.5, 5.6, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Tinbergen Gravity Model: Two Economic Mass Spheres (GDP_i, GDP_j) + Dynamic Trade Flow Tube
+          const r1 = 0.85 + 0.75 * p, r2 = 0.75 + 0.65 * p;
+          const dist = 4.6 - 1.4 * p;
+          const m1 = new THREE.Mesh(new THREE.SphereGeometry(r1, 24, 24), makeEconMat(0x2563eb));
+          m1.position.set(-dist, -0.4, 0); modelGroup.add(m1);
+          const m2 = new THREE.Mesh(new THREE.SphereGeometry(r2, 24, 24), makeEconMat(0x22c55e));
+          m2.position.set(dist, -0.4, 0); modelGroup.add(m2);
+          const flowR = 0.07 + 0.16 * p;
+          addFlowTube([[-dist + r1, -0.1, 0.3], [0, 0.5, 0.3], [dist - r2, -0.1, 0.3]], 0xf59e0b, flowR, 10, 0.32);
+          addFlowTube([[dist - r2, -0.7, -0.3], [0, -1.1, -0.3], [-dist + r1, -0.7, -0.3]], 0xef4444, flowR * 0.8, 8, 0.26);
+        } else {
+          // Inverse-Square Distance Decay Curves (High-GDP Pair vs Low-GDP Pair)
+          add3DCurve((u) => -1.9 + 4.1 / (1 + 5.5 * u * u), -5.2, -5.2 + 10.4 * p, 0x2563eb, 0.6, 0.14);
+          add3DCurve((u) => -1.9 + 2.4 / (1 + 5.5 * u * u), -5.2, -5.2 + 10.4 * p, 0x94a3b8, -0.6, 0.1);
+          const decayPt = new THREE.Mesh(new THREE.SphereGeometry(0.35, 14, 14), makeEconMat(0xf59e0b));
+          decayPt.position.set(-5.2 + 10.4 * p, -1.9 + 4.1 / (1 + 5.5 * p * p), 0.6);
+          decayPt.userData = { pulse: true }; processActorsGroup.add(decayPt);
+        }
+      }
+    }
+
+    function update3DProcess(t) {
+      processActorsGroup.children.forEach((obj) => {
+        const u = obj.userData || {};
+        if (u.flowCurve) {
+          const frac = (u.offset + t * u.speed) % 1;
+          obj.position.copy(u.flowCurve.getPointAt(frac));
+        }
+        if (u.pulse) {
+          const sc = 1 + Math.sin(t * 3.0) * 0.1;
+          obj.scale.set(sc, sc, sc);
+        }
+        if (u.spinY) obj.rotation.y = t * u.spinY;
+        if (u.spinZ) obj.rotation.z = t * u.spinZ;
+      });
+    }
+    
+
+    // Orbit + Pan + Pinch Camera State
+    let camTheta = 0.52, camPhi = 1.06, camDist = 17.5;
+    let targetX = 0, targetY = 0.1, targetZ = 0;
+    let isDragging = false, isRightDrag = false, prevX = 0, prevY = 0;
+    let autoRotate = false, showLabels = true, wireframeMode = false;
+    let activePinIdx = -1;
+
+    function updateCamera() {
+      camPhi = Math.max(0.18, Math.min(Math.PI / 2 - 0.04, camPhi));
+      camDist = Math.max(7.5, Math.min(34, camDist));
+      camera.position.set(
+        targetX + camDist * Math.sin(camPhi) * Math.sin(camTheta),
+        targetY + camDist * Math.cos(camPhi),
+        targetZ + camDist * Math.sin(camPhi) * Math.cos(camTheta)
+      );
+      camera.lookAt(targetX, targetY, targetZ);
+    }
+    updateCamera();
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      isRightDrag = (e.button === 2);
+      prevX = e.clientX; prevY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevX, dy = e.clientY - prevY;
+      prevX = e.clientX; prevY = e.clientY;
+      if (isRightDrag) {
+        targetX -= dx * 0.015;
+        targetY += dy * 0.015;
+      } else {
+        camTheta -= dx * 0.007;
+        camPhi -= dy * 0.007;
+      }
+      updateCamera();
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; isRightDrag = false; });
+    renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+    renderer.domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camDist += e.deltaY * 0.012;
+      updateCamera();
+    }, { passive: false });
+
+    // Pinch-to-zoom for mobile phones
+    let lastPinchDist = null;
+    renderer.domElement.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const d = Math.hypot(dx, dy);
+        if (lastPinchDist !== null) {
+          camDist -= (d - lastPinchDist) * 0.045;
+          updateCamera();
+        }
+        lastPinchDist = d;
+      }
+    }, { passive: false });
+    renderer.domElement.addEventListener('touchend', () => { lastPinchDist = null; });
+
+    // =========================================================================
+    // APP STATE & UI BINDINGS
+    // =========================================================================
+    let currentTopicIdx = 0;
+    let currentSubIdx = 0;
+    let sliderVal = 65;
+    let isPlaying = true;
+    let pinElements = [];
+    let worldAtlasTopo = null;
+
+    function clearGroup(g) {
+      while (g.children.length) {
+        const c = g.children[0];
+        g.remove(c);
+        if (c.geometry) c.geometry.dispose();
+        if (c.material) {
+          if (Array.isArray(c.material)) c.material.forEach(m => m.dispose());
+          else c.material.dispose();
+        }
+      }
+    }
+
+    function applyWireframe() {
+      modelGroup.traverse(obj => {
+        if (obj.isMesh && obj.material && !Array.isArray(obj.material)) {
+          obj.material.wireframe = wireframeMode;
+        }
+      });
+    }
+
+    function animateInkDiagram(svgEl) {
+      if (!svgEl) return;
+      const strokes = svgEl.querySelectorAll('path, line, polyline, polygon, circle, ellipse, rect');
+      strokes.forEach((el, idx) => {
+        try {
+          const len = el.getTotalLength ? el.getTotalLength() : 160;
+          if (!len || !isFinite(len)) return;
+          el.style.transition = 'none';
+          el.style.strokeDasharray = `${len}`;
+          el.style.strokeDashoffset = `${len}`;
+          requestAnimationFrame(() => {
+            el.style.transition = `stroke-dashoffset 0.75s ease ${Math.min(idx * 22, 650)}ms`;
+            el.style.strokeDashoffset = '0';
+          });
+        } catch (err) {}
+      });
+    }
+
+    function renderDiagram(replay = true) {
+      const topic = TOPICS[currentTopicIdx];
+      const svgHTML = getDiagramSVG(topic.id, currentSubIdx);
+      const box = document.getElementById('case-diagram-container');
+      box.innerHTML = svgHTML;
+      if (replay) animateInkDiagram(box.querySelector('svg'));
+    }
+
+    // D3 Natural Earth World Example Map
+    function renderExampleMap(topic) {
+      const ex = EXAMPLES_22[topic.id] || { lat: 0, lon: 0, place: topic.title, region: 'Global Economy', note: topic.summary };
+      document.getElementById('example-place-tag').textContent = ex.place;
+      document.getElementById('example-note').textContent = ex.note;
+      const mapBox = document.getElementById('example-map-container');
+      mapBox.innerHTML = '';
+
+      const w = 290, h = 112;
+      const svg = d3.select(mapBox).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('class', 'w-full h-full');
+      svg.append('rect').attr('width', w).attr('height', h).attr('fill', '#d5ecff');
+
+      const projection = d3.geoNaturalEarth1().scale(52).translate([w / 2, h / 2 + 4]);
+      const path = d3.geoPath(projection);
+      svg.append('path').datum(d3.geoGraticule10()).attr('d', path).attr('fill', 'none').attr('stroke', '#b4d8f5').attr('stroke-width', 0.45);
+
+      const drawPin = () => {
+        const pt = projection([ex.lon, ex.lat]);
+        if (!pt) return;
+        svg.append('circle').attr('cx', pt[0]).attr('cy', pt[1]).attr('r', 4).attr('fill', 'none').attr('stroke', '#B57A4E').attr('stroke-width', 1.6).attr('class', 'map-pulse');
+        svg.append('circle').attr('cx', pt[0]).attr('cy', pt[1]).attr('r', 3.6).attr('fill', '#6BAF5D').attr('stroke', '#ffffff').attr('stroke-width', 1.2);
+      };
+
+      if (worldAtlasTopo) {
+        const land = topojson.feature(worldAtlasTopo, worldAtlasTopo.objects.land);
+        svg.append('path').datum(land).attr('d', path).attr('fill', '#e7d7bf').attr('stroke', '#b59a74').attr('stroke-width', 0.55);
+        drawPin();
+      } else {
+        drawPin();
+        fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json')
+          .then(r => r.json())
+          .then(topo => {
+            worldAtlasTopo = topo;
+            renderExampleMap(TOPICS[currentTopicIdx]);
+          }).catch(() => {});
+      }
+    }
+
+    function renderPins(topic) {
+      labelsLayer.innerHTML = '';
+      pinElements = [];
+      activePinIdx = -1;
+      beaconGroup.visible = false;
+      document.getElementById('feature-note-card').classList.add('hidden');
+
+      (topic.features || []).forEach((feat, idx) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'pin-label';
+        el.textContent = feat.title || feat.name;
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectFeature(idx);
+        });
+        labelsLayer.appendChild(el);
+        pinElements.push({ el, feat });
+      });
+
+      const termsEl = document.getElementById('info-terms');
+      termsEl.innerHTML = '';
+      (topic.features || []).forEach((feat, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'px-2 py-0.5 rounded-full bg-[#F5E6D3]/75 hover:bg-[#6BAF5D] hover:text-white text-[10.5px] font-medium text-slate-700 transition-colors';
+        b.textContent = feat.title || feat.name;
+        b.addEventListener('click', () => selectFeature(idx));
+        termsEl.appendChild(b);
+      });
+    }
+
+    function selectFeature(idx) {
+      const topic = TOPICS[currentTopicIdx];
+      const feat = (topic.features || [])[idx];
+      if (!feat) return;
+      activePinIdx = idx;
+      pinElements.forEach((p, i) => p.el.classList.toggle('active', i === idx));
+      beaconGroup.position.set(feat.pos[0], feat.pos[1], feat.pos[2]);
+      beaconGroup.visible = true;
+      document.getElementById('feature-note-title').textContent = feat.title || feat.name;
+      document.getElementById('feature-note-body').textContent = feat.note;
+      document.getElementById('feature-note-card').classList.remove('hidden');
+    }
+
+    function updateStageReadout() {
+      const topic = TOPICS[currentTopicIdx];
+      const stageIdx = sliderVal < 34 ? 0 : (sliderVal < 67 ? 1 : 2);
+      const stageName = `Stage ${stageIdx + 1}`;
+      document.getElementById('slider-label').textContent = topic.sliderLabel || 'Process Evolution';
+      document.getElementById('slider-value').textContent = `${Math.round(sliderVal)}${topic.sliderUnit || '%'} · ${stageName}`;
+      const procs = topic.processes || [];
+      document.getElementById('info-stage-note').textContent = procs[stageIdx] || '';
+    }
+
+    function rebuildCurrent3D() {
+      const topic = TOPICS[currentTopicIdx];
+      clearGroup(modelGroup);
+      clearGroup(processActorsGroup);
+      buildEconScene(topic, currentSubIdx, sliderVal);
+      applyWireframe();
+    }
+
+    function renderSubtypePills(topic) {
+      const bar = document.getElementById('subtype-bar');
+      bar.innerHTML = '';
+      (topic.subtypes || []).forEach((label, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const active = idx === currentSubIdx;
+        btn.className = active
+          ? 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#6BAF5D] text-white shadow-md border border-[#5a9c4d] transition-colors'
+          : 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#A7D8FF]/75 hover:bg-white text-slate-800 shadow-sm border border-white/70 backdrop-blur transition-colors';
+        btn.textContent = label;
+        btn.addEventListener('click', () => {
+          currentSubIdx = idx;
+          renderSubtypePills(topic);
+          rebuildCurrent3D();
+          renderDiagram(true);
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    function renderLegend(topic) {
+      const box = document.getElementById('legend-items');
+      box.innerHTML = '';
+      (topic.legend || []).forEach((item) => {
+        const color = Array.isArray(item) ? item[0] : item.color;
+        const label = Array.isArray(item) ? item[1] : item.label;
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-1.5 min-w-0';
+        row.innerHTML = `<span class="w-2.5 h-2.5 rounded-sm shrink-0 border border-black/15" style="background:${color}"></span><span class="truncate">${label}</span>`;
+        box.appendChild(row);
+      });
+    }
+
+    function renderSidebar(filterText = '') {
+      const nav = document.getElementById('topic-list');
+      nav.innerHTML = '';
+      const q = filterText.trim().toLowerCase();
+      const cats = [];
+      const grouped = {};
+      TOPICS.forEach((t, idx) => {
+        if (q && !(t.title.toLowerCase().includes(q) || t.id.includes(q) || t.category.toLowerCase().includes(q) || t.summary.toLowerCase().includes(q))) return;
+        if (!grouped[t.category]) { grouped[t.category] = []; cats.push(t.category); }
+        grouped[t.category].push({ t, idx });
+      });
+      cats.forEach(cat => {
+        const sec = document.createElement('div');
+        sec.className = 'space-y-1';
+        sec.innerHTML = `<div class="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#B57A4E]">${cat}</div>`;
+        grouped[cat].forEach(({ t, idx }) => {
+          const active = idx === currentTopicIdx;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = active
+            ? 'w-full text-left px-2.5 py-2 rounded-xl bg-[#6BAF5D] text-white shadow-sm flex items-center gap-2 text-xs font-semibold transition-colors'
+            : 'w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F5E6D3]/70 text-slate-700 flex items-center gap-2 text-xs font-medium transition-colors';
+          btn.innerHTML = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${active ? 'bg-white/20 text-white' : 'bg-[#F5E6D3] text-[#8d5b34]'} shrink-0">${t.id}</span><span class="truncate">${t.title}</span>`;
+          btn.addEventListener('click', () => {
+            selectTopic(idx);
+            closeSidebar();
+          });
+          sec.appendChild(btn);
+        });
+        nav.appendChild(sec);
+      });
+    }
+
+    function selectTopic(idx) {
+      currentTopicIdx = (idx + TOPICS.length) % TOPICS.length;
+      currentSubIdx = 0;
+      const topic = TOPICS[currentTopicIdx];
+      sliderVal = topic.sliderDefault ?? 65;
+      document.getElementById('process-slider').value = sliderVal;
+
+      document.getElementById('topic-badge').textContent = `${topic.id} / 280`;
+      document.getElementById('topic-title').textContent = topic.title;
+      document.getElementById('topic-subtitle').textContent = topic.summary;
+      document.getElementById('info-heading').textContent = topic.title;
+      document.getElementById('info-category').textContent = topic.category;
+      document.getElementById('info-description').textContent = topic.summary;
+
+      renderSubtypePills(topic);
+      renderLegend(topic);
+      renderPins(topic);
+      updateStageReadout();
+      rebuildCurrent3D();
+      renderDiagram(true);
+      renderExampleMap(topic);
+      renderSidebar(document.getElementById('topic-search').value);
+    }
+
+    // Sidebar Mobile Drawer
+    function openSidebar() {
+      document.getElementById('sidebar').classList.remove('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.remove('hidden');
+    }
+    function closeSidebar() {
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.add('hidden');
+    }
+    document.getElementById('open-sidebar-btn').addEventListener('click', openSidebar);
+    document.getElementById('close-sidebar-btn').addEventListener('click', closeSidebar);
+    document.getElementById('sidebar-backdrop').addEventListener('click', closeSidebar);
+
+    // Header Controls
+    document.getElementById('prev-topic-btn').addEventListener('click', () => selectTopic(currentTopicIdx - 1));
+    document.getElementById('next-topic-btn').addEventListener('click', () => selectTopic(currentTopicIdx + 1));
+    document.getElementById('topic-search').addEventListener('input', (e) => renderSidebar(e.target.value));
+
+    document.getElementById('toggle-labels-btn').addEventListener('click', (e) => {
+      showLabels = !showLabels;
+      labelsLayer.style.display = showLabels ? 'block' : 'none';
+      const btn = e.currentTarget;
+      btn.className = showLabels
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('toggle-wireframe-btn').addEventListener('click', (e) => {
+      wireframeMode = !wireframeMode;
+      applyWireframe();
+      const btn = e.currentTarget;
+      btn.className = wireframeMode
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#6BAF5D]/40 text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('toggle-autorotate-btn').addEventListener('click', (e) => {
+      autoRotate = !autoRotate;
+      const btn = e.currentTarget;
+      btn.className = autoRotate
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('reset-camera-btn').addEventListener('click', () => {
+      camTheta = 0.52; camPhi = 1.06; camDist = 17.5; targetX = 0; targetY = 0.1; targetZ = 0;
+      updateCamera();
+    });
+
+    // Study Notes, Legend & Diagram Modals
+    document.getElementById('toggle-info-btn').addEventListener('click', () => {
+      document.getElementById('info-panel').classList.toggle('hidden');
+    });
+    document.getElementById('close-feature-note').addEventListener('click', () => {
+      document.getElementById('feature-note-card').classList.add('hidden');
+      beaconGroup.visible = false;
+      activePinIdx = -1;
+      pinElements.forEach(p => p.el.classList.remove('active'));
+    });
+    document.getElementById('toggle-legend-btn').addEventListener('click', () => {
+      document.getElementById('legend-panel').classList.add('hidden');
+      document.getElementById('show-legend-btn').classList.remove('hidden');
+    });
+    document.getElementById('show-legend-btn').addEventListener('click', () => {
+      document.getElementById('legend-panel').classList.remove('hidden');
+      document.getElementById('show-legend-btn').classList.add('hidden');
+    });
+    document.getElementById('replay-diagram-btn').addEventListener('click', () => renderDiagram(true));
+    document.getElementById('expand-diagram-btn').addEventListener('click', () => {
+      const topic = TOPICS[currentTopicIdx];
+      document.getElementById('diagram-modal-title').textContent = `${topic.id}. ${topic.title} — ${topic.subtypes[currentSubIdx] || ''}`;
+      const body = document.getElementById('diagram-modal-body');
+      body.innerHTML = getDiagramSVG(topic.id, currentSubIdx);
+      document.getElementById('diagram-modal').classList.remove('hidden');
+      animateInkDiagram(body.querySelector('svg'));
+    });
+    document.getElementById('close-diagram-modal').addEventListener('click', () => {
+      document.getElementById('diagram-modal').classList.add('hidden');
+    });
+
+    // Process Slider & Play/Pause
+    document.getElementById('process-slider').addEventListener('input', (e) => {
+      sliderVal = Number(e.target.value);
+      updateStageReadout();
+      rebuildCurrent3D();
+    });
+    document.getElementById('play-pause-btn').addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      document.getElementById('play-pause-btn').innerHTML = isPlaying
+        ? '<i data-lucide="pause" class="w-4 h-4 fill-current"></i>'
+        : '<i data-lucide="play" class="w-4 h-4 fill-current"></i>';
+      lucide.createIcons();
+    });
+
+    // =========================================================================
+    // UNIFIED CUET PG & UPSC MCQ MODAL (Identical to Unit 1 & Unit 2)
+    // =========================================================================
+    let mcqScope = 'all';
+    let mcqExam = 'ALL';
+    let mcqIdx = 0;
+    let mcqAnswers = {};
+
+    function getFilteredMcqs() {
+      const activeId = TOPICS[currentTopicIdx].id;
+      return MCQ_BANK.filter(item => {
+        if (mcqScope === 'topic' && item.topicId !== activeId) return false;
+        if (mcqExam === 'DATED_PYQ') { if (!item.year) return false; }
+        else if (mcqExam !== 'ALL' && item.exam !== mcqExam) return false;
+        return true;
+      });
+    }
+
+    function updateMcqScore() {
+      const attempted = Object.keys(mcqAnswers).length;
+      let correct = 0;
+      for (const [qid, chosen] of Object.entries(mcqAnswers)) {
+        const q = MCQ_BANK.find(x => x.id === qid);
+        if (q && q.ans === chosen) correct++;
+      }
+      document.getElementById('mcq-score-pill').textContent = `Score: ${correct} / ${attempted}`;
+    }
+
+    function renderMcq() {
+      const list = getFilteredMcqs();
+      updateMcqScore();
+      const optBox = document.getElementById('mcq-options');
+      const expBox = document.getElementById('mcq-explanation');
+      if (!list.length) {
+        document.getElementById('mcq-counter').textContent = '0 questions';
+        document.getElementById('mcq-question').textContent = 'No questions match this filter for the current model. Switch to "All 22 Models" or "All Exams".';
+        optBox.innerHTML = '';
+        expBox.classList.add('hidden');
+        return;
+      }
+      if (mcqIdx >= list.length) mcqIdx = 0;
+      if (mcqIdx < 0) mcqIdx = list.length - 1;
+      const item = list[mcqIdx];
+      const topicObj = TOPICS.find(t => t.id === item.topicId);
+
+      document.getElementById('mcq-exam-badge').textContent = item.tag || item.exam;
+      document.getElementById('mcq-topic-badge').textContent = topicObj ? `${topicObj.id}. ${topicObj.title}` : `Model ${item.topicId}`;
+      document.getElementById('mcq-counter').textContent = `Question ${mcqIdx + 1} of ${list.length}`;
+      document.getElementById('mcq-question').textContent = item.q;
+
+      const chosen = mcqAnswers[item.id];
+      const answered = chosen !== undefined;
+      optBox.innerHTML = '';
+      item.options.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        let cls = 'w-full text-left px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-medium transition-colors flex items-start gap-2.5 ';
+        if (!answered) {
+          cls += 'bg-white hover:bg-[#F5E6D3]/60 border-[#E2D6C3] text-slate-800';
+        } else if (i === item.ans) {
+          cls += 'bg-[#6BAF5D]/15 border-[#6BAF5D] text-[#2f6327] font-semibold';
+        } else if (i === chosen) {
+          cls += 'bg-rose-50 border-rose-400 text-rose-800';
+        } else {
+          cls += 'bg-white/60 border-[#E7DEC8] text-slate-500';
+        }
+        btn.className = cls;
+        btn.innerHTML = `<span class="w-5 h-5 rounded-full bg-[#F5E6D3] text-[#7c4d2b] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${String.fromCharCode(65 + i)}</span><span>${opt}</span>`;
+        btn.addEventListener('click', () => {
+          mcqAnswers[item.id] = i;
+          renderMcq();
+        });
+        optBox.appendChild(btn);
+      });
+
+      if (answered) {
+        expBox.classList.remove('hidden');
+        document.getElementById('mcq-result-heading').textContent = chosen === item.ans ? 'Correct! Explanation:' : 'Incorrect — Explanation:';
+        document.getElementById('mcq-explanation-text').textContent = item.exp;
+      } else {
+        expBox.classList.add('hidden');
+      }
+    }
+
+    function syncScopeButtons() {
+      document.getElementById('mcq-scope-topic').className = mcqScope === 'topic'
+        ? 'px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors'
+        : 'px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors';
+      document.getElementById('mcq-scope-all').className = mcqScope === 'all'
+        ? 'px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors'
+        : 'px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors';
+    }
+
+    document.getElementById('open-mcq-btn').addEventListener('click', () => {
+      document.getElementById('mcq-modal').classList.remove('hidden');
+      syncScopeButtons();
+      renderMcq();
+    });
+    document.getElementById('close-mcq-btn').addEventListener('click', () => {
+      document.getElementById('mcq-modal').classList.add('hidden');
+    });
+    document.getElementById('mcq-scope-topic').addEventListener('click', () => { mcqScope = 'topic'; mcqIdx = 0; syncScopeButtons(); renderMcq(); });
+    document.getElementById('mcq-scope-all').addEventListener('click', () => { mcqScope = 'all'; mcqIdx = 0; syncScopeButtons(); renderMcq(); });
+    document.getElementById('mcq-exam-filter').addEventListener('change', (e) => { mcqExam = e.target.value; mcqIdx = 0; renderMcq(); });
+    document.getElementById('mcq-reset-btn').addEventListener('click', () => { mcqAnswers = {}; renderMcq(); });
+    document.getElementById('mcq-prev-btn').addEventListener('click', () => { mcqIdx--; renderMcq(); });
+    document.getElementById('mcq-next-btn').addEventListener('click', () => { mcqIdx++; renderMcq(); });
+    document.getElementById('mcq-view-3d-btn').addEventListener('click', () => {
+      const list = getFilteredMcqs();
+      if (list[mcqIdx]) {
+        const tIdx = TOPICS.findIndex(t => t.id === list[mcqIdx].topicId);
+        if (tIdx >= 0) selectTopic(tIdx);
+      }
+      document.getElementById('mcq-modal').classList.add('hidden');
+    });
+
+    // =========================================================================
+    // ANIMATION LOOP & RESIZE
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let elapsed = 0;
+
+    function projectPins() {
+      if (!showLabels) return;
+      const w = container.clientWidth, h = container.clientHeight;
+      pinElements.forEach(({ el, feat }) => {
+        const v = new THREE.Vector3(feat.pos[0], feat.pos[1], feat.pos[2]).project(camera);
+        if (v.z > 1) { el.style.opacity = '0'; return; }
+        el.style.opacity = '1';
+        el.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+        el.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+      });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      if (isPlaying) {
+        elapsed += dt;
+        update3DProcess(elapsed);
+      }
+      if (autoRotate && !isDragging) {
+        camTheta += dt * 0.28;
+        updateCamera();
+      }
+      if (beaconGroup.visible) {
+        const pulse = 1 + Math.sin(performance.now() * 0.006) * 0.35;
+        beaconRing.scale.set(pulse, pulse, 1);
+      }
+      projectPins();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      const w = container.clientWidth, h = Math.max(container.clientHeight, 1);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+
+    // Initialize
+    lucide.createIcons();
+    selectTopic(0);
+    animate();
+  </script>
+</body>
+</html>

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Geography Atlas · Explore, Map, Master</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  @font-face{font-family:'Pixelify Sans';font-weight:500;font-display:swap;src:url(assets/pixelify-sans-latin-500-normal.woff2) format('woff2')}
+  @font-face{font-family:'Pixelify Sans';font-weight:700;font-display:swap;src:url(assets/pixelify-sans-latin-700-normal.woff2) format('woff2')}
+  :root{--green:#6BAF5D;--green-d:#578f3e;--brown:#B57A4E;--sand:#F5E6D3;--sky:#A7D8FF;--paper:#FBF8F3;--ink:#2F2A28;--muted:#66605c}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:linear-gradient(#A7D8FF,#E8F5FF 500px,#F5E6D3);line-height:1.6;padding:28px 16px}
+  h1,h2,h3,.pixel{font-family:'Pixelify Sans',ui-monospace,monospace;font-weight:700;line-height:1.1}
+  .sheet{max-width:1160px;margin:0 auto;background:var(--paper);border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(40,60,90,.18)}
+  a{color:inherit}
+  nav{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px 40px}
+  .logo{display:flex;align-items:center;gap:10px;font-size:22px;text-decoration:none}
+  nav ul{display:flex;gap:30px;list-style:none;font-size:14px;font-weight:500}
+  nav ul a{text-decoration:none}
+  nav ul a:hover{color:var(--green-d)}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:11px 22px;border-radius:999px;font-weight:600;font-size:14px;text-decoration:none;border:1.5px solid var(--green-d)}
+  .btn.primary{background:var(--green-d);color:#fff}
+  .btn:hover{transform:translateY(-1px)}
+  .hero{position:relative;min-height:560px;display:flex;align-items:center;background:url(assets/hero.webp) right center/cover;margin-top:-4px}
+  .hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--paper) 0,rgba(251,248,243,.85) 34%,transparent 60%)}
+  .hero::after,.wave{content:"";position:absolute;left:0;right:0;bottom:-1px;height:34px;background:var(--paper);clip-path:polygon(0 30%,12% 70%,28% 45%,45% 85%,62% 60%,80% 25%,100% 55%,100% 100%,0 100%)}
+  .hero-text{position:relative;padding:40px;max-width:460px}
+  .kicker{font-size:12px;font-weight:700;letter-spacing:.28em;text-transform:uppercase}
+  .hero h1{font-size:clamp(52px,8vw,84px);margin:14px 0 18px}
+  .hero h1 span{color:var(--green-d)}
+  .hero p{max-width:340px;margin-bottom:26px}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .about{display:grid;grid-template-columns:1.15fr 1fr;gap:56px;align-items:center;padding:34px 48px 56px}
+  .shots{position:relative;padding:0 40px 30px 0}
+  .shots img{display:block;border:6px solid #fff;border-radius:22px;box-shadow:0 14px 34px rgba(60,50,30,.18)}
+  .shots .big{width:100%;height:auto}
+  .shots .small{position:absolute;right:0;bottom:0;width:36%;height:auto}
+  .about h2{font-size:42px;margin:10px 0 14px}
+  .about .text{border-left:1px solid #E5DCCB;padding-left:40px}
+  .stats{display:flex;gap:34px;margin-top:22px}
+  .stats b{display:block;font-size:34px;color:var(--brown);line-height:1}
+  .stats span{font-size:12.5px;color:var(--muted)}
+  .subjects{padding:0 40px 56px;scroll-margin-top:20px}
+  .title{font-family:Inter,system-ui,sans-serif;display:flex;align-items:center;gap:20px;justify-content:center;font-size:15px;letter-spacing:.3em;text-transform:uppercase;text-align:center}
+  .title::before,.title::after{content:"";height:1px;width:120px;background:#D9CFBC}
+  .tools{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:24px 0}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chips button,.tools input{font:600 13px Inter,system-ui,sans-serif;border:1.5px solid #E2D8C6;background:#fff;color:var(--ink);border-radius:999px;padding:9px 16px}
+  .chips button{cursor:pointer}
+  .chips button[aria-pressed=true]{background:var(--green-d);border-color:var(--green-d);color:#fff}
+  .tools input{font-weight:400;min-width:240px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px}
+  .card{display:flex;flex-direction:column;background:#fff;border-radius:18px;overflow:hidden;text-decoration:none;border:1px solid #ECE4D5;box-shadow:0 8px 20px rgba(60,50,30,.07);transition:transform .2s,box-shadow .2s}
+  .card:hover,.card:focus-visible{transform:translateY(-6px);box-shadow:0 18px 34px rgba(60,50,30,.16);border-color:var(--green)}
+  .card[hidden]{display:none}
+  .card img{width:100%;height:auto;display:block}
+  .card-text{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+  .unit{font:700 11.5px Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--brown)}
+  .card h3{font-size:21px}
+  .card p{font-size:13px;color:var(--muted)}
+  .count{margin-top:auto;padding-top:8px;display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:var(--green-d)}
+  #none{text-align:center;color:var(--muted);padding:30px}
+  .quote{position:relative;min-height:280px;background:url(assets/banner.webp) right center/cover;display:flex;align-items:center}
+  .quote::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--paper) 12%,rgba(251,248,243,.7) 36%,transparent 60%),linear-gradient(var(--paper),transparent 30%)}
+  .quote p{position:relative;padding:30px 48px;font-size:34px;max-width:420px}
+  footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:22px 40px;font-size:13px;color:var(--muted)}
+  @media(max-width:760px){
+    body{padding:0}.sheet{border-radius:0}
+    nav{padding:14px 18px}nav ul{order:3;width:100%;gap:20px}
+    .hero{min-height:720px;align-items:flex-start;background-position:70% bottom;background-size:auto 46%;background-repeat:no-repeat;background-color:#D9EEFF}
+    .hero::before{background:linear-gradient(var(--paper) 54%,transparent 70%)}
+    .hero-text{padding:24px 20px}
+    .about{grid-template-columns:1fr;padding:30px 20px 44px;gap:28px}
+    .about .text{border:0;padding:0}
+    .subjects{padding:0 18px 40px}.tools input{width:100%}
+    .title::before,.title::after{width:36px}
+    .quote p{padding:24px 20px;font-size:27px;max-width:250px}
+    footer{padding:20px}
+  }
+  @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <nav>
+    <a class="logo pixel" href="index.html">
+      <svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true"><path d="M15 0 30 8 15 16 0 8Z" fill="#7FC162"/><path d="M0 8 15 16V32L0 24Z" fill="#B57A4E"/><path d="M30 8 15 16V32L30 24Z" fill="#8D5B36"/><path d="M0 8 15 16V21L0 13Z" fill="#6BAF5D"/><path d="M30 8 15 16V21L30 13Z" fill="#578f3e"/></svg>
+      Geography Atlas
+    </a>
+    <ul>
+      <li><a href="#home">Home</a></li>
+      <li><a href="#subjects">Subjects</a></li>
+      <li><a href="#about">About</a></li>
+      <li><a href="diagrams.html">Diagrams</a></li>
+    </ul>
+    <a class="btn primary" href="#subjects">Start Learning ↗</a>
+  </nav>
+
+  <header class="hero" id="home">
+    <div class="hero-text">
+      <div class="kicker">CUET PG &amp; UPSC CSE</div>
+      <h1>Explore<br>Map<br><span>Master</span></h1>
+      <p>A 3D geography atlas to help you see landforms, climates, cities and maps, one model at a time.</p>
+      <div class="row">
+        <a class="btn primary" href="#subjects">Explore Subjects →</a>
+        <a class="btn" href="diagrams.html">Diagram Guide</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="about" id="about">
+    <div class="shots">
+      <img class="big" src="assets/cabin.webp" alt="Block-style cabin among trees" width="900" height="600">
+      <img class="small" src="assets/sapling.webp" alt="" width="400" height="320">
+    </div>
+    <div class="text">
+      <div class="kicker">About the atlas</div>
+      <h2>Learn Geography in 3D</h2>
+      <p>Interactive models, study notes and practice questions, arranged unit by unit for exam preparation. Founded by Ankush Singh Adhikari.</p>
+      <div class="stats">
+        <div><b class="pixel">17</b><span>Subject units</span></div>
+        <div><b class="pixel">455</b><span>3D models</span></div>
+        <div><b class="pixel">8</b><span>Diagram types</span></div>
+      </div>
+    </div>
+  </section>
+
+  <main class="subjects" id="subjects">
+    <h2 class="title">All Subjects</h2>
+    <div class="tools">
+      <div class="chips" id="chips">
+        <button type="button" data-f="all" aria-pressed="true">All</button>
+        <button type="button" data-f="physical" aria-pressed="false">Physical</button>
+        <button type="button" data-f="human" aria-pressed="false">Human</button>
+        <button type="button" data-f="technical" aria-pressed="false">Techniques</button>
+        <button type="button" data-f="applied" aria-pressed="false">India &amp; Applied</button>
+      </div>
+      <input type="search" id="q" placeholder="Search a subject…" aria-label="Search a subject">
+    </div>
+    <div class="grid">
+      <a class="card" href="geomorphology_3d_maps.html" data-group="physical">
+        <img src="assets/geomorphology.webp" alt="" width="480" height="315" loading="lazy">
+        <div class="card-text">
+          <span class="unit">Unit 1</span>
+          <h3>Geomorphology</h3>
+          <p>Landforms and crustal processes</p>
+          <span class="count">40 models · 01–40 <b aria-hidden="true">→</b></span>
+        </div>
+      </a>
+      <a class="card" href="climatology_3d_maps.html" data-group="physical">
+        <img src="assets/climatology.webp" alt="" width="480" height="315" loading="lazy">
+        <div class="card-text">
+          <span class="unit">Unit 2</span>
+          <h3>Climatology</h3>
+          <p>Atmosphere, weather and climate</p>
+          <span class="count">45 models · 41–85 <b aria-hidden="true">→</b></span>
+        </div>
+      </a>
+      <a class="card" href="oceanography_3d_maps.html" data-group="physical">
+        <img src="assets/oceanography.webp" alt="" width="480" height="315" loading="lazy">
+        <div class="card-text">
+          <span class="unit">Unit 3</span>
+          <h3>Oceanography</h3>
+          <p>Ocean floor, currents and marine life</p>
+          <span class="count">27 models · 86–112 <b aria-hidden="true">→</b></span>
+        </div>
+      </a>
+      <a class="card" href="biogeography_3d_maps.html" data-group="physical">
+        <img src="assets/biogeography.webp" alt="" width="480" height="315" loading="lazy">
+        <div class="card-text">
+          <span class="unit">Unit 4</span>
+          <h3>Biogeography</h3>
+          <p>Ecosystems and biodiversity</p>
+          <span class="count">33 models · 113–145 <b aria-hidden="true">→</b></span>
+        </div>
+      </a>
+      <a class="card" href="environmental_geography_3d_maps.html" data-group="physical">
+        <img src="assets/environmental_geography.webp" alt="" width="480" height="315" loading="lazy">
+        <div class="card-text">
+          <span class="unit">Unit 5</span>
+          <h3>Environmental Geography</h3>
+          <p>Environment and sustainability</p>
+          <span class="count">21 models · 146–166 <b aria-hidden="true">→</b></span>
+        </div>
+      </a>
+      <a class="card" href="population_geography_3d_maps.html" data-group="human">
+        <img src="assets/population_geography.webp" alt="" width="480" height="315" loading="lazy">
+        <div class="card-text">
+          <span class="unit">Unit 6</span>
+          <h3>Population Geography</h3>
+          <p>Demography and migration</p>
+          <span class="count">24 models · 167–190 <b aria-hidden="true">→</b></span>
+        </div>
+      </a>
+      <a class="card" href="settlement_geography_3d_maps.html" data-group="human">
+        <img src="assets/settlement_geography.webp" alt="" width="480" height="315" loading="lazy">
+        <div class="card-text">
+          <span class="unit">Unit 8</span>
+          <h3>Settlement Geography</h3>
+          <p>Rural settlements and hierarchy</p>
+          <span class="count">17 models · 216–232 <b aria-hidden="true">→</b></span>
+        </div>
+      </a>
+      <a class="card" href="urban_geography_3d_maps.html" data-group="human">
+        <img src="assets/urban_geography.webp" alt="" width="480" height="315" loading="lazy">
+        <div class="card-text">
+          <span class="unit">Unit 9</span>
+          <h3>Urban Geography</h3>
+          <p>City structure, bid-rent and smart cities</p>
+          <span class="count">26 models · 233–258 <b aria-hidden="true">→</b></span>
+        </div>
+      </a>
+      <a class="card" href="economic_geography_3d_maps.html" data-group="human">
+        <img src="assets/economic_geography.webp" alt="" width="480" height="315" loading="lazy">
+        <div class="card-text">
+          <span class="unit">Unit 10</span>
+          <h3>Economic Geography</h3>
+          <p>Industry, trade and networks</p>
+          <span class="count">22 models · 259–280 <b aria-hidden="true">→</b></span>
+        </div>
+      </a>
+      <a class="card" href="agricultural_geography_3d_maps.html" data-group="human">
+        <img src="assets/agricultural_geography.webp" alt="" width="480" height="315" loading="lazy">
+        <div class="card-text">
+          <span class="unit">Unit 11</span>
+          <h3>Agricultural Geography</h3>
+          <p>Farming systems and models</p>
+          <span class="count">20 models · 281–300 <b aria-hidden="true">→</b></span>
+        </div>
+      </a>
+      <a class="card" href="political_geography_3d_maps.html" data-group="human">
+        <img src="assets/political_geography.webp" alt="" width="480" height="315" loading="lazy">
+        <div class="card-text">
+          <span class="unit">Unit 12</span>
+          <h3>Political Geography</h3>
+          <p>Geopolitics and boundaries</p>
+          <span class="count">20 models · 301–320 <b aria-hidden="true">→</b></span>
+        </div>
+      </a>
+      <a class="card" href="cartography_3d_maps.html" data-group="technical">
+        <img src="assets/cartography.webp" alt="" width="480" height="315" loading="lazy">
+        <div class="card-text">
+          <span class="unit">Unit 13</span>
+          <h3>Cartography</h3>
+          <p>Scales, projections and relief</p>
+          <span class="count">40 models · 321–360 <b aria-hidden="true">→</b></span>
+        </div>
+      </a>
+      <a class="card" href="surveying_techniques_3d_maps.html" data-group="technical">
+        <img src="assets/surveying_techniques.webp" alt="" width="480" height="315" loading="lazy">
+        <div class="card-text">
+          <span class="unit">Unit 14</span>
+          <h3>Surveying Techniques</h3>
+          <p>Field survey, levelling and GNSS</p>
+          <span class="count">18 models · 361–378 <b aria-hidden="true">→</b></span>
+        </div>
+      </a>
+      <a class="card" href="remote_sensing_3d_maps.html" data-group="technical">
+        <img src="assets/remote_sensing.webp" alt="" width="480" height="315" loading="lazy">
+        <div class="card-text">
+          <span class="unit">Unit 15</span>
+          <h3>Remote Sensing</h3>
+          <p>Sensors, imagery, NDVI and LiDAR</p>
+          <span class="count">28 models · 379–406 <b aria-hidden="true">→</b></span>
+        </div>
+      </a>
+      <a class="card" href="gis_3d_maps.html" data-group="technical">
+        <img src="assets/gis.webp" alt="" width="480" height="315" loading="lazy">
+        <div class="card-text">
+          <span class="unit">Unit 16</span>
+          <h3>GIS</h3>
+          <p>Raster, vector, overlay and DEM</p>
+          <span class="count">24 models · 407–430 <b aria-hidden="true">→</b></span>
+        </div>
+      </a>
+      <a class="card" href="regional_india_geography_3d_maps.html" data-group="applied">
+        <img src="assets/regional_india_geography.webp" alt="" width="480" height="315" loading="lazy">
+        <div class="card-text">
+          <span class="unit">Unit 17</span>
+          <h3>Regional &amp; India Geography</h3>
+          <p>Physiography, monsoon and India</p>
+          <span class="count">35 models · 431–465 <b aria-hidden="true">→</b></span>
+        </div>
+      </a>
+      <a class="card" href="disaster_management_3d_maps.html" data-group="applied">
+        <img src="assets/disaster_management.webp" alt="" width="480" height="315" loading="lazy">
+        <div class="card-text">
+          <span class="unit">Unit 18</span>
+          <h3>Disaster Management</h3>
+          <p>Hazards, early warning and risk</p>
+          <span class="count">15 models · 466–480 <b aria-hidden="true">→</b></span>
+        </div>
+      </a>
+    </div>
+    <p id="none" hidden>No subject matches that search.</p>
+  </main>
+
+  <section class="quote"><p class="pixel">“Read the land, one block at a time.”</p></section>
+
+  <footer>
+    <span><strong>Geography 3D Interactive Atlas Suite</strong> · Founded by Ankush Singh Adhikari</span>
+    <span>© 2026</span>
+  </footer>
+</div>
+<script>
+  let group = 'all';
+  const q = document.getElementById('q');
+  function filter() {
+    const term = q.value.trim().toLowerCase();
+    let shown = 0;
+    document.querySelectorAll('.card').forEach(c => {
+      const ok = (group === 'all' || c.dataset.group === group) && c.textContent.toLowerCase().includes(term);
+      c.hidden = !ok;
+      if (ok) shown++;
+    });
+    document.getElementById('none').hidden = shown > 0;
+  }
+  q.addEventListener('input', filter);
+  document.getElementById('chips').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    group = b.dataset.f;
+    document.querySelectorAll('#chips button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    filter();
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,2054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>3D Interactive Population Geography Atlas (24 Models · 167–190)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden;
+      font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+      background: #F9FAFB; color: #1E293B; user-select: none;
+    }
+    #canvas-container {
+      position: relative; width: 100%; height: 100%; overflow: hidden;
+      background: linear-gradient(180deg, #A7D8FF 0%, #D9EEFF 48%, #F5E6D3 100%);
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    #labels-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .pin-label {
+      position: absolute; transform: translate(-50%, -100%);
+      pointer-events: auto; cursor: pointer;
+      background: rgba(249, 250, 251, 0.95); backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(107, 175, 93, 0.72); color: #1E293B;
+      font-family: 'Poppins', sans-serif; font-size: 11px; font-weight: 600;
+      padding: 4px 10px; border-radius: 9999px; white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(30, 41, 59, 0.14);
+      transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+    }
+    .pin-label:hover { transform: translate(-50%, -108%) scale(1.06); border-color: #6BAF5D; background: #ffffff; }
+    .pin-label.active {
+      background: #6BAF5D; color: #ffffff; border-color: #46823b;
+      box-shadow: 0 8px 20px rgba(107, 175, 93, 0.45); z-index: 5;
+    }
+    .pin-label.active::after { border-color: #46823b transparent transparent transparent; }
+    .pin-label::after {
+      content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
+      border-width: 5px 4px 0 4px; border-style: solid;
+      border-color: rgba(107, 175, 93, 0.8) transparent transparent transparent;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(181, 122, 78, 0.28); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(181, 122, 78, 0.48); }
+    input[type="range"] { accent-color: #6BAF5D; }
+    #case-diagram-container svg, #diagram-modal-body svg { width: 100%; height: 100%; max-height: 100%; display: block; }
+    @keyframes mapPulse { 0% { r: 4; opacity: 0.9; } 100% { r: 12; opacity: 0; } }
+    .map-pulse { animation: mapPulse 1.8s ease-out infinite; }
+    /* Unified Mobile & Desktop Responsive Stylesheet for 3D Geography Atlases */
+/* =====================================================================
+       UNIFIED MOBILE & CROSS-DEVICE RESPONSIVE CSS (PHONES, TABLETS, DESKTOP)
+       ===================================================================== */
+    html, body {
+      height: 100dvh;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      height: 100dvh !important;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    #canvas-container, #canvas-container canvas {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    #info-panel, #topic-list, #mcq-modal .overflow-y-auto {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Tablet & Phone Drawer Adjustments */
+    @media (max-width: 1023px) {
+      #sidebar {
+        width: min(84vw, 310px);
+        max-width: 88vw;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+    }
+
+    /* Phone Portrait & Narrow Screens (< 768px) */
+    @media (max-width: 767px) {
+      header {
+        height: auto !important;
+        min-height: 3.25rem;
+        padding: 0.45rem 0.65rem !important;
+        gap: 0.4rem !important;
+      }
+      header > div:last-child {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        max-width: 58vw;
+        padding-bottom: 1px;
+      }
+      header > div:last-child::-webkit-scrollbar { display: none; }
+      header button {
+        min-height: 34px;
+        min-width: 34px;
+        flex-shrink: 0;
+      }
+      #topic-title {
+        font-size: 0.82rem !important;
+        max-width: 36vw;
+      }
+      #topic-badge {
+        font-size: 9px !important;
+        padding: 2px 7px !important;
+      }
+      /* Compact horizontally scrollable subtype pills */
+      #subtype-bar {
+        top: 0.5rem !important;
+        left: 0.5rem !important;
+        right: 6.8rem !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+      }
+      #subtype-bar::-webkit-scrollbar { display: none; }
+      #subtype-bar button {
+        white-space: nowrap;
+        font-size: 10.5px !important;
+        padding: 5px 10px !important;
+      }
+      /* Study Notes & Feature Note Card become clean mobile panels */
+      #info-panel, #feature-note-card {
+        width: calc(100vw - 1.25rem) !important;
+        max-width: calc(100vw - 1.25rem) !important;
+        max-height: 56dvh !important;
+        border-radius: 1rem !important;
+        padding: 0.75rem !important;
+      }
+      #case-diagram-container {
+        height: 7.5rem !important;
+      }
+      #example-map-container {
+        height: 6.25rem !important;
+      }
+      /* Compact 3D feature name tags for smaller screens */
+      .pin-label {
+        font-size: 9.5px !important;
+        padding: 3px 8px !important;
+        max-width: 44vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      /* Bottom process slider & legend bar with safe-area padding */
+      #canvas-container > div.absolute.bottom-3 {
+        bottom: max(0.5rem, env(safe-area-inset-bottom, 0.5rem)) !important;
+        left: 0.5rem !important;
+        right: 0.5rem !important;
+        gap: 0.4rem !important;
+      }
+      #canvas-container > div.absolute.bottom-3 > div:first-child {
+        padding: 0.5rem 0.75rem !important;
+        border-radius: 1rem !important;
+      }
+      #legend-panel {
+        max-width: calc(100vw - 1rem) !important;
+        width: 100%;
+        padding: 0.55rem 0.75rem !important;
+      }
+      /* Touch-friendly MCQ & Diagram Modals */
+      #mcq-modal, #diagram-modal {
+        padding: 0.5rem !important;
+        align-items: flex-end !important;
+      }
+      #mcq-modal > div, #diagram-modal > div {
+        max-height: 92dvh !important;
+        border-radius: 1.25rem 1.25rem 0.85rem 0.85rem !important;
+      }
+      #mcq-options button {
+        padding: 0.65rem 0.75rem !important;
+        min-height: 44px;
+      }
+    }
+
+  </style>
+</head>
+<body class="flex h-screen w-screen overflow-hidden bg-[#F9FAFB] text-slate-800">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 z-30 bg-slate-900/35 backdrop-blur-sm hidden lg:hidden"></div>
+
+  <!-- Sidebar Navigation -->
+  <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 sm:w-80 bg-[#F9FAFB] border-r border-[#E7DEC8] flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shadow-sm">
+    <div class="p-4 border-b border-[#EFE6D5] flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-[#6BAF5D] text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="users" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h1 class="text-sm font-bold tracking-tight text-slate-900 leading-tight">PopAtlas 3D</h1>
+          <p class="text-[11px] text-[#B57A4E] font-medium">24 Population Models (167–190)</p>
+        </div>
+      </div>
+      <button id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-full text-slate-500 hover:text-slate-900 hover:bg-[#F5E6D3]" aria-label="Close menu">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Search Filter -->
+    <div class="p-3 border-b border-[#EFE6D5]">
+      <div class="relative">
+        <i data-lucide="search" class="w-3.5 h-3.5 text-[#B57A4E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input id="topic-search" type="text" placeholder="Search 24 population models..." class="w-full bg-[#F5E6D3]/55 border border-[#E5D4BD] rounded-full pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-500 focus:outline-none focus:border-[#6BAF5D] focus:bg-white transition-colors" />
+      </div>
+    </div>
+
+    <!-- Topic List -->
+    <a href="index.html" style="display:block;margin:8px 12px 0;padding:8px 12px;border-radius:12px;background:#F5E6D3;color:#7c4d2b;text-decoration:none;flex:none;font:600 12px Poppins,system-ui,sans-serif">← All subjects</a>
+    <nav id="topic-list" class="flex-1 overflow-y-auto p-2.5 space-y-3"></nav>
+    <div class="px-4 py-2.5 border-t border-[#EFE6D5] bg-[#F5E6D3]/35 text-[10.5px] text-slate-600 flex items-center justify-between gap-2 shrink-0">
+      <span class="font-semibold text-[#7c4d2b] truncate">Founded by Ankush Singh Adhikari</span>
+      <span class="text-slate-500 shrink-0">&copy; 2026</span>
+    </div>
+  </aside>
+
+  <!-- Main 3D Viewport Area -->
+  <main class="flex-1 flex flex-col min-w-0 h-full relative">
+
+    <!-- Top Header Bar -->
+    <header class="h-14 shrink-0 px-3 sm:px-5 bg-[#F9FAFB]/95 backdrop-blur border-b border-[#E7DEC8] flex items-center justify-between gap-2 z-20">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="open-sidebar-btn" class="lg:hidden p-2 rounded-full bg-[#F5E6D3] text-slate-700 hover:bg-[#ead4b8] shrink-0" aria-label="Open menu">
+          <i data-lucide="menu" class="w-4 h-4"></i>
+        </button>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="topic-badge" class="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#6BAF5D]/15 text-[#46823b] border border-[#6BAF5D]/35 shrink-0">167 / 190</span>
+            <h2 id="topic-title" class="text-sm sm:text-base font-bold text-slate-900 truncate">Demographic Transition Model</h2>
+          </div>
+          <p id="topic-subtitle" class="text-[11px] text-slate-500 truncate hidden sm:block">Birth rate, death rate and natural growth across stages</p>
+        </div>
+      </div>
+
+      <!-- Quick Controls -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="prev-topic-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 flex items-center justify-center shadow-sm transition-colors" title="Previous model">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i><span class="sr-only">Prev</span>
+        </button>
+        <button id="next-topic-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 flex items-center justify-center shadow-sm transition-colors" title="Next model">
+          <i data-lucide="arrow-right" class="w-4 h-4"></i><span class="sr-only">Next</span>
+        </button>
+        <div class="w-px h-5 bg-[#E7DEC8] mx-1 hidden sm:block"></div>
+        <button id="open-mcq-btn" class="px-3.5 py-1.5 rounded-full bg-[#B57A4E] hover:bg-[#9c663e] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors" title="Practice CUET PG & UPSC PYQs">
+          <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i>
+          <span>MCQs</span>
+        </button>
+        <button id="toggle-labels-btn" class="px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle 3D feature labels">
+          <i data-lucide="tag" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Labels</span>
+        </button>
+        <button id="toggle-wireframe-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#6BAF5D]/40 text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle wireframe">
+          <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Mesh</span>
+        </button>
+        <button id="toggle-autorotate-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Toggle smooth auto-rotation">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Spin</span>
+        </button>
+        <button id="reset-camera-btn" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors" title="Reset 3D camera">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden xl:inline">Reset</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 3D Canvas & Overlays -->
+    <div id="canvas-container" class="flex-1">
+      <div id="labels-layer"></div>
+
+      <!-- Subtype / Stage Selector Pills -->
+      <div id="subtype-bar" class="absolute top-3 left-3 right-3 sm:right-auto z-10 flex flex-wrap gap-1.5 pointer-events-auto"></div>
+
+      <!-- Info Drawer Toggle & Panel -->
+      <div class="absolute top-3 right-3 z-10 flex flex-col items-end gap-2 max-w-xs sm:max-w-sm">
+        <button id="toggle-info-btn" class="px-3 py-1.5 rounded-full bg-[#F9FAFB]/95 backdrop-blur border border-[#E2D6C3] hover:border-[#6BAF5D] text-xs font-semibold text-slate-700 flex items-center gap-1.5 shadow-md transition-colors">
+          <i data-lucide="book-open" class="w-3.5 h-3.5 text-[#6BAF5D]"></i>
+          <span>Study Notes</span>
+        </button>
+        <div id="feature-note-card" class="hidden w-72 sm:w-80 bg-[#F5E6D3]/95 backdrop-blur-md border-2 border-[#6BAF5D] rounded-2xl p-3.5 shadow-xl text-xs space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#6BAF5D] animate-pulse"></span>
+              <h4 id="feature-note-title" class="font-bold text-slate-900 text-xs">Selected Feature</h4>
+            </div>
+            <button id="close-feature-note" class="p-1 rounded-full hover:bg-white/70 text-slate-600" title="Clear highlight">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <p id="feature-note-body" class="text-slate-700 leading-relaxed"></p>
+        </div>
+        <div id="info-panel" class="hidden w-72 sm:w-80 max-h-[72vh] overflow-y-auto bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl p-3.5 shadow-xl text-xs space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <h3 id="info-heading" class="font-bold text-slate-900 text-sm">Demographic Transition Model</h3>
+            <span id="info-category" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F5E6D3] text-[#8d5b34] shrink-0">Demographic Transition & Composition</span>
+          </div>
+          <!-- 2D Classic B&W Textbook Ink Diagram -->
+          <div class="rounded-xl bg-white border border-[#E7DEC8] overflow-hidden shadow-xs">
+            <div class="px-2.5 py-1 bg-[#F5E6D3]/55 border-b border-[#EFE6D5] flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34]">2D Textbook Ink Diagram</span>
+              <div class="flex items-center gap-2">
+                <button id="replay-diagram-btn" class="text-[10px] font-semibold text-[#B57A4E] hover:text-[#8d5b34] flex items-center gap-1" title="Replay step-by-step ink drawing">
+                  <i data-lucide="pen-tool" class="w-3 h-3"></i>
+                  <span>Draw</span>
+                </button>
+                <button id="expand-diagram-btn" class="text-[10px] font-semibold text-[#6BAF5D] hover:text-[#46823b] flex items-center gap-1" title="Enlarge diagram">
+                  <i data-lucide="maximize-2" class="w-3 h-3"></i>
+                  <span>Zoom</span>
+                </button>
+              </div>
+            </div>
+            <div id="case-diagram-container" class="w-full h-40 flex items-center justify-center p-1.5 bg-white"></div>
+          </div>
+          <!-- Real-World Example + Vector Location Map -->
+          <div class="rounded-xl bg-white border border-[#E7DEC8] overflow-hidden shadow-xs">
+            <div class="px-2.5 py-1 bg-[#F5E6D3]/55 border-b border-[#EFE6D5] flex items-center justify-between gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34] flex items-center gap-1">
+                <i data-lucide="map-pin" class="w-3 h-3 text-[#6BAF5D]"></i>
+                World Example
+              </span>
+              <span id="example-place-tag" class="text-[10px] font-semibold text-slate-700 truncate"></span>
+            </div>
+            <div id="example-map-container" class="w-full h-28 bg-[#dbeefe] relative flex items-center justify-center overflow-hidden"></div>
+            <p id="example-note" class="px-2.5 py-1.5 text-[10.5px] text-slate-600 bg-[#F9FAFB] border-t border-[#EFE6D5] leading-snug"></p>
+          </div>
+          <p id="info-description" class="text-slate-600 leading-relaxed"></p>
+          <div id="info-stage-note" class="rounded-xl px-2.5 py-2 bg-[#F5E6D3]/50 border border-[#E7DEC8] text-[10.5px] text-slate-700 leading-snug"></div>
+          <div id="info-terms" class="pt-2 border-t border-[#EFE6D5] flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Control Bar -->
+      <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pointer-events-none">
+        <div class="pointer-events-auto bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl px-4 py-2.5 flex items-center gap-3 shadow-lg max-w-md w-full sm:w-auto flex-1">
+          <button id="play-pause-btn" class="w-9 h-9 rounded-full bg-[#6BAF5D] hover:bg-[#5ca04f] text-white flex items-center justify-center shrink-0 shadow-sm transition-colors" title="Play / Pause live demographic process">
+            <i data-lucide="pause" class="w-4 h-4 fill-current"></i>
+          </button>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between text-[11px] mb-1 gap-2">
+              <span id="slider-label" class="font-semibold text-slate-700 truncate">Process Evolution</span>
+              <span id="slider-value" class="font-semibold text-[#6BAF5D] shrink-0">65% · Stage 2</span>
+            </div>
+            <input id="process-slider" type="range" min="0" max="100" value="65" class="w-full h-1.5 bg-[#E7DEC8] rounded-lg cursor-pointer" />
+          </div>
+        </div>
+
+        <div class="pointer-events-auto flex flex-col items-end gap-2">
+          <!-- Interactive Map Legend -->
+          <div id="legend-wrapper" class="flex flex-col items-end gap-1.5">
+            <div id="legend-panel" class="hidden bg-[#F9FAFB]/95 backdrop-blur-md border border-[#E7DEC8] rounded-2xl px-3.5 py-2.5 shadow-lg max-w-[260px] sm:max-w-xs">
+              <div class="flex items-center justify-between gap-3 mb-1.5 pb-1 border-b border-[#EFE6D5]">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#8d5b34] flex items-center gap-1.5">
+                  <i data-lucide="layers" class="w-3 h-3 text-[#6BAF5D]"></i>
+                  Map Legend
+                </span>
+                <button id="toggle-legend-btn" class="text-[10px] font-semibold text-slate-500 hover:text-slate-900">Hide</button>
+              </div>
+              <div id="legend-items" class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] text-slate-700"></div>
+            </div>
+            <button id="show-legend-btn" class="px-3 py-1 rounded-full bg-[#F9FAFB]/95 border border-[#E7DEC8] hover:border-[#6BAF5D] text-[11px] font-semibold text-slate-700 shadow-md flex items-center gap-1.5">
+              <i data-lucide="layers" class="w-3 h-3 text-[#6BAF5D]"></i>
+              <span>Legend</span>
+            </button>
+          </div>
+
+          <div class="hidden md:flex items-center gap-2 bg-[#F9FAFB]/90 backdrop-blur border border-[#E7DEC8] rounded-full px-3.5 py-1.5 text-[11px] font-medium text-slate-600 shadow-md">
+            <i data-lucide="mouse" class="w-3.5 h-3.5 text-[#B57A4E]"></i>
+            <span>Drag to orbit · Scroll to zoom · Right-drag to pan</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CUET PG & UPSC MCQ Practice Modal -->
+    <div id="mcq-modal" class="fixed inset-0 z-50 hidden bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+      <div class="bg-[#F9FAFB] border border-[#E7DEC8] rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="px-5 py-4 bg-[#F5E6D3]/60 border-b border-[#E7DEC8] flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-[#B57A4E] text-white flex items-center justify-center shrink-0 shadow-sm">
+              <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-sm sm:text-base font-bold text-slate-900 truncate">CUET PG &amp; UPSC Population Geography PYQs</h3>
+              <p class="text-[11px] text-[#8d5b34] font-medium truncate">Verified CUET PG &amp; UPSC CSE PYQs &amp; practice across all 24 models (167–190)</p>
+            </div>
+          </div>
+          <button id="close-mcq-btn" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-600 flex items-center justify-center shrink-0" aria-label="Close MCQs">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="px-5 py-3 bg-white border-b border-[#EFE6D5] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="mcq-scope-topic" class="px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors">Current Model</button>
+            <button id="mcq-scope-all" class="px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors">All 24 Models</button>
+            <span class="w-px h-4 bg-[#E7DEC8] mx-0.5"></span>
+            <select id="mcq-exam-filter" class="bg-[#F9FAFB] border border-[#E2D6C3] rounded-full px-3 py-1 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#6BAF5D]">
+              <option value="ALL">All Exams</option>
+              <option value="CUET PG">CUET PG Geography</option>
+              <option value="UPSC">UPSC CSE</option>
+              <option value="DATED_PYQ">Verified Dated PYQs Only</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="mcq-score-pill" class="px-2.5 py-1 rounded-full bg-[#6BAF5D]/15 text-[#46823b] font-semibold">Score: 0 / 0</span>
+            <button id="mcq-reset-btn" class="text-[11px] font-medium text-[#B57A4E] hover:underline">Reset</button>
+          </div>
+        </div>
+
+        <div class="p-5 overflow-y-auto flex-1 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span id="mcq-exam-badge" class="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#B57A4E]/15 text-[#8d5b34] border border-[#B57A4E]/30">CUET PG PYQ</span>
+              <span id="mcq-topic-badge" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-[#A7D8FF]/40 text-sky-900">Demographic Transition Model</span>
+            </div>
+            <span id="mcq-counter" class="text-xs font-semibold text-slate-500">Question 1 of 3</span>
+          </div>
+
+          <p id="mcq-question" class="text-sm sm:text-[15px] font-semibold text-slate-900 leading-relaxed whitespace-pre-line"></p>
+          <div id="mcq-options" class="space-y-2.5"></div>
+
+          <div id="mcq-explanation" class="hidden rounded-2xl p-4 bg-[#F5E6D3]/55 border border-[#E5D4BD] text-xs space-y-1.5">
+            <div id="mcq-result-heading" class="font-bold text-slate-900">Explanation</div>
+            <p id="mcq-explanation-text" class="text-slate-700 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <div class="px-5 py-3.5 bg-white border-t border-[#EFE6D5] flex items-center justify-between gap-2">
+          <button id="mcq-view-3d-btn" class="px-3.5 py-1.5 rounded-full bg-[#F5E6D3] hover:bg-[#ebd4b7] text-[#7c4d2b] text-xs font-semibold flex items-center gap-1.5 transition-colors">
+            <i data-lucide="box" class="w-3.5 h-3.5"></i>
+            <span>View 3D Model</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <button id="mcq-prev-btn" class="px-3.5 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-semibold transition-colors">Previous</button>
+            <button id="mcq-next-btn" class="px-4 py-1.5 rounded-full bg-[#6BAF5D] hover:bg-[#5b9b4e] text-white text-xs font-semibold transition-colors">Next Question</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Enlarged 2D Diagram Modal -->
+    <div id="diagram-modal" class="fixed inset-0 z-50 hidden bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-[#F9FAFB] border border-[#E7DEC8] rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden">
+        <div class="px-5 py-3.5 bg-[#F5E6D3]/60 border-b border-[#E7DEC8] flex items-center justify-between">
+          <div>
+            <h3 id="diagram-modal-title" class="text-sm sm:text-base font-bold text-slate-900">2D Textbook Ink Diagram</h3>
+            <p class="text-[11px] text-[#8d5b34] font-medium">Classic B&amp;W population geography diagram</p>
+          </div>
+          <button id="close-diagram-modal" class="w-8 h-8 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-600 flex items-center justify-center" aria-label="Close diagram">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div id="diagram-modal-body" class="p-4 sm:p-6 bg-white flex items-center justify-center min-h-[280px]"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const TOPICS = [{"id": "167", "num": "167", "title": "Demographic Transition Model", "category": "Demographic Transition & Composition", "subtypes": ["5-Stage CBR / CDR / Population", "Natural Increase & Replacement"], "sliderLabel": "Transition Stage (1 → 5)", "sliderUnit": "%", "sliderDefault": 68, "summary": "Proposed by Warren Thompson (1929) and Frank Notestein (1945), the Demographic Transition Model (DTM) tracks how societies shift from high birth & death rates (Stage 1) through rapid population explosion (Stages 2–3) to low stationary (Stage 4) and sub-replacement decline (Stage 5).", "processes": ["Stage 1 (High Stationary) & Stage 2 (Early Expanding): High CBR & CDR initially; sanitation/medicine slash CDR while CBR stays high, triggering rapid growth.", "Stage 3 (Late Expanding): Urbanization, female education, and contraception pull CBR down sharply, slowing natural increase.", "Stage 4 (Low Stationary) & Stage 5 (Declining): Both CBR and CDR stabilize low (~10/1000), or CBR falls below CDR causing population contraction."], "legend": [{"color": "#EF4444", "label": "Crude Birth Rate (CBR)"}, {"color": "#2563EB", "label": "Crude Death Rate (CDR)"}, {"color": "#6BAF5D", "label": "Total Population Curve"}, {"color": "#F59E0B", "label": "Natural Increase Gap"}], "features": [{"pos": [-4.6, 1.4, 0.3], "title": "Stage 1: High Stationary", "note": "Both CBR and CDR high (~35–40/1000); slow fluctuating growth (pre-industrial societies)."}, {"pos": [-2.0, 1.8, 0.3], "title": "Stage 2: Early Expanding", "note": "Death rate plummets due to public health/vaccines while birth rate stays high — population explosion."}, {"pos": [1.0, 1.2, 0.3], "title": "Stage 3: Late Expanding", "note": "Birth rate declines rapidly (e.g., India, Brazil); growth decelerates."}, {"pos": [4.4, 0.6, 0.3], "title": "Stages 4 & 5: Low / Declining", "note": "Low CBR & CDR (USA/UK) progressing to Stage 5 sub-replacement ageing (Japan, Germany)."}]}, {"id": "168", "num": "168", "title": "Population Pyramid: Expansive", "category": "Demographic Transition & Composition", "subtypes": ["Broad-Base Young Pyramid", "Youth Dependency & Momentum"], "sliderLabel": "Fertility Expansion", "sliderUnit": "%", "sliderDefault": 72, "summary": "An Expansive Population Pyramid displays a very wide base (0–14 years) and sharply tapering concave sides toward a narrow apex — characteristic of high-fertility, rapidly growing Stage 2 nations (e.g., Niger, Nigeria, Uganda).", "processes": ["Stage 1 (Broad Childhood Base): High TFR (>4.5) fills the 0–14 age cohorts, creating a massive youth bulge.", "Stage 2 (Steep Concave Sides): Higher historical mortality and rapid growth narrow each older age bar sharply.", "Stage 3 (Population Momentum): Even if fertility drops today, huge youth cohorts entering reproductive age sustain growth for decades."], "legend": [{"color": "#2563EB", "label": "Male Cohorts (Left)"}, {"color": "#EC4899", "label": "Female Cohorts (Right)"}, {"color": "#22C55E", "label": "Broad Youth Base (0–14)"}, {"color": "#F59E0B", "label": "Narrow Elderly Apex (65+)"}], "features": [{"pos": [0.0, -1.7, 0.4], "title": "Broad Base (0–14 yrs)", "note": "40–50% of population under age 15 due to high crude birth rates."}, {"pos": [-2.2, -0.3, 0.4], "title": "Steep Concave Slope", "note": "Rapid narrowing upward indicates high growth rate and lower historical life expectancy."}, {"pos": [0.0, 2.0, 0.4], "title": "Narrow Apex (65+)", "note": "Small elderly proportion (<4%) with low old-age dependency."}, {"pos": [2.8, -1.2, 0.4], "title": "High Youth Dependency", "note": "Heavy demand for primary schools, maternal healthcare, and future job creation."}]}, {"id": "169", "num": "169", "title": "Population Pyramid: Stationary", "category": "Demographic Transition & Composition", "subtypes": ["Bell / Columnar Stable Shape", "Replacement Fertility (TFR ≈ 2.1)"], "sliderLabel": "Demographic Stability", "sliderUnit": "%", "sliderDefault": 70, "summary": "A Stationary (Bell-shaped) Population Pyramid has nearly equal cohort widths from childhood through middle age, tapering smoothly only at advanced ages — typical of Stage 4 nations near Zero Population Growth (e.g., USA, France, Sweden).", "processes": ["Stage 1 (Replacement Base): TFR hovers near 2.1 children per woman, keeping successive birth cohorts roughly equal.", "Stage 2 (High Survival): Low infant and adult mortality preserve uniform rectangular bars through age 60.", "Stage 3 (Smooth Elderly Taper): High life expectancy (78–83 yrs) creates a rounded top with balanced dependency."], "legend": [{"color": "#2563EB", "label": "Male Cohorts"}, {"color": "#EC4899", "label": "Female Cohorts"}, {"color": "#6BAF5D", "label": "Uniform Working-Age Core"}, {"color": "#F59E0B", "label": "Rounded Elderly Top"}], "features": [{"pos": [0.0, -1.6, 0.4], "title": "Replacement Base", "note": "Birth cohorts roughly match parent cohorts (TFR ≈ 2.1)."}, {"pos": [0.0, 0.0, 0.4], "title": "Straight Vertical Sides", "note": "High survival across working ages (15–64) creates a columnar silhouette."}, {"pos": [0.0, 1.9, 0.4], "title": "Broad Rounded Apex", "note": "Substantial elderly share (~15–18%) reflecting long life expectancy."}, {"pos": [3.0, 0.0, 0.4], "title": "Zero Population Growth", "note": "CBR ≈ CDR yields stable total population size over time."}]}, {"id": "170", "num": "170", "title": "Population Pyramid: Constrictive", "category": "Demographic Transition & Composition", "subtypes": ["Inverted Urn Ageing Pyramid", "Shrinking Workforce & Silver Boom"], "sliderLabel": "Population Ageing", "sliderUnit": "%", "sliderDefault": 74, "summary": "A Constrictive (Beehive / Inverted-Urn) Population Pyramid has a visibly pinched, narrow base smaller than middle-aged cohorts and a broad elderly top — seen in Stage 5 ageing nations (Japan, South Korea, Italy, Germany).", "processes": ["Stage 1 (Sub-Replacement Fertility): TFR falls well below 2.1 (0.7–1.4), shrinking each new birth cohort.", "Stage 2 (Middle-Aged Bulge): Larger older cohorts dominate ages 45–69 while young labour entrants decline.", "Stage 3 (Ageing & Contraction): High old-age dependency (>35%) strains pensions, eldercare, and drives automation/immigration."], "legend": [{"color": "#2563EB", "label": "Male Cohorts"}, {"color": "#EC4899", "label": "Female Cohorts"}, {"color": "#EF4444", "label": "Pinched Base (Low TFR)"}, {"color": "#8B5CF6", "label": "Expanding Elderly Top (65+)"}], "features": [{"pos": [0.0, -1.7, 0.4], "title": "Pinched Narrow Base", "note": "Fewer children (0–14) than adults due to prolonged sub-replacement fertility."}, {"pos": [0.0, 0.3, 0.4], "title": "Middle-Aged Bulge", "note": "Peak cohort width shifts upward into 45–64 year age brackets."}, {"pos": [0.0, 1.9, 0.4], "title": "Broad Elderly Apex", "note": "Over 25–30% aged 65+ (e.g., Japan) with high female longevity."}, {"pos": [3.0, 1.4, 0.4], "title": "Negative Natural Growth", "note": "Deaths exceed births, causing natural population decline without immigration."}]}, {"id": "171", "num": "171", "title": "Age-Sex Structure", "category": "Demographic Transition & Composition", "subtypes": ["Male vs Female 5-Year Cohorts", "Sex Ratio & Working-Age Bulge"], "sliderLabel": "Cohort Balance", "sliderUnit": "%", "sliderDefault": 68, "summary": "Age-Sex Structure disaggregates a population by biological sex (males left, females right) across 5-year age brackets, revealing sex-ratio imbalances, war/migration scars, and working-age demographic dividends.", "processes": ["Stage 1 (Sex Ratio at Birth): Naturally ~105 boys per 100 girls; cultural son preference skews child sex ratio further.", "Stage 2 (Working-Age Migration Effects): Male-dominated labour migration (e.g., Gulf states) creates asymmetric right/left bulges.", "Stage 3 (Elderly Female Advantage): Longer female life expectancy flips the sex ratio toward women above age 70."], "legend": [{"color": "#2563EB", "label": "Male Age Cohorts"}, {"color": "#EC4899", "label": "Female Age Cohorts"}, {"color": "#6BAF5D", "label": "Working Age (15–59/64)"}, {"color": "#F59E0B", "label": "Sex Ratio Asymmetry"}], "features": [{"pos": [-3.0, 0.2, 0.4], "title": "Male Side (Left)", "note": "Slightly wider at birth (~105:100) and in male-selective labour destination cities."}, {"pos": [3.0, 0.2, 0.4], "title": "Female Side (Right)", "note": "Wider in oldest cohorts (75+) due to biological female longevity advantage."}, {"pos": [0.0, 0.0, 0.4], "title": "5-Year Age Cohorts", "note": "Standard demographic bands (0–4, 5–9, ..., 80+) preserving historical fertility/war shocks."}, {"pos": [0.0, -1.6, 0.4], "title": "Child Sex Ratio (0–6)", "note": "Key Indian census indicator (females per 1,000 males; 919 in Census 2011)."}]}, {"id": "172", "num": "172", "title": "Malthusian Population Theory", "category": "Theories, Distribution & Density", "subtypes": ["Geometric Pop vs Arithmetic Food", "Positive & Preventive Checks"], "sliderLabel": "Time & Malthusian Crisis", "sliderUnit": "%", "sliderDefault": 70, "summary": "Thomas Robert Malthus ('An Essay on the Principle of Population', 1798) argued that unchecked population grows geometrically (1, 2, 4, 8, 16) while food supply grows only arithmetically (1, 2, 3, 4, 5), leading to crisis unless checked.", "processes": ["Stage 1 (Surplus Phase): Initially food output exceeds population, encouraging early marriage and rapid geometric doubling (~25 yrs).", "Stage 2 (Point of Crisis): Exponential population curve crosses linear food-supply line, causing famine and falling wages.", "Stage 3 (Malthusian Checks): Preventive checks (moral restraint, delayed marriage) or Positive checks (famine, war, disease) restore balance."], "legend": [{"color": "#EF4444", "label": "Population (Geometric 2^n)"}, {"color": "#6BAF5D", "label": "Food Supply (Arithmetic)"}, {"color": "#F59E0B", "label": "Point of Malthusian Crisis"}, {"color": "#7C3AED", "label": "Positive / Preventive Checks"}], "features": [{"pos": [2.8, 1.8, 0.3], "title": "Geometric Growth (1,2,4,8...)", "note": "Unchecked human population doubles every ~25 years if resources allow."}, {"pos": [3.4, 0.2, 0.3], "title": "Arithmetic Food (1,2,3,4...)", "note": "Agricultural output assumed to expand linearly due to diminishing returns to land."}, {"pos": [0.4, 0.2, 0.4], "title": "Point of Crisis", "note": "Intersection where population outstrips food supply, triggering subsistence crisis."}, {"pos": [-3.0, -1.0, 0.3], "title": "Positive & Preventive Checks", "note": "Preventive = moral restraint/late marriage; Positive = famine, epidemic, war."}]}, {"id": "173", "num": "173", "title": "Neo-Malthusian Theory", "category": "Theories, Distribution & Density", "subtypes": ["Limits to Growth & Resource Ceiling", "Neo-Malthusian vs Boserup"], "sliderLabel": "Resource Stress & Contraception", "sliderUnit": "%", "sliderDefault": 72, "summary": "Neo-Malthusians (Paul Ehrlich, Club of Rome 'Limits to Growth' 1972) expand Malthus beyond food to finite energy, freshwater, and climate sinks — advocating modern contraception and family planning, whereas Ester Boserup argues population pressure spurs agricultural innovation.", "processes": ["Stage 1 (Multi-Resource Pressure): Rapid population + high consumption strain arable land, freshwater aquifers, oil, and carbon sinks.", "Stage 2 (Overshoot & Collapse Risk): Club of Rome models warn that unchecked growth overshoots planetary carrying capacity.", "Stage 3 (Policy Choice): Neo-Malthusians urge voluntary contraception & conservation; Boserup highlights technological intensification."], "legend": [{"color": "#EF4444", "label": "Population & Pollution"}, {"color": "#6BAF5D", "label": "Finite Resource Ceiling"}, {"color": "#2563EB", "label": "Modern Family Planning"}, {"color": "#F59E0B", "label": "Boserup Tech Step-Up"}], "features": [{"pos": [0.0, 1.8, 0.3], "title": "Ecological Carrying Ceiling", "note": "Extends Malthus from food alone to water, fossil fuels, biodiversity, and climate."}, {"pos": [-3.2, 0.6, 0.3], "title": "Modern Contraception", "note": "Unlike Malthus (who opposed birth control), Neo-Malthusians champion voluntary family planning."}, {"pos": [3.2, 0.8, 0.3], "title": "Limits to Growth (1972)", "note": "Club of Rome Meadows report modeling overshoot if exponential resource use continues."}, {"pos": [0.0, -1.6, 0.3], "title": "Ester Boserup Critique (1965)", "note": "'Necessity is the mother of invention' — population pressure triggers multi-cropping and Green Revolution."}]}, {"id": "174", "num": "174", "title": "Optimum Population Theory", "category": "Theories, Distribution & Density", "subtypes": ["Per Capita Income Inverted-U", "Dynamic Tech Shift"], "sliderLabel": "Population Size (P)", "sliderUnit": "%", "sliderDefault": 52, "summary": "Developed by Edwin Cannan, Carr-Saunders, and Dalton, Optimum Population Theory defines Optimum Population as the exact size that maximizes per-capita income/welfare given current resources and technology — flanked by Underpopulation and Overpopulation.", "processes": ["Stage 1 (Underpopulation): Too few workers to exploit resources or achieve economies of scale; adding people raises per-capita income.", "Stage 2 (Optimum Point O): Marginal product equals average product; per-capita income reaches maximum (Dalton's M = (A - O)/O = 0).", "Stage 3 (Overpopulation): Diminishing returns set in; additional people pull per-capita income down unless technology shifts the curve upward."], "legend": [{"color": "#38BDF8", "label": "Underpopulation (M < 0)"}, {"color": "#22C55E", "label": "Optimum Peak (M = 0)"}, {"color": "#EF4444", "label": "Overpopulation (M > 0)"}, {"color": "#F59E0B", "label": "Tech Upward Shift"}], "features": [{"pos": [-3.4, 0.2, 0.3], "title": "Underpopulation", "note": "Resources underutilized (e.g., Canada/Australia historically); Dalton's maladjustment M < 0."}, {"pos": [0.0, 2.2, 0.3], "title": "Optimum Population (O)", "note": "Peak per-capita income and welfare; dynamically shifts higher with new technology."}, {"pos": [3.4, 0.2, 0.3], "title": "Overpopulation", "note": "Population exceeds optimum (M > 0), lowering per-capita output and living standards."}, {"pos": [0.0, -1.6, 0.3], "title": "Dalton's Formula", "note": "Degree of Maladjustment M = (A - O) / O, where A = Actual and O = Optimum population."}]}, {"id": "175", "num": "175", "title": "Population Distribution", "category": "Theories, Distribution & Density", "subtypes": ["Clustered, Dispersed & Uniform", "Ecumene vs Non-Ecumene"], "sliderLabel": "Spatial Clustering", "sliderUnit": "%", "sliderDefault": 68, "summary": "Population Distribution describes the spatial arrangement of people across Earth's surface — heavily Clustered in fertile river plains and coasts (ecumene), Dispersed in arid/pastoral zones, or Uniform in planned agricultural grids.", "processes": ["Stage 1 (Clustered / Nucleated): ~90% of humanity lives on <10% of land — Indo-Gangetic plain, East Asia, Europe, NE USA.", "Stage 2 (Dispersed / Random): Scattered settlements in rugged mountains, semi-arid rangelands, or boreal forests.", "Stage 3 (Uniform / Regular): Evenly spaced farmsteads or planned grid towns (Nearest Neighbour Rn → 2.15)."], "legend": [{"color": "#EF4444", "label": "Clustered (Rn < 1)"}, {"color": "#F59E0B", "label": "Dispersed / Random (Rn ≈ 1)"}, {"color": "#22C55E", "label": "Uniform Grid (Rn → 2.15)"}, {"color": "#94A3B8", "label": "Non-Ecumene (Deserts/Ice)"}], "features": [{"pos": [-4.2, 0.6, 0.3], "title": "Clustered Distribution", "note": "Concentrated along fertile alluvial plains, coasts, and industrial hubs (Rn near 0)."}, {"pos": [0.0, 0.6, 0.3], "title": "Dispersed / Scattered", "note": "Isolated homesteads across hills, deserts, or pastoral steppes."}, {"pos": [4.2, 0.6, 0.3], "title": "Uniform Distribution", "note": "Regular spacing maximizing equal territory access (e.g., US Midwest township grid)."}, {"pos": [0.0, -1.6, 0.3], "title": "Ecumene", "note": "Permanently inhabited portion of Earth shaped by climate, water, soils, and jobs."}]}, {"id": "176", "num": "176", "title": "Population Density Map", "category": "Theories, Distribution & Density", "subtypes": ["Arithmetic vs Physiological", "Agricultural Density"], "sliderLabel": "Arable Land Pressure", "sliderUnit": "%", "sliderDefault": 70, "summary": "Population Density measures crowding in three key ways: Arithmetic Density (Total Pop / Total Land), Physiological Density (Total Pop / Arable Land — revealing true food pressure), and Agricultural Density (Farmers / Arable Land — revealing farm mechanization).", "processes": ["Stage 1 (Arithmetic Density): Simple crude ratio (e.g., Egypt ~105/km² looks moderate because desert area is included).", "Stage 2 (Physiological Density): Divides by arable land only (Egypt jumps to >3,500/km² along the Nile Valley!).", "Stage 3 (Agricultural Density): Low in mechanized nations (USA/Canada); high in labour-intensive smallholder farming regions."], "legend": [{"color": "#38BDF8", "label": "Arithmetic (Pop / Total Area)"}, {"color": "#EF4444", "label": "Physiological (Pop / Arable)"}, {"color": "#6BAF5D", "label": "Agricultural (Farmers / Arable)"}, {"color": "#D6C4A8", "label": "Non-Arable Land"}], "features": [{"pos": [-4.0, 0.8, 0.3], "title": "Arithmetic Density", "note": "Total Population ÷ Total Land Area (India: 382 persons/km² in Census 2011)."}, {"pos": [0.0, 1.6, 0.3], "title": "Physiological Density", "note": "Total Population ÷ Cultivable/Arable Land — sharpest indicator of pressure on food supply."}, {"pos": [4.0, 0.8, 0.3], "title": "Agricultural Density", "note": "Agricultural Population ÷ Arable Land — drops sharply with farm mechanization."}, {"pos": [0.0, -1.6, 0.3], "title": "Egypt Contrast", "note": "Low arithmetic density (~105/km²) hides extreme physiological density (>3,500/km²) along the Nile."}]}, {"id": "177", "num": "177", "title": "Fertility Transition", "category": "Fertility, Mortality & Growth", "subtypes": ["TFR Decline to 2.1 Replacement", "Socioeconomic Fertility Drivers"], "sliderLabel": "Socioeconomic Development", "sliderUnit": "%", "sliderDefault": 68, "summary": "Fertility Transition is the sustained historical decline in Total Fertility Rate (TFR) from 5–7 children per woman to replacement level (2.1) or below, driven by female education, urbanization, declining infant mortality, and contraception.", "processes": ["Stage 1 (High Pre-Transition TFR): High child mortality and agrarian labour value sustain TFR of 5–7.", "Stage 2 (Rapid Fertility Decline): Girls' schooling, delayed marriage, urban housing costs, and family planning halve TFR within 1–2 generations.", "Stage 3 (Replacement & Below): TFR crosses 2.1 (India reached ~2.0 in NFHS-5) and often settles at 1.3–1.8."], "legend": [{"color": "#EF4444", "label": "Total Fertility Rate (TFR)"}, {"color": "#22C55E", "label": "Replacement Level (2.1)"}, {"color": "#2563EB", "label": "Female Education & Contraception"}, {"color": "#F59E0B", "label": "Urbanization Level"}], "features": [{"pos": [-4.2, 1.6, 0.3], "title": "High Fertility (TFR 5–7)", "note": "Traditional agrarian phase where children provide farm labour and old-age security."}, {"pos": [0.0, 0.6, 0.3], "title": "Fertility Inflection", "note": "Female literacy and infant survival trigger rapid shift toward smaller families."}, {"pos": [4.0, -0.8, 0.3], "title": "Replacement Level (2.1)", "note": "Average births per woman needed to replace parents (India NFHS-5: 2.0)."}, {"pos": [0.0, -1.6, 0.3], "title": "Proximate Determinants", "note": "Bongaarts' factors: age at marriage, contraception, postpartum infecundability, abortion."}]}, {"id": "178", "num": "178", "title": "Mortality Transition", "category": "Fertility, Mortality & Growth", "subtypes": ["CDR & IMR Fall / e₀ Rise", "Public Health Interventions"], "sliderLabel": "Health & Sanitation Progress", "sliderUnit": "%", "sliderDefault": 70, "summary": "Mortality Transition is the sharp drop in Crude Death Rate (CDR) and Infant Mortality Rate (IMR) accompanied by a doubling of Life Expectancy at Birth (e₀) from ~30–35 years to 72–84+ years.", "processes": ["Stage 1 (High Fluctuating Mortality): Famines, epidemics, and unsafe water keep CDR >30/1000 and IMR >150/1000.", "Stage 2 (Rapid Mortality Drop): Clean water, sanitation, vaccination, and antibiotics slash child mortality first.", "Stage 3 (Longevity Expansion): Modern cardiac/cancer care pushes life expectancy past 75–85 years."], "legend": [{"color": "#2563EB", "label": "Crude Death Rate (CDR)"}, {"color": "#EF4444", "label": "Infant Mortality Rate (IMR)"}, {"color": "#22C55E", "label": "Life Expectancy (e₀)"}, {"color": "#F59E0B", "label": "Vaccines & Sanitation"}], "features": [{"pos": [-4.2, 1.6, 0.3], "title": "High IMR & Epidemics", "note": "Pre-modern mortality concentrated heavily in infancy and infectious outbreaks."}, {"pos": [0.0, 0.4, 0.3], "title": "Sanitation & Vaccines", "note": "Safe drinking water, immunization, and oral rehydration cause the steepest CDR drop."}, {"pos": [4.2, 1.6, 0.3], "title": "Rising Life Expectancy", "note": "Global average rose from ~32 yrs (1900) to ~73 yrs (2024); India rose from 32 (1947) to ~70+."}, {"pos": [4.2, -1.2, 0.3], "title": "Low Stable CDR", "note": "CDR falls to 6–10 per 1,000, rising slightly later only as population ages."}]}, {"id": "179", "num": "179", "title": "Epidemiological Transition", "category": "Fertility, Mortality & Growth", "subtypes": ["Omran's 4 Disease Stages", "Double Burden of Disease"], "sliderLabel": "Epidemiological Stage", "sliderUnit": "%", "sliderDefault": 70, "summary": "Abdel Omran's Epidemiological Transition Model (1971) explains how leading causes of death shift from infectious epidemics (Age of Pestilence & Famine) to chronic non-communicable diseases (cardiovascular, cancer, diabetes) as societies modernize.", "processes": ["Stage 1 (Pestilence & Famine) & Stage 2 (Receding Pandemics): Plague, cholera, smallpox, and malaria dominate, then recede with sanitation.", "Stage 3 (Degenerative & Man-Made Diseases): Heart disease, stroke, cancer, and diabetes overtake infections as primary mortality causes.", "Stage 4 (Delayed Degenerative / Re-emerging): Longer chronic survival alongside lifestyle risks and emerging zoonotic pandemics (COVID-19)."], "legend": [{"color": "#EF4444", "label": "Infectious / Communicable"}, {"color": "#8B5CF6", "label": "Chronic / NCDs (Heart/Cancer)"}, {"color": "#F59E0B", "label": "Re-emerging / Double Burden"}, {"color": "#22C55E", "label": "Medical Prevention"}], "features": [{"pos": [-4.4, 1.4, 0.3], "title": "Stage 1: Pestilence & Famine", "note": "Infectious epidemics & malnutrition cap life expectancy at 20–40 years."}, {"pos": [-1.4, 1.0, 0.3], "title": "Stage 2: Receding Pandemics", "note": "Public health & nutrition push life expectancy to 50+ years."}, {"pos": [1.8, 1.4, 0.3], "title": "Stage 3: Degenerative NCDs", "note": "Cardiovascular disease, diabetes, and cancers dominate as populations age."}, {"pos": [4.6, 1.0, 0.3], "title": "Stage 4: Delayed / Emerging", "note": "Olshansky & Ault's Stage 4 + developing nations facing a 'Double Burden' of infections + NCDs."}]}, {"id": "187", "num": "187", "title": "Population Growth Curve", "category": "Fertility, Mortality & Growth", "subtypes": ["J-Curve vs S-Curve Comparison", "Doubling Time (Rule of 70)"], "sliderLabel": "Growth Rate (r)", "sliderUnit": "%", "sliderDefault": 68, "summary": "Population growth follows either a J-shaped Exponential Curve (dN/dt = rN) when resources are unlimited, or an S-shaped Logistic Curve (dN/dt = rN(K-N)/K) when environmental resistance slows growth toward carrying capacity K.", "processes": ["Stage 1 (Lag Phase): Small initial population grows slowly in absolute numbers.", "Stage 2 (Exponential J-Phase): Constant percentage rate r produces accelerating J-shaped surge (Doubling Time ≈ 70 / r%).", "Stage 3 (Environmental Resistance): Resource limits bend the J-curve into a stabilizing S-curve at carrying capacity K."], "legend": [{"color": "#EF4444", "label": "Exponential J-Curve (Unlimited)"}, {"color": "#22C55E", "label": "Logistic S-Curve (Limited)"}, {"color": "#2563EB", "label": "Carrying Capacity (K)"}, {"color": "#F59E0B", "label": "Environmental Resistance Gap"}], "features": [{"pos": [2.2, 2.0, 0.3], "title": "Exponential J-Curve", "note": "dN/dt = rN — constant growth rate without resource limits; unsustainable long-term."}, {"pos": [3.4, 0.8, 0.3], "title": "Logistic S-Curve", "note": "Levels off smoothly as environmental resistance increases near K."}, {"pos": [0.0, 1.4, 0.3], "title": "Environmental Resistance", "note": "Gap between biotic potential (J) and realized growth (S) due to scarcity."}, {"pos": [-3.4, -1.2, 0.3], "title": "Rule of 70", "note": "Doubling time (years) ≈ 70 ÷ annual growth rate (%). At 2%/yr, pop doubles in 35 yrs."}]}, {"id": "188", "num": "188", "title": "Logistic Population Growth", "category": "Fertility, Mortality & Growth", "subtypes": ["Verhulst S-Curve & Capacity K", "Max Growth at Inflection (K/2)"], "sliderLabel": "Approach to Capacity (K)", "sliderUnit": "%", "sliderDefault": 72, "summary": "Formulated by Pierre François Verhulst (1838), the Logistic Model dN/dt = rN(1 - N/K) describes realistic sigmoid (S-shaped) growth peaking in absolute speed at N = K/2 and stabilizing at Carrying Capacity K.", "processes": ["Stage 1 (Lag & Accelerating Phase): N << K so (1 - N/K) ≈ 1; growth accelerates steeply.", "Stage 2 (Inflection Point at K/2): Maximum absolute growth rate (dN/dt max) occurs exactly halfway to carrying capacity.", "Stage 3 (Deceleration & Asymptote K): As N → K, (1 - N/K) → 0 and net growth reaches zero equilibrium."], "legend": [{"color": "#22C55E", "label": "Sigmoid S-Curve N(t)"}, {"color": "#EF4444", "label": "Carrying Capacity (K)"}, {"color": "#F59E0B", "label": "Inflection Point (K/2)"}, {"color": "#2563EB", "label": "Growth Rate dN/dt"}], "features": [{"pos": [0.0, 2.0, 0.3], "title": "Carrying Capacity (K)", "note": "Maximum sustainable population supported indefinitely by habitat resources."}, {"pos": [0.0, 0.1, 0.3], "title": "Inflection Point (K/2)", "note": "Point of steepest slope where maximum sustainable yield / peak growth occurs."}, {"pos": [-3.8, -1.4, 0.3], "title": "Lag Phase", "note": "Slow initial establishment when breeding population N is still small."}, {"pos": [3.8, 1.6, 0.3], "title": "Stationary Equilibrium", "note": "Birth rate equals death rate (dN/dt = 0) once N reaches K."}]}, {"id": "189", "num": "189", "title": "Population Projection", "category": "Fertility, Mortality & Growth", "subtypes": ["Cohort-Component Method", "UN High / Medium / Low Variants"], "sliderLabel": "Projection Horizon (2025–2100)", "sliderUnit": "%", "sliderDefault": 68, "summary": "The Cohort-Component Method projects future population by aging each 5-year age-sex cohort forward using age-specific fertility (B), survival/mortality (D), and net migration (M): P(t+1) = P(t) + B - D + (I - E).", "processes": ["Stage 1 (Base Age-Sex Census): Start with verified census cohort counts disaggregated by age and sex.", "Stage 2 (Apply Demographic Rates): Multiply cohorts by survival probabilities, apply age-specific fertility rates, and add net migrants.", "Stage 3 (Scenario Fan): UN Population Division publishes High, Medium (~10.3B peak ~2084), and Low fertility variants."], "legend": [{"color": "#2563EB", "label": "Base Cohort P(t)"}, {"color": "#22C55E", "label": "Births (+B) & In-Migration (+I)"}, {"color": "#EF4444", "label": "Deaths (-D) & Out-Migration (-E)"}, {"color": "#F59E0B", "label": "Projected Fan (High/Med/Low)"}], "features": [{"pos": [-4.4, 0.4, 0.3], "title": "Base Population P(t)", "note": "Verified census age-sex structure forming the launchpad for projection."}, {"pos": [-1.2, 1.4, 0.3], "title": "Fertility (+B) & Survival (-D)", "note": "Age-specific fertility rates (ASFR) and life-table survival ratios age each cohort."}, {"pos": [1.8, -0.6, 0.3], "title": "Net Migration (I - E)", "note": "Most volatile component, especially for regional and city-level forecasts."}, {"pos": [4.6, 1.2, 0.3], "title": "UN Variant Scenarios", "note": "±0.5 child TFR difference widens global 2100 projections by billions."}]}, {"id": "180", "num": "180", "title": "Migration Push-Pull Model", "category": "Migration & Spatial Mobility", "subtypes": ["Origin Push vs Destination Pull", "Intervening Obstacles Filter"], "sliderLabel": "Migration Pressure", "sliderUnit": "%", "sliderDefault": 70, "summary": "The Push-Pull Model explains migration as the interplay between adverse Push factors driving people away from Origin (unemployment, drought, conflict) and attractive Pull factors drawing them to Destination (jobs, wages, safety, education).", "processes": ["Stage 1 (Origin Push): Landlessness, low rural wages, floods, or insecurity compel households to consider moving.", "Stage 2 (Intervening Obstacles): Distance, travel cost, visas, borders, and language filter who can actually migrate.", "Stage 3 (Destination Pull): Higher urban wages, healthcare, universities, and diaspora networks attract migrants."], "legend": [{"color": "#EF4444", "label": "Origin Push Factors (-)"}, {"color": "#22C55E", "label": "Destination Pull Factors (+)"}, {"color": "#F59E0B", "label": "Intervening Obstacles"}, {"color": "#2563EB", "label": "Migrant Flow Stream"}], "features": [{"pos": [-4.4, 0.6, 0.3], "title": "Push Factors (Origin)", "note": "Poverty, agrarian distress, unemployment, natural disasters, or persecution."}, {"pos": [0.0, 0.4, 0.3], "title": "Intervening Obstacles", "note": "Physical distance, transport cost, international borders, and visa restrictions."}, {"pos": [4.4, 0.6, 0.3], "title": "Pull Factors (Destination)", "note": "Higher wages, industrial/service jobs, quality education, and social security."}, {"pos": [0.0, -1.6, 0.3], "title": "Economic Primary Driver", "note": "Globally, voluntary migration is overwhelmingly driven by economic wage differentials."}]}, {"id": "181", "num": "181", "title": "Ravenstein's Migration Model", "category": "Migration & Spatial Mobility", "subtypes": ["Distance Decay & Step Migration", "Core Laws of Migration (1885)"], "sliderLabel": "Stepwise Distance Flow", "sliderUnit": "%", "sliderDefault": 70, "summary": "Ernst Georg Ravenstein's 'Laws of Migration' (1885, 1889) — derived from British census records — established distance decay (most migrants move short distances), step migration (village → town → metropolis), and stream/counterstream symmetry.", "processes": ["Stage 1 (Short-Distance Dominance): Majority of migrants move short distances; volume falls steeply as distance increases (Gravity/Distance Decay).", "Stage 2 (Step Migration): Migrants move stepwise from village → market town → regional city → primate metropolis.", "Stage 3 (Selectivity & Counterstream): Every main stream triggers a counterstream; females dominate short-distance moves, young adults long-distance."], "legend": [{"color": "#6BAF5D", "label": "Rural Village Origin"}, {"color": "#F59E0B", "label": "Intermediate Town (Step)"}, {"color": "#2563EB", "label": "Major Metropolis"}, {"color": "#EF4444", "label": "Distance Decay Curve"}], "features": [{"pos": [-4.6, 0.4, 0.3], "title": "Distance Decay", "note": "Migration volume is inversely proportional to distance traveled."}, {"pos": [-1.2, 0.6, 0.3], "title": "Step Migration", "note": "Sequential progression from rural village -> local town -> large city."}, {"pos": [2.4, 1.0, 0.3], "title": "Metropolis Absorption", "note": "Long-distance migrants overwhelmingly target major commercial and industrial hubs."}, {"pos": [0.0, -1.6, 0.3], "title": "Economic Motive", "note": "Ravenstein concluded economic betterment is the dominant cause of migration."}]}, {"id": "182", "num": "182", "title": "Lee's Migration Model", "category": "Migration & Spatial Mobility", "subtypes": ["Origin/Destination (+/-/0) Matrix", "Personal Factors & Obstacles"], "sliderLabel": "Net Utility Perception", "sliderUnit": "%", "sliderDefault": 68, "summary": "Everett S. Lee's 'Theory of Migration' (1966) models migration decisions using four elements: (+, -, 0) factors at Origin, (+, -, 0) factors at Destination, Intervening Obstacles, and subjective Personal Factors (age, stage of life, risk tolerance).", "processes": ["Stage 1 (Origin & Destination Evaluation): Both origin and destination contain positive (+), negative (-), and neutral (0) attributes.", "Stage 2 (Intervening Obstacles Barrier): Physical distance, cost, family ties, and legal barriers stand between origin and destination.", "Stage 3 (Personal Filter): Migration occurs only when perceived net destination gain exceeds origin inertia + intervening obstacles."], "legend": [{"color": "#22C55E", "label": "Positive Factors (+)"}, {"color": "#EF4444", "label": "Negative Factors (-)"}, {"color": "#94A3B8", "label": "Neutral Factors (0)"}, {"color": "#F59E0B", "label": "Intervening Obstacles"}], "features": [{"pos": [-4.2, 0.6, 0.3], "title": "Origin (+ / - / 0)", "note": "Known intimately by residents; includes family ties (+) alongside low wages (-)."}, {"pos": [0.0, 0.6, 0.3], "title": "Intervening Obstacles", "note": "Wall of distance, cost, borders, and uncertainty affecting migrants differently."}, {"pos": [4.2, 0.6, 0.3], "title": "Destination (+ / - / 0)", "note": "Perceived partly through imperfect information — higher pay (+) vs. high rent (-)."}, {"pos": [0.0, -1.6, 0.3], "title": "Personal Factors", "note": "Perceptions vary by age, education, marital status, and personality (Lee, 1966)."}]}, {"id": "183", "num": "183", "title": "Zelinsky Mobility Transition", "category": "Migration & Spatial Mobility", "subtypes": ["5-Phase Mobility Linked to DTM", "Permanent vs Circulation Shift"], "sliderLabel": "Modernization Phase (I–V)", "sliderUnit": "%", "sliderDefault": 70, "summary": "Wilbur Zelinsky's Hypothesis of the Mobility Transition (1971) links evolving forms of human migration and daily circulation directly to the 5 stages of the Demographic Transition Model.", "processes": ["Stage 1 (Phase I — Premodern) & Phase II (Early Transitional): Minimal mobility shifts to massive rural-to-urban & international emigration.", "Stage 2 (Phase III — Late Transitional): Rural-urban flow moderates while urban-to-urban migration and daily commuting surge.", "Stage 3 (Phase IV–V — Advanced & Superadvanced): Inter-urban mobility, daily/air circulation, and digital telecommuting replace permanent relocation."], "legend": [{"color": "#6BAF5D", "label": "Rural-to-Urban Wave"}, {"color": "#EF4444", "label": "International Emigration"}, {"color": "#2563EB", "label": "Urban-to-Urban Mobility"}, {"color": "#F59E0B", "label": "Daily Circulation & Commute"}], "features": [{"pos": [-4.4, 0.2, 0.3], "title": "Phase I: Premodern", "note": "Very low residential mobility; only local marriage, market, or pilgrimage circulation."}, {"pos": [-1.8, 1.8, 0.3], "title": "Phase II: Early Transitional", "note": "Massive rural-to-urban exodus and overseas frontier migration (parallel to DTM Stage 2)."}, {"pos": [1.4, 1.4, 0.3], "title": "Phase III–IV: Urban-Urban", "note": "Rural-urban stream ebbs; inter-city skilled moves and suburban commuting expand."}, {"pos": [4.4, 1.2, 0.3], "title": "Phase V: Superadvanced", "note": "High-speed circulation and digital telecommunications substitute for permanent migration."}]}, {"id": "184", "num": "184", "title": "Stouffer's Intervening Opportunities", "category": "Migration & Spatial Mobility", "subtypes": ["Opportunities vs Distance", "Competing Migrants Model"], "sliderLabel": "Intervening Job Density", "sliderUnit": "%", "sliderDefault": 68, "summary": "Samuel Stouffer (1940) challenged pure distance-decay models, proving that migration between two places is directly proportional to opportunities at the destination and INVERSELY proportional to the number of Intervening Opportunities along the way.", "processes": ["Stage 1 (Opportunity Magnet): Migrants move toward jobs/housing rather than merely minimizing physical kilometers.", "Stage 2 (Intervening Absorption): Abundant jobs in closer intermediate cities intercept migrants before they reach distant hubs.", "Stage 3 (Stouffer 1960 Refinement): Competing migrants from other regions also reduce the share reaching a given destination."], "legend": [{"color": "#6BAF5D", "label": "Origin Region"}, {"color": "#F59E0B", "label": "Intervening Opportunities"}, {"color": "#2563EB", "label": "Distant Target City"}, {"color": "#EF4444", "label": "Diverted / Intercepted Flow"}], "features": [{"pos": [-4.6, 0.4, 0.3], "title": "Origin Pool", "note": "Migrants seeking employment or housing opportunities."}, {"pos": [-0.4, 1.2, 0.3], "title": "Intervening Opportunities", "note": "Closer cities offering similar jobs absorb migrants, cutting long-distance flow."}, {"pos": [4.4, 0.8, 0.3], "title": "Distant Destination", "note": "Receives flow proportional to its own opportunities ÷ intervening opportunities."}, {"pos": [0.0, -1.6, 0.3], "title": "Stouffer's Law (1940)", "note": "M_ij = k · (O_j / O_int) — explains why spatial opportunity matters more than miles alone."}]}, {"id": "185", "num": "185", "title": "Migration Stream and Counterstream", "category": "Migration & Spatial Mobility", "subtypes": ["Dominant Stream vs Counterstream", "Net Migration & Efficiency Ratio"], "sliderLabel": "Counterstream Strength", "sliderUnit": "%", "sliderDefault": 66, "summary": "One of Ravenstein's and Lee's core empirical laws: every major migration Stream from Origin A to Destination B generates a smaller reverse Counterstream from B back to A (returnees, retirees, failed job-seekers, or seasonal circulars).", "processes": ["Stage 1 (Dominant Stream A → B): Strong wage/job differential drives a thick primary flow to economic core B.", "Stage 2 (Reverse Counterstream B → A): Returning migrants, retirees, remittances, and unmet expectations generate back-flow.", "Stage 3 (Migration Efficiency): Net Migration = Stream - Counterstream; Gross Migration = Stream + Counterstream."], "legend": [{"color": "#2563EB", "label": "Dominant Stream (A → B)"}, {"color": "#F59E0B", "label": "Reverse Counterstream (B → A)"}, {"color": "#6BAF5D", "label": "Origin Region (A)"}, {"color": "#7C3AED", "label": "Destination Region (B)"}], "features": [{"pos": [-4.4, 0.4, 0.3], "title": "Origin Region (A)", "note": "Sends dominant labour stream while receiving returnees and remittances."}, {"pos": [0.0, 1.6, 0.3], "title": "Main Migration Stream", "note": "Primary directional flow driven by strong pull/push differentials."}, {"pos": [0.0, -1.2, 0.3], "title": "Counterstream (Return Flow)", "note": "Reverse movement triggered by return migration, retirement, or economic downturns."}, {"pos": [4.4, 0.4, 0.3], "title": "Destination Region (B)", "note": "High efficiency occurs when Stream >> Counterstream (e.g., boomtowns)."}]}, {"id": "186", "num": "186", "title": "Rural-Urban Migration", "category": "Migration & Spatial Mobility", "subtypes": ["Village-to-Metropolis Flow", "Urbanisation & Peri-Urban Sprawl"], "sliderLabel": "Urbanisation Share (%)", "sliderDefault": 70, "summary": "Rural-Urban Migration is the single largest internal redistribution of humanity — transferring labour from low-productivity agriculture to urban industry and services, driving global urbanisation past 56% (and India toward 40%+).", "processes": ["Stage 1 (Rural Push): Farm mechanization, fragmented landholdings, and monsoon uncertainty release surplus rural labour.", "Stage 2 (Urban Pull): Agglomeration economies, higher wages, colleges, and formal/informal jobs draw young adults to cities.", "Stage 3 (Urban Transformation): Rapid influx fuels GDP growth and remittances, but also informal settlements and peri-urban sprawl."], "legend": [{"color": "#6BAF5D", "label": "Rural Agrarian Origin"}, {"color": "#2563EB", "label": "Urban Metropolis Core"}, {"color": "#F59E0B", "label": "Rural-to-Urban Flow"}, {"color": "#8B5CF6", "label": "Remittances & Peri-Urban"}], "features": [{"pos": [-4.4, 0.2, 0.3], "title": "Rural Origin", "note": "Surplus farm labour pushed by seasonal underemployment and small plots."}, {"pos": [0.0, 1.4, 0.3], "title": "Rural-Urban Corridor", "note": "Circular seasonal migrants and permanent family movers along highway/rail links."}, {"pos": [4.2, 1.4, 0.3], "title": "Urban Metropolis", "note": "Concentrated manufacturing, IT, construction, and service employment."}, {"pos": [0.0, -1.4, 0.3], "title": "Remittance Feedback", "note": "Urban earnings sent home finance rural housing, schooling, and farm inputs."}]}, {"id": "190", "num": "190", "title": "Dependency Ratio Structure", "category": "Demographic Transition & Composition", "subtypes": ["Youth vs Old-Age Dependency", "Demographic Dividend Window"], "sliderLabel": "Demographic Transition", "sliderUnit": "%", "sliderDefault": 62, "summary": "The Total Dependency Ratio compares economically dependent age groups (Youth 0–14 + Elderly 65+) to the productive Working-Age population (15–64) × 100 — opening a temporary 'Demographic Dividend' window when dependency hits its minimum.", "processes": ["Stage 1 (Youth-Heavy Dependency): High fertility produces >70 youth dependents per 100 workers.", "Stage 2 (Demographic Dividend Window): Falling fertility shrinks 0–14 while 65+ is still small; working-age share peaks (>65% — India's current window!).", "Stage 3 (Old-Age Dependency Surge): Large working cohorts retire into 65+, pushing old-age dependency steeply upward."], "legend": [{"color": "#22C55E", "label": "Youth Dependents (0–14)"}, {"color": "#2563EB", "label": "Working Age (15–64)"}, {"color": "#8B5CF6", "label": "Elderly Dependents (65+)"}, {"color": "#F59E0B", "label": "Demographic Dividend Window"}], "features": [{"pos": [-4.0, 0.8, 0.3], "title": "Youth Dependents (0–14)", "note": "Youth Dependency Ratio = (Pop 0–14 ÷ Pop 15–64) × 100."}, {"pos": [0.0, 1.8, 0.3], "title": "Working-Age Core (15–64)", "note": "Productive labour force funding taxes, education, and pensions; peak share = Demographic Dividend."}, {"pos": [4.0, 0.8, 0.3], "title": "Elderly Dependents (65+)", "note": "Old-Age Dependency Ratio = (Pop 65+ ÷ Pop 15–64) × 100 (highest in Japan/Europe)."}, {"pos": [0.0, -1.6, 0.3], "title": "Total Dependency Formula", "note": "DR = [(Pop 0–14 + Pop 65+) ÷ Pop 15–64] × 100."}]}];
+    const EXAMPLES_24 = {"167": {"lat": 51.5, "lon": -0.1, "place": "United Kingdom & Europe (Classic DTM)", "region": "Europe", "note": "Empirical basis of Thompson & Notestein's DTM tracking 250 years from Stage 1 to Stage 4/5."}, "168": {"lat": 13.5, "lon": 2.1, "place": "Niger & Sub-Saharan Africa", "region": "West Africa", "note": "World's broadest expansive pyramid (median age ~15 yrs, TFR >6) exemplifying Stage 2 youth momentum."}, "169": {"lat": 46.2, "lon": 2.2, "place": "France & United States", "region": "Europe / N. America", "note": "Stationary bell-shaped age structure with balanced cohorts and life expectancy ~80–83 years."}, "170": {"lat": 35.7, "lon": 139.7, "place": "Japan (Super-Aged Society)", "region": "East Asia", "note": "Iconic constrictive pyramid with ~29% aged 65+ and a pinched base from sustained low fertility."}, "171": {"lat": 28.6, "lon": 77.2, "place": "India (Census & NFHS Age-Sex Profile)", "region": "South Asia", "note": "Massive working-age bulge (15–59) transitioning from expansive toward bell-shaped stability."}, "172": {"lat": 51.4, "lon": -0.5, "place": "18th-Century England (Malthus, 1798)", "region": "Europe", "note": "Industrializing Britain inspired Malthus's warning on geometric population vs. arithmetic food."}, "173": {"lat": 41.9, "lon": 12.5, "place": "Club of Rome ('Limits to Growth', 1972)", "region": "Europe / Global", "note": "Landmark Neo-Malthusian systems report modeling global resource limits and ecological overshoot."}, "174": {"lat": 45.4, "lon": -75.7, "place": "Canada vs Bangladesh (Resource-Pop Ratio)", "region": "Global Comparison", "note": "Contrasts resource-rich underpopulated regions against high-pressure overpopulated deltas."}, "175": {"lat": 25.6, "lon": 85.1, "place": "Indo-Gangetic Plain (Clustered Ecumene)", "region": "South Asia", "note": "One of Earth's densest clustered population belts, anchored by fertile alluvium and perennial rivers."}, "176": {"lat": 30.0, "lon": 31.2, "place": "Nile River Valley (Egypt)", "region": "North Africa", "note": "Classic textbook contrast: low arithmetic density (~105/km²) vs extreme physiological density (>3,500/km²)."}, "177": {"lat": 10.8, "lon": 76.3, "place": "Kerala & South India (Fertility Transition)", "region": "South Asia", "note": "Achieved sub-replacement TFR (~1.8) via near-universal female literacy and primary healthcare."}, "178": {"lat": 7.9, "lon": 80.7, "place": "Sri Lanka (Post-1945 Mortality Drop)", "region": "South Asia", "note": "Textbook case where malaria control and public health slashed CDR by >40% within a decade."}, "179": {"lat": 40.7, "lon": -74.0, "place": "Global Epidemiological Shift (Omran, 1971)", "region": "Global", "note": "Documents the transition from cholera/tuberculosis to cardiovascular disease, diabetes, and cancer."}, "180": {"lat": 25.2, "lon": 55.3, "place": "South Asia → Gulf Cooperation Council (GCC)", "region": "Middle East", "note": "Major economic push-pull corridor linking South Asian labour surplus with Gulf construction/service demand."}, "181": {"lat": 53.5, "lon": -2.2, "place": "Industrial Britain (Ravenstein, 1885)", "region": "Europe", "note": "UK census migration streams into London and Manchester formed the basis of Ravenstein's 11 Laws."}, "182": {"lat": 32.5, "lon": -117.0, "place": "US–Mexico Border Corridor", "region": "North America", "note": "Illustrates Everett Lee's (+/-/0) origin-destination matrix filtered by strict border intervening obstacles."}, "183": {"lat": 37.5, "lon": 127.0, "place": "South Korea (Compressed Mobility Transition)", "region": "East Asia", "note": "Traversed Zelinsky's Phases II to V in just 60 years — from rural exodus to high-speed urban circulation."}, "184": {"lat": 41.5, "lon": -81.7, "place": "Cleveland, Ohio (Stouffer, 1940)", "region": "North America", "note": "Stouffer's original residential mobility study proving intervening housing opportunities govern movement."}, "185": {"lat": 26.8, "lon": 80.9, "place": "UP/Bihar ↔ Mumbai/Delhi Corridor (India)", "region": "South Asia", "note": "India's largest internal labour migration stream paired with strong seasonal and reverse counterstreams."}, "186": {"lat": 19.1, "lon": 72.9, "place": "Mumbai & Shenzhen Megacities", "region": "Asia", "note": "Flagship engines of rural-urban migration transforming agrarian societies into metropolitan economies."}, "187": {"lat": 28.6, "lon": 77.2, "place": "Global Population Surge (1B in 1804 → 8B in 2022)", "region": "Global", "note": "Illustrates exponential J-curve acceleration during the 20th century now bending toward an S-curve."}, "188": {"lat": 50.8, "lon": 4.4, "place": "Verhulst Logistic Law (Belgium, 1838)", "region": "Europe", "note": "Belgian mathematician P.F. Verhulst derived the sigmoid logistic equation still used in demography."}, "189": {"lat": 40.7, "lon": -73.9, "place": "UN World Population Prospects (New York)", "region": "Global", "note": "Cohort-component projections forecasting global population peaking near ~10.3 billion in the 2080s."}, "190": {"lat": 20.6, "lon": 78.9, "place": "India's Demographic Dividend (2018–2055)", "region": "South Asia", "note": "Working-age population (15–64) exceeds 67%, creating a historic low-dependency economic growth window."}};
+    const MCQ_BANK = [{"id": "cuet_pop_lee", "topicId": "182", "exam": "CUET PG", "year": "2023", "tag": "CUET PG Geography PYQ", "q": "The migration theory based on Origin factors (+/-/0), Destination factors (+/-/0), Intervening Obstacles, and Personal Factors was propounded by:", "options": ["E.G. Ravenstein", "Everett S. Lee", "Wilbur Zelinsky", "Samuel Stouffer"], "ans": 1, "exp": "Everett S. Lee (1966) formulated the classic push-pull migration framework incorporating intervening obstacles and personal perception filters."}, {"id": "cuet_pop_zel", "topicId": "183", "exam": "CUET PG", "year": "2024", "tag": "CUET PG Geography PYQ", "q": "The 'Hypothesis of the Mobility Transition', linking migration stages to the Demographic Transition Model, was proposed by:", "options": ["Wilbur Zelinsky", "Warren Thompson", "Abdel Omran", "T.R. Malthus"], "ans": 0, "exp": "Wilbur Zelinsky (1971) linked five phases of spatial mobility and circulation directly to the five stages of demographic transition."}, {"id": "cuet_pop_stouf", "topicId": "184", "exam": "CUET PG", "year": "2022", "tag": "CUET PG Geography PYQ", "q": "Who propounded the 'Theory of Intervening Opportunities' in migration studies?", "options": ["G.K. Zipf", "E.G. Ravenstein", "S.A. Stouffer", "E.S. Lee"], "ans": 2, "exp": "Samuel A. Stouffer (1940) proposed that migration volume is directly proportional to destination opportunities and inversely proportional to intervening opportunities."}, {"id": "cuet_pop_omran", "topicId": "179", "exam": "CUET PG", "year": "2025", "tag": "CUET PG Geography PYQ", "q": "The 'Epidemiological Transition Model' describing the shift from infectious epidemics to chronic degenerative diseases was proposed by:", "options": ["Abdel R. Omran", "Frank Notestein", "Edwin Cannan", "Ester Boserup"], "ans": 0, "exp": "Abdel Omran (1971) formulated the Epidemiological Transition Model explaining changing disease and mortality regimes."}, {"id": "upsc_pop_div", "topicId": "190", "exam": "UPSC", "year": "2013", "tag": "UPSC 2013 PYQ", "q": "To obtain full benefits of Demographic Dividend, what should India primarily do?", "options": ["Promote skill development, education and employment for working-age youth", "Introduce more social security schemes for elderly only", "Reduce infant mortality rate alone", "Privatize all higher education"], "ans": 0, "exp": "Verified PYQ (UPSC CSE Prelims 2013): A Demographic Dividend (low dependency ratio, large 15–64 workforce) translates into economic growth only when paired with skill development, health, and job creation."}, {"id": "pop_p_167", "topicId": "167", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In which stage of the Demographic Transition Model does the highest rate of natural population increase ('population explosion') occur?", "options": ["Stage 1 (High Stationary)", "Stage 2 (Early Expanding)", "Stage 4 (Low Stationary)", "Stage 5 (Declining)"], "ans": 1, "exp": "In Stage 2, Crude Death Rate plummets sharply while Crude Birth Rate remains high, opening the widest natural increase gap."}, {"id": "pop_p_168", "topicId": "168", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "A population pyramid with a very broad base and sharply tapering concave sides represents:", "options": ["An ageing Stage 5 population", "A stationary ZPG population", "An expansive, youthful, rapidly growing population", "A population with negative natural growth"], "ans": 2, "exp": "A wide 0–14 base reflects high birth rates and rapid youthful population growth (expansive pyramid)."}, {"id": "pop_p_169", "topicId": "169", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "A bell-shaped or columnar Stationary Population Pyramid typically indicates a Total Fertility Rate (TFR) close to:", "options": ["6.0", "4.5", "2.1 (Replacement Level)", "0.8"], "ans": 2, "exp": "Replacement-level fertility (~2.1 children per woman) maintains roughly equal successive birth cohorts and near-zero growth."}, {"id": "pop_p_170", "topicId": "170", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which country's age-sex structure best exemplifies a Constrictive (inverted-urn) population pyramid?", "options": ["Niger", "Uganda", "Japan", "Afghanistan"], "ans": 2, "exp": "Japan has a pinched base (TFR ~1.2) and ~29% elderly (65+), producing a classic constrictive ageing pyramid."}, {"id": "pop_p_171", "topicId": "171", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In the oldest age cohorts (75+ years) of most national age-sex pyramids, why is the female bar wider than the male bar?", "options": ["More girls are born than boys", "Females have higher average life expectancy than males", "Elderly men emigrate in large numbers", "Census excludes elderly men"], "ans": 1, "exp": "Although slightly more boys are born (~105:100), biological and behavioural longevity advantages give women higher survival into old age."}, {"id": "pop_p_172", "topicId": "172", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "According to Thomas Malthus (1798), unchecked human population grows in a ________ progression while food supply grows in an ________ progression.", "options": ["Arithmetic; Geometric", "Geometric; Arithmetic", "Logarithmic; Exponential", "Linear; Quadratic"], "ans": 1, "exp": "Malthus postulated geometric population growth (1, 2, 4, 8, 16) vs. arithmetic food growth (1, 2, 3, 4, 5)."}, {"id": "pop_p_173", "topicId": "173", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which economist challenged Malthusian pessimism by arguing that population pressure stimulates agricultural intensification and technological innovation?", "options": ["Paul Ehrlich", "Ester Boserup", "Garrett Hardin", "Thomas Malthus"], "ans": 1, "exp": "Ester Boserup ('The Conditions of Agricultural Growth', 1965) argued 'necessity is the mother of invention', showing how societies intensify farming as density rises."}, {"id": "pop_p_174", "topicId": "174", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In Dalton's Optimum Population formula M = (A - O) / O, a positive value of M indicates:", "options": ["Underpopulation", "Exact Optimum Population", "Overpopulation", "Zero population growth"], "ans": 2, "exp": "When Actual population (A) exceeds Optimum (O), M > 0 indicates overpopulation; M < 0 indicates underpopulation."}, {"id": "pop_p_175", "topicId": "175", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In Nearest Neighbour spatial analysis of population distribution, an Rn value close to 0 indicates a ________ pattern, while Rn approaching 2.15 indicates a ________ pattern.", "options": ["Uniform; Clustered", "Clustered; Uniform", "Random; Dispersed", "Dispersed; Random"], "ans": 1, "exp": "Rn = 0 is perfectly clustered, Rn = 1.0 is random, and Rn = 2.15 is perfectly uniform hexagonal spacing."}, {"id": "pop_p_176", "topicId": "176", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Physiological Population Density is defined as Total Population divided by:", "options": ["Total geographical area", "Total urban area", "Total arable (cultivable) land area", "Total forested area"], "ans": 2, "exp": "Physiological Density = Total Population / Arable Land Area, measuring real human pressure on food-producing land."}, {"id": "pop_p_177", "topicId": "177", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which socioeconomic factor shows the strongest consistent inverse correlation with Total Fertility Rate (TFR) globally?", "options": ["Female education and workforce participation", "Total land area", "Latitude alone", "Average elevation"], "ans": 0, "exp": "Higher female schooling delays age at marriage, increases contraceptive agency, and lowers desired family size."}, {"id": "pop_p_178", "topicId": "178", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "During the early phase of the Mortality Transition, which age group experiences the steepest initial drop in death rates?", "options": ["Adults aged 40–50", "Infants and young children (0–5)", "Elderly aged 80+", "Adolescents 15–19"], "ans": 1, "exp": "Clean water, immunization, and basic antibiotics cut infant and child mortality first, rapidly raising life expectancy at birth."}, {"id": "pop_p_180", "topicId": "180", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In the Push-Pull migration framework, severe drought, agrarian debt, and local conflict at the origin are classified as:", "options": ["Pull factors", "Push factors", "Intervening opportunities", "Counterstream forces"], "ans": 1, "exp": "Adverse conditions repelling residents from their place of origin are Push factors."}, {"id": "pop_p_181", "topicId": "181", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "According to Ravenstein's Laws of Migration (1885), how do most migrants travel?", "options": ["Directly across continents on their first move", "Short distances, often progressing stepwise from villages to larger towns", "Exclusively from large cities back to remote villages", "Independent of economic motives"], "ans": 1, "exp": "Ravenstein observed strong distance decay and stepwise movement from rural areas to nearby towns and then major cities."}, {"id": "pop_p_185", "topicId": "185", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Every major directional migration stream generates a reverse movement known as a:", "options": ["Push barrier", "Counterstream", "Cohort wave", "Stationary tide"], "ans": 1, "exp": "Both Ravenstein and Lee emphasized that every dominant migration stream produces a compensating reverse counterstream."}, {"id": "pop_p_186", "topicId": "186", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which internal migration flow is the primary demographic engine of urbanisation in developing countries?", "options": ["Urban-to-Rural", "Rural-to-Urban", "Suburban-to-Rural", "International retirement migration"], "ans": 1, "exp": "Rural-to-urban labour migration transfers workers from agriculture to urban manufacturing and services, driving urbanisation."}, {"id": "pop_p_187", "topicId": "187", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Using the demographic 'Rule of 70', a population growing at a constant rate of 2% per year will double in approximately:", "options": ["14 years", "35 years", "70 years", "140 years"], "ans": 1, "exp": "Doubling Time ≈ 70 / r = 70 / 2 = 35 years."}, {"id": "pop_p_188", "topicId": "188", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "In the Verhulst Logistic Population Growth equation dN/dt = rN(1 - N/K), absolute population growth rate is MAXIMUM when N equals:", "options": ["0", "K / 4", "K / 2", "K"], "ans": 2, "exp": "At the sigmoid inflection point N = K/2, the product N(1 - N/K) is maximized, giving the fastest absolute growth rate."}, {"id": "pop_p_189", "topicId": "189", "exam": "CUET PG", "year": "", "tag": "CUET PG Practice", "q": "Which demographic forecasting method projects future population by aging individual age-sex cohorts using fertility, mortality, and migration rates?", "options": ["Arithmetic extrapolation", "Cohort-component method", "Nearest-neighbour method", "Gravity decay method"], "ans": 1, "exp": "The Cohort-Component Method is the gold-standard demographic projection technique used by the UN and national censuses."}];
+
+    
+    // =========================================================================
+    // 48 UNIQUE TEXTBOOK INK 2D DIAGRAMS (Classic B&W Line Art · Models 167-190)
+    // =========================================================================
+    function getDiagramSVG(topicId, sub) {
+      const s = sub || 0;
+      const defs = `
+        <defs>
+          <marker id="inkArr" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M 1 2 L 8.5 5 L 1 8" fill="none" stroke="#111827" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <pattern id="inkHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#111827" stroke-width="0.7" opacity="0.45"/>
+          </pattern>
+          <pattern id="inkDots" width="6" height="6" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="0.75" fill="#111827" opacity="0.45"/>
+          </pattern>
+        </defs>`;
+      const wrap = (inner) => `<svg viewBox="0 0 340 200" xmlns="http://www.w3.org/2000/svg" style="background:#ffffff">${defs}${inner}</svg>`;
+      const lbl = (x, y, txt, anchor='middle', sz=7.1) =>
+        `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Poppins,sans-serif" font-size="${sz}" font-weight="600" fill="#111827">${txt}</text>`;
+      const box = (x, y, w, h, t1, t2='', fill='#ffffff') =>
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${fill}" stroke="#111827" stroke-width="1.2"/>` +
+        lbl(x + w/2, t2 ? y + h/2 - 1.5 : y + h/2 + 2.5, t1, 'middle', 6.8) +
+        (t2 ? lbl(x + w/2, y + h/2 + 7.5, t2, 'middle', 5.8) : '');
+      const arr = (x1, y1, x2, y2, dash='') =>
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#111827" stroke-width="1.2" ${dash ? `stroke-dasharray="${dash}"` : ''} marker-end="url(#inkArr)"/>`;
+      const curveArr = (d, dash='') =>
+        `<path d="${d}" fill="none" stroke="#111827" stroke-width="1.2" ${dash ? `stroke-dasharray="${dash}"` : ''} marker-end="url(#inkArr)"/>`;
+      const axes = (x0=42, y0=158, x1=312, y1=24, xl='', yl='') =>
+        `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="#111827" stroke-width="1.3" marker-end="url(#inkArr)"/>` +
+        `<line x1="${x0}" y1="${y0}" x2="${x0}" y2="${y1}" stroke="#111827" stroke-width="1.3" marker-end="url(#inkArr)"/>` +
+        (xl ? lbl((x0+x1)/2, y0+15, xl, 'middle', 6.8) : '') +
+        (yl ? `<text x="14" y="${(y0+y1)/2}" text-anchor="middle" font-family="Poppins,sans-serif" font-size="6.8" font-weight="600" fill="#111827" transform="rotate(-90 14 ${(y0+y1)/2})">${yl}</text>` : '');
+      const pyr = (widths, cx=170, yBase=152, bh=13) => {
+        let out = `<line x1="${cx}" y1="${yBase - widths.length*bh - 10}" x2="${cx}" y2="${yBase + 4}" stroke="#111827" stroke-width="1.2"/>`;
+        widths.forEach((w, i) => {
+          const y = yBase - (i + 1) * bh;
+          out += `<rect x="${cx - w}" y="${y}" width="${w}" height="${bh - 1.5}" fill="url(#inkHatch)" stroke="#111827" stroke-width="1"/>`;
+          out += `<rect x="${cx}" y="${y}" width="${w}" height="${bh - 1.5}" fill="url(#inkDots)" stroke="#111827" stroke-width="1"/>`;
+        });
+        return out;
+      };
+
+      switch (topicId) {
+        case '167': return s === 0 ? wrap(`
+          ${axes(38, 156, 314, 24, 'TIME / STAGES OF DEVELOPMENT', 'CBR / CDR (per 1000)')}
+          ${[92, 146, 200, 254].map(x => `<line x1="${x}" y1="28" x2="${x}" y2="156" stroke="#111827" stroke-width="0.7" stroke-dasharray="3,2"/>`).join('')}
+          <path d="M 38,52 C 70,50 110,54 146,58 C 180,68 205,112 246,126 C 272,132 292,138 308,142" fill="none" stroke="#111827" stroke-width="1.8"/>
+          <path d="M 38,58 C 72,56 96,60 124,96 C 148,122 174,132 222,134 C 266,134 288,128 308,126" fill="none" stroke="#111827" stroke-width="1.5" stroke-dasharray="5,3"/>
+          <path d="M 38,148 C 90,146 130,130 165,98 C 204,64 244,44 274,40 C 292,40 302,46 308,52" fill="none" stroke="#111827" stroke-width="1.3" stroke-dasharray="2,2"/>
+          ${lbl(65, 36, 'STG 1', 'middle', 6.2)} ${lbl(119, 36, 'STG 2', 'middle', 6.2)} ${lbl(173, 36, 'STG 3', 'middle', 6.2)} ${lbl(227, 36, 'STG 4', 'middle', 6.2)} ${lbl(281, 36, 'STG 5', 'middle', 6.2)}
+          ${lbl(78, 48, 'CBR', 'middle', 6.2)} ${lbl(130, 118, 'CDR', 'middle', 6.2)} ${lbl(236, 46, 'TOTAL POP', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 167A: 5-STAGE DEMOGRAPHIC TRANSITION MODEL (DTM)', 'middle', 6.5)}
+        `) : wrap(`
+          ${axes(40, 154, 310, 26, 'DTM STAGES (1 TO 5)', 'NATURAL INCREASE (r%)')}
+          <path d="M 40,148 L 90,142 L 146,56 L 198,84 L 248,144 L 298,162" fill="url(#inkHatch)" fill-opacity="0.5" stroke="#111827" stroke-width="1.7"/>
+          <line x1="40" y1="146" x2="306" y2="146" stroke="#111827" stroke-width="0.9" stroke-dasharray="4,2"/>
+          ${lbl(146, 48, 'PEAK NATURAL INCREASE (STAGE 2)', 'middle', 6.3)}
+          ${lbl(276, 138, 'ZPG (r = 0)', 'middle', 6.1)}
+          ${lbl(294, 168, 'DECLINE', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 167B: NATURAL INCREASE RATE & REPLACEMENT THRESHOLD', 'middle', 6.4)}
+        `);
+
+        case '168': return s === 0 ? wrap(`
+          ${pyr([104, 88, 72, 56, 42, 30, 20, 12, 6], 170, 152, 13)}
+          ${lbl(116, 30, 'MALES', 'middle', 6.8)} ${lbl(224, 30, 'FEMALES', 'middle', 6.8)}
+          ${arr(64, 145, 78, 145)} ${lbl(38, 147, 'BROAD BASE', 'middle', 5.8)}
+          ${arr(262, 46, 184, 46)} ${lbl(288, 48, 'NARROW APEX', 'middle', 5.8)}
+          ${lbl(170, 170, 'HIGH CBR · HIGH YOUTH SHARE · RAPID GROWTH', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 168A: EXPANSIVE POPULATION PYRAMID (YOUNG)', 'middle', 6.5)}
+        `) : wrap(`
+          ${box(24, 34, 118, 42, 'HIGH FERTILITY', 'TFR > 4.0 · Wide 0–14 Base', 'url(#inkHatch)')}
+          ${box(198, 34, 118, 42, 'POPULATION MOMENTUM', 'Large Cohort Enters 15–49')}
+          ${box(112, 112, 118, 42, 'YOUTH DEPENDENCY', '>40% Under Age 15', 'url(#inkDots)')}
+          ${arr(142, 55, 198, 55)} ${arr(256, 76, 210, 112)} ${arr(132, 112, 82, 76)}
+          ${lbl(170, 189, 'FIG 168B: YOUTH DEPENDENCY & DEMOGRAPHIC MOMENTUM', 'middle', 6.4)}
+        `);
+
+        case '169': return s === 0 ? wrap(`
+          ${pyr([56, 56, 55, 54, 52, 48, 40, 26, 12], 170, 152, 13)}
+          ${lbl(116, 30, 'MALES', 'middle', 6.8)} ${lbl(224, 30, 'FEMALES', 'middle', 6.8)}
+          ${arr(76, 102, 114, 102)} ${lbl(46, 104, 'UNIFORM SIDES', 'middle', 5.8)}
+          ${arr(264, 56, 212, 56)} ${lbl(288, 58, 'LONG LIFE e₀', 'middle', 5.8)}
+          ${lbl(170, 170, 'LOW CBR ≈ LOW CDR · ZERO GROWTH (ZPG)', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 169A: STATIONARY POPULATION PYRAMID (BELL/COLUMN)', 'middle', 6.5)}
+        `) : wrap(`
+          ${axes(42, 154, 308, 28, 'TIME (DECADES)', 'TOTAL FERTILITY RATE (TFR)')}
+          <path d="M 42,46 C 95,50 142,88 190,114 C 235,126 272,126 304,126" fill="none" stroke="#111827" stroke-width="1.8"/>
+          <line x1="42" y1="126" x2="306" y2="126" stroke="#111827" stroke-width="1.1" stroke-dasharray="4,2"/>
+          ${lbl(242, 118, 'REPLACEMENT TFR ≈ 2.1', 'middle', 6.3)}
+          ${lbl(112, 62, 'FERTILITY CONVERGENCE', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 169B: REPLACEMENT FERTILITY & STABLE COHORTS', 'middle', 6.5)}
+        `);
+
+        case '170': return s === 0 ? wrap(`
+          ${pyr([28, 34, 42, 54, 66, 70, 62, 46, 26], 170, 152, 13)}
+          ${lbl(116, 30, 'MALES', 'middle', 6.8)} ${lbl(224, 30, 'FEMALES', 'middle', 6.8)}
+          ${arr(80, 144, 140, 144)} ${lbl(46, 146, 'NARROW BASE', 'middle', 5.8)}
+          ${arr(264, 84, 240, 84)} ${lbl(290, 86, 'ELDERLY BULGE', 'middle', 5.8)}
+          ${lbl(170, 170, 'TFR < 1.5 · AGEING · NEGATIVE NATURAL GROWTH', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 170A: CONSTRICTIVE PYRAMID (INVERTED URN)', 'middle', 6.5)}
+        `) : wrap(`
+          ${axes(42, 154, 308, 28, 'YEAR (1970 → 2050)', 'SHARE OF POPULATION (%)')}
+          <path d="M 46,64 C 120,70 200,96 300,132" fill="none" stroke="#111827" stroke-width="1.8"/>
+          <path d="M 46,142 C 120,136 200,104 300,56" fill="none" stroke="#111827" stroke-width="1.6" stroke-dasharray="5,3"/>
+          ${lbl(116, 62, 'WORKING AGE (15–64) ↓', 'middle', 6.2)}
+          ${lbl(242, 64, 'ELDERLY (65+) ↑', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 170B: SHRINKING WORKFORCE & SILVER BOOM', 'middle', 6.5)}
+        `);
+
+        case '171': return s === 0 ? wrap(`
+          ${pyr([68, 66, 64, 72, 70, 56, 40, 26, 14], 170, 152, 13)}
+          <line x1="60" y1="114" x2="280" y2="114" stroke="#111827" stroke-width="1" stroke-dasharray="4,2"/>
+          <line x1="60" y1="62" x2="280" y2="62" stroke="#111827" stroke-width="1" stroke-dasharray="4,2"/>
+          ${lbl(44, 136, '0–14', 'middle', 6.1)} ${lbl(44, 90, '15–64', 'middle', 6.1)} ${lbl(44, 48, '65+', 'middle', 6.1)}
+          ${lbl(122, 30, 'MALE (%)', 'middle', 6.6)} ${lbl(218, 30, 'FEMALE (%)', 'middle', 6.6)}
+          ${lbl(170, 189, 'FIG 171A: 5-YEAR AGE-SEX COHORT STRUCTURE', 'middle', 6.5)}
+        `) : wrap(`
+          ${axes(42, 152, 308, 28, 'AGE COHORT (0 TO 85+)', 'SEX RATIO (F per 1000 M)')}
+          <line x1="42" y1="96" x2="306" y2="96" stroke="#111827" stroke-width="1" stroke-dasharray="4,2"/>
+          <path d="M 48,112 C 100,108 160,100 212,92 C 254,78 282,58 302,42" fill="none" stroke="#111827" stroke-width="1.8"/>
+          ${lbl(256, 90, 'PARITY = 1000', 'middle', 6.1)}
+          ${lbl(254, 48, 'FEMALE LONGEVITY ADVANTAGE', 'middle', 6.0)}
+          ${lbl(106, 124, 'BIRTH SR ≈ 105 M : 100 F', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 171B: AGE-SPECIFIC SEX RATIO & WORKING BULGE', 'middle', 6.5)}
+        `);
+
+        case '172': return s === 0 ? wrap(`
+          ${axes(42, 156, 310, 24, 'TIME (25-YEAR INTERVALS)', 'POPULATION & FOOD')}
+          <path d="M 42,146 C 110,142 162,126 202,88 C 228,62 248,38 260,26" fill="none" stroke="#111827" stroke-width="1.9"/>
+          <line x1="42" y1="138" x2="304" y2="62" stroke="#111827" stroke-width="1.5" stroke-dasharray="5,3"/>
+          <circle cx="195" cy="94" r="4" fill="#111827"/>
+          <line x1="195" y1="94" x2="195" y2="156" stroke="#111827" stroke-width="1" stroke-dasharray="3,2"/>
+          ${lbl(266, 36, 'POPULATION (1,2,4,8)', 'end', 6.1)}
+          ${lbl(298, 76, 'FOOD (1,2,3,4)', 'end', 6.1)}
+          ${lbl(195, 82, 'POINT OF CRISIS', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 172A: MALTHUSIAN POPULATION TRAP (1798)', 'middle', 6.5)}
+        `) : wrap(`
+          ${box(106, 20, 128, 30, 'POPULATION > FOOD', 'Subsistence Crisis')}
+          ${box(24, 88, 124, 44, 'POSITIVE CHECKS', 'Famine · War · Plague (↑CDR)', 'url(#inkHatch)')}
+          ${box(192, 88, 124, 44, 'PREVENTIVE CHECKS', 'Late Marriage · Restraint (↓CBR)', 'url(#inkDots)')}
+          ${arr(142, 50, 92, 88)} ${arr(198, 50, 248, 88)}
+          ${box(96, 148, 148, 24, 'RESTORED EQUILIBRIUM', '')}
+          ${arr(86, 132, 138, 148)} ${arr(254, 132, 202, 148)}
+          ${lbl(170, 189, 'FIG 172B: MALTHUSIAN POSITIVE & PREVENTIVE CHECKS', 'middle', 6.5)}
+        `);
+
+        case '173': return s === 0 ? wrap(`
+          ${axes(42, 154, 310, 24, 'TIME (1900 → 2100)', 'INDEX LEVEL')}
+          <path d="M 44,38 C 120,44 190,72 298,144" fill="none" stroke="#111827" stroke-width="1.5" stroke-dasharray="5,3"/>
+          <path d="M 44,142 C 110,130 166,78 214,46 C 242,46 268,94 298,128" fill="none" stroke="#111827" stroke-width="1.9"/>
+          <path d="M 44,148 C 130,144 198,118 242,66 C 266,54 282,92 298,126" fill="none" stroke="#111827" stroke-width="1.3" stroke-dasharray="2,2"/>
+          ${lbl(106, 36, 'RESOURCES ↓', 'middle', 6.0)}
+          ${lbl(214, 38, 'OVERSHOOT & COLLAPSE', 'middle', 6.1)}
+          ${lbl(256, 86, 'POLLUTION', 'start', 5.9)}
+          ${lbl(170, 189, 'FIG 173A: NEO-MALTHUSIAN LIMITS TO GROWTH (1972)', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 154, 310, 24, 'TIME', 'FOOD & POPULATION')}
+          <path d="M 44,140 L 112,136 L 112,108 L 194,104 L 194,70 L 288,64" fill="none" stroke="#111827" stroke-width="1.8"/>
+          <path d="M 44,146 C 112,136 186,104 294,48" fill="none" stroke="#111827" stroke-width="1.5" stroke-dasharray="5,3"/>
+          ${lbl(154, 96, 'AGRI INNOVATION (BOSERUP)', 'middle', 6.1)}
+          ${lbl(256, 44, 'POPULATION', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 173B: BOSERUP STEPPED INNOVATION vs NEO-MALTHUS', 'middle', 6.4)}
+        `);
+
+        case '174': return s === 0 ? wrap(`
+          ${axes(42, 154, 310, 24, 'POPULATION SIZE', 'PER CAPITA INCOME')}
+          <path d="M 52,146 Q 174,10 296,146" fill="none" stroke="#111827" stroke-width="1.9"/>
+          <line x1="174" y1="78" x2="174" y2="154" stroke="#111827" stroke-width="1.2" stroke-dasharray="4,2"/>
+          <circle cx="174" cy="78" r="4" fill="#111827"/>
+          ${lbl(174, 68, 'OPTIMUM (O)', 'middle', 6.4)}
+          ${lbl(106, 134, 'UNDERPOPULATION', 'middle', 6.1)}
+          ${lbl(242, 134, 'OVERPOPULATION', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 174A: OPTIMUM POPULATION CURVE (CANNAN / DALTON)', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 154, 310, 24, 'POPULATION SIZE', 'PER CAPITA INCOME')}
+          <path d="M 50,146 Q 140,42 230,146" fill="none" stroke="#111827" stroke-width="1.4" stroke-dasharray="4,3"/>
+          <path d="M 86,146 Q 196,12 302,146" fill="none" stroke="#111827" stroke-width="1.9"/>
+          ${arr(140, 92, 196, 76)}
+          ${lbl(132, 86, 'O₁', 'middle', 6.3)} ${lbl(202, 68, 'O₂ (NEW TECH)', 'middle', 6.3)}
+          ${lbl(170, 189, 'FIG 174B: DYNAMIC SHIFT OF OPTIMUM WITH TECHNOLOGY', 'middle', 6.4)}
+        `);
+
+        case '175': return s === 0 ? wrap(`
+          ${box(20, 34, 92, 114, '', '', '#ffffff')}
+          ${box(124, 34, 92, 114, '', '', '#ffffff')}
+          ${box(228, 34, 92, 114, '', '', '#ffffff')}
+          ${[[42,66],[48,72],[44,76],[54,68],[84,116],[90,122],[86,126],[78,120]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="#111827"/>`).join('')}
+          ${[[138,54],[186,62],[152,98],[198,126],[142,134],[174,82]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="#111827"/>`).join('')}
+          ${[246,274,302].map(x=>[56,90,124].map(y=>`<circle cx="${x}" cy="${y}" r="3" fill="#111827"/>`).join('')).join('')}
+          ${lbl(66, 162, 'CLUSTERED', 'middle', 6.5)} ${lbl(170, 162, 'DISPERSED', 'middle', 6.5)} ${lbl(274, 162, 'UNIFORM', 'middle', 6.5)}
+          ${lbl(170, 189, 'FIG 175A: SPATIAL POPULATION DISTRIBUTION PATTERNS', 'middle', 6.4)}
+        `) : wrap(`
+          <rect x="28" y="34" width="284" height="118" rx="6" fill="url(#inkDots)" stroke="#111827" stroke-width="1.2"/>
+          <ellipse cx="170" cy="94" rx="108" ry="38" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.6"/>
+          ${lbl(170, 92, 'ECUMENE (HABITABLE CORE)', 'middle', 6.8)}
+          ${lbl(170, 104, 'River Plains · Coasts · Mild Climates', 'middle', 5.8)}
+          ${lbl(170, 48, 'NON-ECUMENE: POLAR / ALPINE / HYPER-ARID', 'middle', 6.1)}
+          ${lbl(170, 189, 'FIG 175B: ECUMENE vs NON-ECUMENE HABITABILITY ZONES', 'middle', 6.4)}
+        `);
+
+        case '176': return s === 0 ? wrap(`
+          ${box(24, 34, 134, 114, '', '', '#ffffff')}
+          ${box(182, 34, 134, 114, '', '', 'url(#inkDots)')}
+          <rect x="200" y="68" width="98" height="48" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.3"/>
+          ${lbl(91, 86, 'ARITHMETIC', 'middle', 6.9)} ${lbl(91, 98, 'Total Pop / Total Area', 'middle', 5.9)}
+          ${lbl(249, 88, 'PHYSIOLOGICAL', 'middle', 6.9)} ${lbl(249, 100, 'Total Pop / Arable Area', 'middle', 5.9)}
+          ${lbl(249, 52, 'Desert / Non-Arable', 'middle', 5.7)}
+          ${lbl(170, 189, 'FIG 176A: ARITHMETIC vs PHYSIOLOGICAL DENSITY', 'middle', 6.5)}
+        `) : wrap(`
+          ${box(36, 34, 268, 36, 'AGRICULTURAL DENSITY = FARMERS / ARABLE LAND', 'Measures Farming Intensity & Mechanisation', 'url(#inkHatch)')}
+          ${box(36, 94, 118, 52, 'HIGH AGRI DENSITY', 'Labour-Intensive Small Farms (Asia)')}
+          ${box(186, 94, 118, 52, 'LOW AGRI DENSITY', 'Mechanised Commercial Farms (USA)', 'url(#inkDots)')}
+          ${arr(118, 70, 96, 94)} ${arr(222, 70, 244, 94)}
+          ${lbl(170, 189, 'FIG 176B: AGRICULTURAL DENSITY & MECHANISATION', 'middle', 6.5)}
+        `);
+
+        case '177': return s === 0 ? wrap(`
+          ${axes(42, 154, 308, 26, 'SOCIOECONOMIC DEVELOPMENT →', 'TFR (CHILDREN / WOMAN)')}
+          <path d="M 46,42 C 96,46 144,82 194,116 C 236,132 274,138 302,140" fill="none" stroke="#111827" stroke-width="1.9"/>
+          <line x1="42" y1="126" x2="306" y2="126" stroke="#111827" stroke-width="1" stroke-dasharray="4,2"/>
+          ${lbl(86, 38, 'TFR ≈ 6.0', 'middle', 6.1)} ${lbl(256, 119, 'REPLACEMENT (2.1)', 'middle', 6.0)} ${lbl(282, 148, 'SUB-REPLACEMENT', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 177A: FERTILITY TRANSITION CURVE', 'middle', 6.5)}
+        `) : wrap(`
+          ${box(24, 30, 116, 32, 'FEMALE EDUCATION', 'Delayed Marriage')}
+          ${box(24, 76, 116, 32, 'CONTRACEPTION', 'Family Planning Access')}
+          ${box(24, 122, 116, 32, 'URBANISATION', 'Higher Child Rearing Cost')}
+          ${box(196, 72, 118, 44, 'FALLING TFR', 'Demographic Transition', 'url(#inkHatch)')}
+          ${arr(140, 46, 196, 84)} ${arr(140, 92, 196, 94)} ${arr(140, 138, 196, 104)}
+          ${lbl(170, 189, 'FIG 177B: SOCIOECONOMIC DRIVERS OF FERTILITY DECLINE', 'middle', 6.4)}
+        `);
+
+        case '178': return s === 0 ? wrap(`
+          ${axes(42, 154, 308, 26, 'TIME (1800 → 2025)', 'CDR / LIFE EXPECTANCY')}
+          <path d="M 46,46 C 102,52 152,110 210,132 C 254,140 282,142 302,142" fill="none" stroke="#111827" stroke-width="1.8"/>
+          <path d="M 46,138 C 106,132 162,92 220,56 C 258,42 284,38 302,36" fill="none" stroke="#111827" stroke-width="1.5" stroke-dasharray="5,3"/>
+          ${lbl(94, 44, 'CDR & IMR ↓', 'middle', 6.2)} ${lbl(242, 36, 'LIFE EXPECTANCY e₀ ↑', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 178A: MORTALITY TRANSITION & LONGEVITY RISE', 'middle', 6.5)}
+        `) : wrap(`
+          ${box(20, 64, 86, 50, 'CLEAN WATER', '& Sanitation', 'url(#inkDots)')}
+          ${box(126, 64, 86, 50, 'VACCINES &', 'Antibiotics', 'url(#inkHatch)')}
+          ${box(232, 64, 86, 50, 'NUTRITION &', 'Maternal Care')}
+          ${arr(106, 89, 126, 89)} ${arr(212, 89, 232, 89)}
+          ${lbl(170, 42, 'PUBLIC HEALTH INTERVENTIONS → SHARP IMR & CDR DROP', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 178B: DRIVERS OF MORTALITY DECLINE', 'middle', 6.5)}
+        `);
+
+        case '179': return s === 0 ? wrap(`
+          ${box(18, 44, 70, 96, 'STAGE 1', 'Pestilence & Famine', 'url(#inkHatch)')}
+          ${box(96, 44, 70, 96, 'STAGE 2', 'Receding Pandemics', 'url(#inkDots)')}
+          ${box(174, 44, 70, 96, 'STAGE 3', 'Degenerative NCDs')}
+          ${box(252, 44, 70, 96, 'STAGE 4', 'Delayed Degenerative', 'url(#inkDots)')}
+          ${arr(88, 92, 96, 92)} ${arr(166, 92, 174, 92)} ${arr(244, 92, 252, 92)}
+          ${lbl(170, 30, 'INFECTIOUS DOMINANCE  ─────────►  CHRONIC NCD DOMINANCE', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 179A: OMRAN EPIDEMIOLOGICAL TRANSITION MODEL', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 152, 308, 26, 'DEVELOPMENT STAGE', 'DISEASE BURDEN (%)')}
+          <path d="M 46,44 C 120,66 196,118 302,140" fill="none" stroke="#111827" stroke-width="1.8"/>
+          <path d="M 46,142 C 120,122 196,74 302,42" fill="none" stroke="#111827" stroke-width="1.6" stroke-dasharray="5,3"/>
+          <rect x="144" y="42" width="56" height="110" fill="url(#inkHatch)" fill-opacity="0.35" stroke="#111827" stroke-width="0.9" stroke-dasharray="3,2"/>
+          ${lbl(172, 36, 'DOUBLE BURDEN', 'middle', 6.2)}
+          ${lbl(86, 54, 'INFECTIOUS', 'middle', 6.0)} ${lbl(266, 54, 'NCDs', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 179B: DOUBLE BURDEN OF DISEASE IN LMICs', 'middle', 6.4)}
+        `);
+
+        case '180': return s === 0 ? wrap(`
+          ${box(22, 42, 94, 98, 'ORIGIN', 'Push: Poverty, Drought, Conflict', 'url(#inkHatch)')}
+          ${box(224, 42, 94, 98, 'DESTINATION', 'Pull: Jobs, Safety, Education', 'url(#inkDots)')}
+          <rect x="156" y="38" width="28" height="106" rx="2" fill="#ffffff" stroke="#111827" stroke-width="1.4" stroke-dasharray="4,2"/>
+          ${lbl(170, 94, 'OBSTACLE', 'middle', 5.6)}
+          ${arr(116, 72, 156, 72)} ${arr(184, 72, 224, 72)}
+          ${arr(116, 112, 156, 112)} ${arr(184, 112, 224, 112)}
+          ${lbl(170, 189, 'FIG 180A: MIGRATION PUSH–PULL MODEL', 'middle', 6.5)}
+        `) : wrap(`
+          ${box(22, 62, 76, 56, 'MIGRANTS', 'Potential Pool')}
+          ${box(122, 30, 96, 28, 'BORDER / VISA', 'Legal Barrier', 'url(#inkHatch)')}
+          ${box(122, 76, 96, 28, 'COST & DISTANCE', 'Economic Friction', 'url(#inkDots)')}
+          ${box(122, 122, 96, 28, 'TERRAIN / SEA', 'Physical Barrier')}
+          ${box(242, 62, 76, 56, 'SETTLED', 'Filtered Flow', 'url(#inkHatch)')}
+          ${arr(98, 90, 122, 44)} ${arr(98, 90, 122, 90)} ${arr(98, 90, 122, 136)}
+          ${arr(218, 44, 242, 82)} ${arr(218, 90, 242, 90)} ${arr(218, 136, 242, 98)}
+          ${lbl(170, 189, 'FIG 180B: INTERVENING OBSTACLES FILTER', 'middle', 6.5)}
+        `);
+
+        case '181': return s === 0 ? wrap(`
+          ${axes(42, 152, 308, 28, 'DISTANCE FROM ORIGIN (d)', 'MIGRATION VOLUME (M)')}
+          <path d="M 48,38 C 72,96 126,136 300,148" fill="none" stroke="#111827" stroke-width="1.9"/>
+          <circle cx="80" cy="94" r="4" fill="#111827"/> <circle cx="144" cy="130" r="4" fill="#111827"/> <circle cx="242" cy="144" r="4" fill="#111827"/>
+          ${lbl(144, 64, 'M ∝ 1 / d  (DISTANCE DECAY)', 'middle', 6.4)}
+          ${lbl(170, 189, 'FIG 181A: RAVENSTEIN DISTANCE DECAY CURVE (1885)', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(20, 72, 64, 44, 'VILLAGE', 'Origin', 'url(#inkDots)')}
+          ${box(106, 72, 64, 44, 'TOWN', 'Step 1')}
+          ${box(192, 72, 64, 44, 'CITY', 'Step 2', 'url(#inkHatch)')}
+          ${box(274, 72, 52, 44, 'METRO', 'Final')}
+          ${arr(84, 94, 106, 94)} ${arr(170, 94, 192, 94)} ${arr(256, 94, 274, 94)}
+          ${curveArr('M 192,116 Q 140,148 84,116', '4,2')}
+          ${lbl(140, 152, 'COUNTERSTREAM', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 181B: RAVENSTEIN STEP MIGRATION & COUNTERSTREAM', 'middle', 6.4)}
+        `);
+
+        case '182': return s === 0 ? wrap(`
+          <circle cx="72" cy="92" r="44" fill="url(#inkHatch)" fill-opacity="0.35" stroke="#111827" stroke-width="1.5"/>
+          <circle cx="268" cy="92" r="44" fill="url(#inkDots)" fill-opacity="0.5" stroke="#111827" stroke-width="1.5"/>
+          ${lbl(72, 72, '+  −  0', 'middle', 9)} ${lbl(72, 92, '−  +  −', 'middle', 9)} ${lbl(72, 112, '0  −  +', 'middle', 9)}
+          ${lbl(268, 72, '+  +  0', 'middle', 9)} ${lbl(268, 92, '+  −  +', 'middle', 9)} ${lbl(268, 112, '0  +  +', 'middle', 9)}
+          <path d="M 156,42 Q 170,92 156,142 M 184,42 Q 170,92 184,142" fill="none" stroke="#111827" stroke-width="1.4"/>
+          ${arr(118, 92, 222, 92)}
+          ${lbl(72, 150, 'ORIGIN', 'middle', 6.5)} ${lbl(170, 154, 'OBSTACLES', 'middle', 6.3)} ${lbl(268, 150, 'DESTINATION', 'middle', 6.5)}
+          ${lbl(170, 189, 'FIG 182A: EVERETT LEE MIGRATION MODEL (1966)', 'middle', 6.5)}
+        `) : wrap(`
+          ${box(24, 34, 128, 38, 'LIFE-CYCLE STAGE', 'Age · Marriage · Education')}
+          ${box(188, 34, 128, 38, 'PERCEPTION & INFO', 'Knowledge of Destination', 'url(#inkDots)')}
+          ${box(106, 108, 128, 42, 'MIGRATION DECISION', 'Net (+ / −) Evaluation', 'url(#inkHatch)')}
+          ${arr(88, 72, 146, 108)} ${arr(252, 72, 194, 108)}
+          ${lbl(170, 189, 'FIG 182B: PERSONAL FACTORS IN LEE\'S THEORY', 'middle', 6.5)}
+        `);
+
+        case '183': return s === 0 ? wrap(`
+          ${axes(38, 154, 314, 24, 'DTM / MODERNISATION PHASES (I TO V)', 'MOBILITY LEVEL')}
+          ${[94, 150, 206, 262].map(x => `<line x1="${x}" y1="28" x2="${x}" y2="154" stroke="#111827" stroke-width="0.7" stroke-dasharray="3,2"/>`).join('')}
+          <path d="M 42,146 C 84,142 114,76 154,52 C 194,50 226,88 268,122 L 306,136" fill="none" stroke="#111827" stroke-width="1.8"/>
+          <path d="M 42,150 C 120,148 184,132 230,86 C 264,54 286,40 306,36" fill="none" stroke="#111827" stroke-width="1.6" stroke-dasharray="5,3"/>
+          ${lbl(66, 36, 'I', 'middle', 6.3)} ${lbl(122, 36, 'II', 'middle', 6.3)} ${lbl(178, 36, 'III', 'middle', 6.3)} ${lbl(234, 36, 'IV', 'middle', 6.3)} ${lbl(286, 36, 'V', 'middle', 6.3)}
+          ${lbl(154, 44, 'RURAL→URBAN', 'middle', 5.9)} ${lbl(276, 48, 'CIRCULATION', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 183A: ZELINSKY HYPOTHESIS OF MOBILITY TRANSITION', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(24, 46, 126, 86, 'EARLY TRANSITION', 'Permanent Rural→Urban & Frontier Moves', 'url(#inkHatch)')}
+          ${box(190, 46, 126, 86, 'SUPER-ADVANCED', 'Commuting, Tourism & Digital Circulation', 'url(#inkDots)')}
+          ${arr(150, 89, 190, 89)}
+          ${lbl(170, 189, 'FIG 183B: SHIFT FROM PERMANENT MIGRATION TO CIRCULATION', 'middle', 6.3)}
+        `);
+
+        case '184': return s === 0 ? wrap(`
+          <circle cx="52" cy="96" r="18" fill="#ffffff" stroke="#111827" stroke-width="1.5"/>
+          ${lbl(52, 98, 'ORIGIN', 'middle', 6.0)}
+          <circle cx="154" cy="96" r="24" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.5"/>
+          ${lbl(154, 94, 'INTERVENING', 'middle', 5.6)} ${lbl(154, 103, 'OPP (I)', 'middle', 5.6)}
+          <circle cx="282" cy="96" r="22" fill="url(#inkDots)" stroke="#111827" stroke-width="1.5"/>
+          ${lbl(282, 98, 'FAR CITY', 'middle', 5.8)}
+          ${arr(70, 92, 128, 92)} ${arr(178, 96, 258, 96, '4,2')}
+          ${lbl(100, 84, 'LARGE FLOW', 'middle', 5.8)} ${lbl(218, 86, 'SMALLER FLOW', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 184A: STOUFFER INTERVENING OPPORTUNITIES (1940)', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(74, 34, 192, 34, 'Mᵢⱼ = k · (Oⱼ / (Iᵢⱼ · Cᵢⱼ))', 'Stouffer (1960) Competing Migrants Formula', 'url(#inkDots)')}
+          ${box(24, 98, 92, 46, 'Oⱼ: JOBS AT j', 'Pull Opportunities')}
+          ${box(124, 98, 92, 46, 'Iᵢⱼ: INTERVENING', 'Closer Jobs Intercept', 'url(#inkHatch)')}
+          ${box(224, 98, 92, 46, 'Cᵢⱼ: COMPETITORS', 'Rival Migrants Nearby')}
+          ${arr(120, 68, 70, 98)} ${arr(170, 68, 170, 98)} ${arr(220, 68, 270, 98)}
+          ${lbl(170, 189, 'FIG 184B: INTERVENING OPPORTUNITIES & COMPETING MIGRANTS', 'middle', 6.3)}
+        `);
+
+        case '185': return s === 0 ? wrap(`
+          ${box(24, 54, 80, 74, 'REGION A', 'Origin', 'url(#inkDots)')}
+          ${box(236, 54, 80, 74, 'REGION B', 'Destination', 'url(#inkHatch)')}
+          <path d="M 104,72 L 222,72 L 222,64 L 236,78 L 222,92 L 222,84 L 104,84 Z" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          ${arr(236, 114, 104, 114, '4,2')}
+          ${lbl(170, 60, 'DOMINANT STREAM (S)', 'middle', 6.3)}
+          ${lbl(170, 128, 'COUNTERSTREAM (CS)', 'middle', 6.2)}
+          ${lbl(170, 189, 'FIG 185A: MIGRATION STREAM & COUNTERSTREAM', 'middle', 6.5)}
+        `) : wrap(`
+          ${box(44, 36, 252, 36, 'NET MIGRATION = S − CS   |   GROSS = S + CS', 'Efficiency Ratio = (S − CS) / (S + CS)', 'url(#inkDots)')}
+          ${box(44, 96, 116, 48, 'HIGH EFFICIENCY', 'Strong One-Way Pull (Economic Boom)', 'url(#inkHatch)')}
+          ${box(180, 96, 116, 48, 'LOW EFFICIENCY', 'Balanced Two-Way Interchange')}
+          ${arr(122, 72, 102, 96)} ${arr(218, 72, 238, 96)}
+          ${lbl(170, 189, 'FIG 185B: NET MIGRATION & STREAM EFFICIENCY RATIO', 'middle', 6.4)}
+        `);
+
+        case '186': return s === 0 ? wrap(`
+          <rect x="24" y="114" width="90" height="40" fill="url(#inkDots)" stroke="#111827" stroke-width="1.2"/>
+          <polygon points="36,114 50,96 64,114" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          <polygon points="72,114 86,98 100,114" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          ${lbl(69, 138, 'RURAL VILLAGE', 'middle', 6.2)}
+          <rect x="224" y="48" width="24" height="106" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          <rect x="252" y="34" width="28" height="120" fill="#ffffff" stroke="#111827" stroke-width="1.3"/>
+          <rect x="284" y="64" width="26" height="90" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.2"/>
+          ${lbl(266, 166, 'METROPOLIS', 'middle', 6.2)}
+          ${curveArr('M 116,116 Q 170,64 220,96')}
+          ${curveArr('M 220,132 Q 170,152 116,136', '4,2')}
+          ${lbl(170, 74, 'LABOUR FLOW →', 'middle', 6.2)}
+          ${lbl(170, 152, '← REMITTANCES', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 186A: RURAL–URBAN MIGRATION & REMITTANCES', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 154, 308, 26, 'TIME', 'URBAN POPULATION (%)')}
+          <path d="M 46,144 C 108,140 152,102 194,64 C 230,38 268,34 304,34" fill="none" stroke="#111827" stroke-width="1.9"/>
+          ${lbl(88, 134, 'INITIAL (<25%)', 'middle', 5.9)}
+          ${lbl(178, 86, 'ACCELERATION (25–70%)', 'middle', 6.0)}
+          ${lbl(266, 48, 'TERMINAL (>75%)', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 186B: NORTHAM URBANISATION S-CURVE', 'middle', 6.5)}
+        `);
+
+        case '187': return s === 0 ? wrap(`
+          ${axes(42, 154, 308, 24, 'TIME (t)', 'POPULATION (N)')}
+          <line x1="42" y1="48" x2="306" y2="48" stroke="#111827" stroke-width="1" stroke-dasharray="4,2"/>
+          <path d="M 46,148 C 110,146 154,128 190,32" fill="none" stroke="#111827" stroke-width="1.9"/>
+          <path d="M 46,148 C 118,146 164,96 206,62 C 242,50 274,48 302,48" fill="none" stroke="#111827" stroke-width="1.6" stroke-dasharray="5,3"/>
+          ${lbl(186, 26, 'J-CURVE (dN/dt = rN)', 'middle', 6.1)}
+          ${lbl(262, 62, 'S-CURVE (LOGISTIC)', 'middle', 6.1)}
+          ${lbl(290, 42, 'K', 'middle', 6.4)}
+          ${lbl(170, 189, 'FIG 187A: EXPONENTIAL (J) vs LOGISTIC (S) GROWTH', 'middle', 6.4)}
+        `) : wrap(`
+          ${box(54, 32, 232, 34, 'DOUBLING TIME (Td) ≈ 70 / r (%)', 'Rule of 70 Approximation for Compound Growth', 'url(#inkDots)')}
+          ${box(32, 94, 84, 52, 'r = 1.0%', 'Td = 70 yrs')}
+          ${box(128, 94, 84, 52, 'r = 2.0%', 'Td = 35 yrs', 'url(#inkHatch)')}
+          ${box(224, 94, 84, 52, 'r = 3.5%', 'Td = 20 yrs')}
+          ${arr(116, 66, 74, 94)} ${arr(170, 66, 170, 94)} ${arr(224, 66, 266, 94)}
+          ${lbl(170, 189, 'FIG 187B: EXPONENTIAL DOUBLING TIME (RULE OF 70)', 'middle', 6.4)}
+        `);
+
+        case '188': return s === 0 ? wrap(`
+          ${axes(42, 154, 308, 24, 'TIME (t)', 'POPULATION (N)')}
+          <line x1="42" y1="42" x2="306" y2="42" stroke="#111827" stroke-width="1.2" stroke-dasharray="4,2"/>
+          <path d="M 46,148 C 110,146 146,118 176,96 C 206,74 236,46 302,43" fill="none" stroke="#111827" stroke-width="2.0"/>
+          <circle cx="176" cy="96" r="4" fill="#111827"/>
+          <line x1="42" y1="96" x2="176" y2="96" stroke="#111827" stroke-width="0.9" stroke-dasharray="3,2"/>
+          ${lbl(276, 36, 'CARRYING CAPACITY (K)', 'middle', 6.2)}
+          ${lbl(224, 100, 'INFLECTION (K/2)', 'middle', 6.2)}
+          ${lbl(88, 138, 'LAG PHASE', 'middle', 5.8)}
+          ${lbl(170, 189, 'FIG 188A: VERHULST LOGISTIC S-CURVE', 'middle', 6.5)}
+        `) : wrap(`
+          ${axes(42, 154, 308, 26, 'POPULATION SIZE (N)', 'GROWTH RATE (dN/dt)')}
+          <path d="M 48,152 Q 174,10 298,152" fill="url(#inkHatch)" fill-opacity="0.4" stroke="#111827" stroke-width="1.9"/>
+          <line x1="174" y1="81" x2="174" y2="154" stroke="#111827" stroke-width="1" stroke-dasharray="3,2"/>
+          <circle cx="174" cy="81" r="4" fill="#111827"/>
+          ${lbl(174, 70, 'MAX GROWTH AT N = K/2', 'middle', 6.3)}
+          ${lbl(294, 146, 'K', 'middle', 6.4)}
+          ${lbl(170, 189, 'FIG 188B: LOGISTIC GROWTH RATE PEAK AT K/2', 'middle', 6.5)}
+        `);
+
+        case '189': return s === 0 ? wrap(`
+          ${box(18, 72, 76, 46, 'BASE POP', 'P(t) by Age-Sex', 'url(#inkDots)')}
+          ${box(120, 26, 94, 30, '+ BIRTHS (B)', 'ASFR × Women')}
+          ${box(120, 78, 94, 30, '− DEATHS (D)', 'Life-Table Survival', 'url(#inkHatch)')}
+          ${box(120, 130, 94, 30, '± MIGRATION', 'Net Age-Sex M')}
+          ${box(242, 72, 80, 46, 'PROJECTED', 'P(t + 5)', 'url(#inkHatch)')}
+          ${arr(94, 95, 120, 41)} ${arr(94, 95, 120, 93)} ${arr(94, 95, 120, 145)}
+          ${arr(214, 41, 242, 86)} ${arr(214, 93, 242, 95)} ${arr(214, 145, 242, 104)}
+          ${lbl(170, 189, 'FIG 189A: COHORT-COMPONENT PROJECTION METHOD', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 154, 308, 24, 'YEAR (2025 → 2100)', 'PROJECTED POPULATION')}
+          <path d="M 46,122 C 110,112 190,74 300,34" fill="none" stroke="#111827" stroke-width="1.4" stroke-dasharray="5,3"/>
+          <path d="M 46,122 C 118,112 194,88 300,82" fill="none" stroke="#111827" stroke-width="2.0"/>
+          <path d="M 46,122 C 118,118 194,126 300,144" fill="none" stroke="#111827" stroke-width="1.4" stroke-dasharray="2,2"/>
+          ${lbl(276, 30, 'HIGH (+0.5 TFR)', 'end', 6.0)}
+          ${lbl(298, 74, 'MEDIUM VARIANT', 'end', 6.1)}
+          ${lbl(298, 138, 'LOW (−0.5 TFR)', 'end', 6.0)}
+          ${lbl(170, 189, 'FIG 189B: UN PROJECTION VARIANTS (HIGH / MED / LOW)', 'middle', 6.4)}
+        `);
+
+        case '190': return s === 0 ? wrap(`
+          <rect x="40" y="122" width="260" height="32" fill="url(#inkDots)" stroke="#111827" stroke-width="1.2"/>
+          <rect x="40" y="66" width="260" height="56" fill="url(#inkHatch)" stroke="#111827" stroke-width="1.3"/>
+          <rect x="40" y="34" width="260" height="32" fill="#ffffff" stroke="#111827" stroke-width="1.2"/>
+          ${lbl(170, 141, 'YOUTH DEPENDENTS (0–14) — Education & Childcare', 'middle', 6.2)}
+          ${lbl(170, 97, 'WORKING-AGE POPULATION (15–64) — Tax & Labour Base', 'middle', 6.4)}
+          ${lbl(170, 53, 'OLD-AGE DEPENDENTS (65+) — Pensions & Healthcare', 'middle', 6.2)}
+          ${lbl(170, 170, 'TOTAL DR = [(Pop 0–14 + Pop 65+) / Pop 15–64] × 100', 'middle', 6.0)}
+          ${lbl(170, 189, 'FIG 190A: DEPENDENCY RATIO AGE-GROUP STRUCTURE', 'middle', 6.4)}
+        `) : wrap(`
+          ${axes(42, 154, 308, 26, 'TIME / DTM PROGRESSION', 'DEPENDENCY RATIO (%)')}
+          <path d="M 46,56 C 98,64 134,126 176,130 C 218,132 256,88 302,52" fill="none" stroke="#111827" stroke-width="1.9"/>
+          <rect x="134" y="42" width="84" height="112" fill="url(#inkHatch)" fill-opacity="0.35" stroke="#111827" stroke-width="1" stroke-dasharray="3,2"/>
+          ${lbl(176, 36, 'DEMOGRAPHIC DIVIDEND', 'middle', 6.2)}
+          ${lbl(86, 52, 'YOUTH-HEAVY', 'middle', 5.9)} ${lbl(276, 46, 'AGEING-HEAVY', 'middle', 5.9)}
+          ${lbl(170, 189, 'FIG 190B: WINDOW OF DEMOGRAPHIC DIVIDEND', 'middle', 6.5)}
+        `);
+
+        default: return wrap(lbl(170, 100, 'Population Geography Diagram'));
+      }
+    }
+    
+
+    // =========================================================================
+    // THREE.JS SCENE, CAMERA, ORBIT CONTROLS & BEACON
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const labelsLayer = document.getElementById('labels-layer');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(44, container.clientWidth / Math.max(container.clientHeight, 1), 0.1, 200);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.insertBefore(renderer.domElement, container.firstChild);
+
+    // Lighting
+    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+    const sunLight = new THREE.DirectionalLight(0xfff7e6, 0.92);
+    sunLight.position.set(12, 18, 14);
+    sunLight.castShadow = true;
+    scene.add(sunLight);
+    const fillLight = new THREE.DirectionalLight(0x90caf9, 0.42);
+    fillLight.position.set(-12, 8, -10);
+    scene.add(fillLight);
+
+    // Ground grid (subtle warm grid matching Unit 1 & 2)
+    const gridHelper = new THREE.GridHelper(24, 24, 0xcabca6, 0xe3d8c6);
+    gridHelper.position.y = -3.22;
+    scene.add(gridHelper);
+
+    const modelGroup = new THREE.Group();
+    const processActorsGroup = new THREE.Group();
+    scene.add(modelGroup);
+    scene.add(processActorsGroup);
+
+    // Pulsing 3D Beacon for clicked feature pins
+    const beaconGroup = new THREE.Group();
+    beaconGroup.visible = false;
+    const beaconSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0x6BAF5D })
+    );
+    const beaconRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.24, 0.34, 28),
+      new THREE.MeshBasicMaterial({ color: 0x6BAF5D, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+    );
+    beaconRing.rotation.x = -Math.PI / 2;
+    beaconGroup.add(beaconSphere, beaconRing);
+    scene.add(beaconGroup);
+
+    
+    // =========================================================================
+    // 24 DEDICATED ANIMATED 3D POPULATION GEOGRAPHY BUILDERS (48 VIEWS)
+    // =========================================================================
+    function makePopMat(color, opts={}) {
+      return new THREE.MeshStandardMaterial({
+        color, roughness: opts.roughness ?? 0.5, metalness: opts.metalness ?? 0.08,
+        transparent: !!opts.transparent, opacity: opts.opacity ?? 1, side: opts.double ? THREE.DoubleSide : THREE.FrontSide
+      });
+    }
+
+    function addBaseSlab(w=13, h=0.65, d=5.6, y=-2.4, col=0xe7dec8) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), makePopMat(col, { roughness: 0.82 }));
+      m.position.y = y; modelGroup.add(m); return m;
+    }
+
+    function addFlowTube(pts, color=0x6baf5d, radius=0.09, count=6, speed=0.26) {
+      const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, radius, 8, false), makePopMat(color, { transparent: true, opacity: 0.65 }));
+      modelGroup.add(tube);
+      for (let i = 0; i < count; i++) {
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.75, 10, 10), new THREE.MeshBasicMaterial({ color }));
+        bead.userData = { flowCurve: curve, offset: i / count, speed };
+        processActorsGroup.add(bead);
+      }
+      return curve;
+    }
+
+    function add3DCurve(fnY, xMin, xMax, color=0x2563eb, zPos=0, radius=0.12) {
+      const pts = [];
+      for (let i = 0; i <= 40; i++) {
+        const u = i / 40;
+        pts.push(new THREE.Vector3(xMin + u * (xMax - xMin), fnY(u), zPos));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      modelGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 44, radius, 8, false), makePopMat(color)));
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.85, 12, 12), new THREE.MeshBasicMaterial({ color }));
+      bead.userData = { flowCurve: curve, offset: 0, speed: 0.24 };
+      processActorsGroup.add(bead);
+    }
+
+    function add3DPyramid(widths, p, leftCol=0x2563eb, rightCol=0xec4899, zDepth=1.4) {
+      addBaseSlab(12, 0.5, 4.8, -2.5, 0xe7dec8);
+      const axis = new THREE.Mesh(new THREE.BoxGeometry(0.16, widths.length * 0.54 + 0.5, 0.3), makePopMat(0x1f2937));
+      axis.position.set(0, -2.2 + (widths.length * 0.54)/2, 0); modelGroup.add(axis);
+      widths.forEach((w, i) => {
+        const ww = Math.max(0.25, w * (0.35 + 0.65 * p));
+        const y = -2.0 + i * 0.54;
+        const left = new THREE.Mesh(new THREE.BoxGeometry(ww, 0.44, zDepth), makePopMat(leftCol));
+        left.position.set(-ww/2 - 0.1, y, 0); modelGroup.add(left);
+        const right = new THREE.Mesh(new THREE.BoxGeometry(ww, 0.44, zDepth), makePopMat(rightCol));
+        right.position.set(ww/2 + 0.1, y, 0); modelGroup.add(right);
+      });
+      const marker = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 12), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+      marker.position.set(0, -2.0 + (widths.length - 1) * 0.54 * p, 1.1);
+      marker.userData = { pulse: true }; processActorsGroup.add(marker);
+    }
+
+    function buildPopScene(topic, sub, val) {
+      const p = Math.max(0.05, Math.min(1, val / 100));
+      const id = topic.id;
+      const s = sub || 0;
+
+      if (id === '167') {
+        addBaseSlab(13.2, 0.5, 5.4, -2.5, 0xe7dec8);
+        if (s === 0) {
+          for (let i = 0; i < 5; i++) {
+            const panel = new THREE.Mesh(new THREE.BoxGeometry(2.3, 4.6, 0.08), makePopMat(i % 2 === 0 ? 0xf8fafc : 0xe2e8f0, { transparent: true, opacity: 0.45 }));
+            panel.position.set(-4.8 + i * 2.4, 0, -1.5); modelGroup.add(panel);
+          }
+          add3DCurve((u) => 1.8 - 2.9 / (1 + Math.exp(-(u - 0.54) * 9)), -5.8, -5.8 + 11.6 * p, 0xef4444, 0.6);
+          add3DCurve((u) => 1.6 - 2.7 / (1 + Math.exp(-(u - 0.28) * 10)) + (u > 0.78 ? (u - 0.78) * 1.4 : 0), -5.8, -5.8 + 11.6 * p, 0x2563eb, 0.0);
+          add3DCurve((u) => -1.8 + 3.8 / (1 + Math.exp(-(u - 0.5) * 7.5)) - (u > 0.85 ? (u - 0.85) * 1.2 : 0), -5.8, -5.8 + 11.6 * p, 0x22c55e, -0.6);
+        } else {
+          // Stage-by-Stage Natural Increase Bars (r%)
+          const rVals = [0.3, 3.6, 2.2, 0.4, -0.7];
+          rVals.forEach((v, i) => {
+            const h = Math.abs(v) * p + 0.25;
+            const b = new THREE.Mesh(new THREE.BoxGeometry(1.7, h, 1.8), makePopMat(v >= 0 ? (i === 1 ? 0xef4444 : 0x22c55e) : 0x6366f1));
+            b.position.set(-4.6 + i * 2.3, v >= 0 ? -1.4 + h/2 : -1.4 - h/2, 0); modelGroup.add(b);
+          });
+          const zpg = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.08, 2.4), makePopMat(0x1e293b));
+          zpg.position.set(0, -1.4, 0); modelGroup.add(zpg);
+        }
+      } else if (id === '168') {
+        if (s === 0) {
+          add3DPyramid([4.6, 3.9, 3.3, 2.7, 2.1, 1.5, 1.0, 0.6, 0.3], p, 0x2563eb, 0xec4899);
+          addFlowTube([[-3.5, -1.8, 1.2], [-2.0, 0.4, 1.2], [-0.4, 2.2, 1.2]], 0xf59e0b, 0.08, 6, 0.26);
+        } else {
+          // Youth Dependency & Population Momentum Wave
+          addBaseSlab(12.6, 0.5, 5.2, -2.5, 0xe7dec8);
+          for (let i = 0; i < 6; i++) {
+            const h = (3.4 - i*0.42) * (0.55 + 0.45*p);
+            const c = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.72, h, 16), makePopMat(i < 2 ? 0xf59e0b : 0x2563eb));
+            c.position.set(-4.5 + i*1.8, -2.2 + h/2, 0); modelGroup.add(c);
+          }
+          addFlowTube([[-4.5, 1.6, 0.9], [4.5, -0.4, 0.9]], 0xef4444, 0.1, 10, 0.3);
+        }
+      } else if (id === '169') {
+        if (s === 0) {
+          add3DPyramid([2.6, 2.6, 2.55, 2.5, 2.45, 2.3, 1.9, 1.3, 0.65], p, 0x0284c7, 0x6baf5d);
+          addFlowTube([[3.4, -1.8, 0.9], [3.4, 2.0, 0.9]], 0x22c55e, 0.08, 6, 0.2);
+        } else {
+          // Replacement Fertility TFR = 2.1 Convergence Curve
+          addBaseSlab(12.6, 0.5, 5.0, -2.5, 0xe7dec8);
+          add3DCurve((u) => 2.2 - 3.0 / (1 + Math.exp(-(u - 0.38) * 7.5)), -5.2, -5.2 + 10.4 * p, 0x0284c7, 0.2);
+          const rep = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.08, 2.2), makePopMat(0x22c55e, { transparent: true, opacity: 0.6 }));
+          rep.position.set(0, -0.8, 0.2); modelGroup.add(rep);
+        }
+      } else if (id === '170') {
+        if (s === 0) {
+          add3DPyramid([1.3, 1.6, 2.0, 2.6, 3.3, 3.6, 3.1, 2.2, 1.2], p, 0x6366f1, 0xf59e0b);
+          addFlowTube([[0, -1.5, 1.3], [0, 1.8, 1.3]], 0xef4444, 0.09, 6, 0.25);
+        } else {
+          // Shrinking Workforce vs Rising Elderly Silver Boom Curves
+          addBaseSlab(12.6, 0.5, 5.0, -2.5, 0xe7dec8);
+          add3DCurve((u) => 1.8 - 2.6 * u, -5.2, -5.2 + 10.4 * p, 0x2563eb, 0.5);
+          add3DCurve((u) => -1.8 + 3.4 * Math.pow(u, 1.3), -5.2, -5.2 + 10.4 * p, 0xef4444, -0.5);
+        }
+      } else if (id === '171') {
+        if (s === 0) {
+          add3DPyramid([3.0, 2.9, 2.8, 3.2, 3.1, 2.6, 1.9, 1.2, 0.6], p, 0x2563eb, 0xec4899);
+          [-0.35, 1.3].forEach((y) => {
+            const pl = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.06, 2.2), makePopMat(0x22c55e, { transparent: true, opacity: 0.45 }));
+            pl.position.set(0, y, 0); modelGroup.add(pl);
+          });
+        } else {
+          // Age-Specific Sex Ratio Curve Crossing Parity = 1000
+          addBaseSlab(12.6, 0.5, 5.0, -2.5, 0xe7dec8);
+          add3DCurve((u) => -0.8 + 2.8 * Math.pow(u, 1.8), -5.2, -5.2 + 10.4 * p, 0xec4899, 0.2);
+          const parity = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.08, 2.2), makePopMat(0x2563eb, { transparent: true, opacity: 0.5 }));
+          parity.position.set(0, 0.0, 0.2); modelGroup.add(parity);
+        }
+      } else if (id === '172') {
+        addBaseSlab(12.6, 0.5, 5.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          add3DCurve((u) => -2.0 + 0.14 * Math.exp(3.4 * u), -5.4, -5.4 + 10.8 * p, 0xef4444, 0.4);
+          add3DCurve((u) => -1.8 + 2.6 * u, -5.4, -5.4 + 10.8 * p, 0x22c55e, -0.4);
+          const crisis = new THREE.Mesh(new THREE.OctahedronGeometry(0.55 * (0.6 + 0.5*p)), makePopMat(0xf59e0b));
+          crisis.position.set(1.4, 0.1, 0); crisis.userData = { pulse: true, spinY: 1.4 }; processActorsGroup.add(crisis);
+        } else {
+          // Positive Checks (Famine/War) vs Preventive Checks (Moral Restraint) Balancing Scale
+          const pivot = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.8, 4), makePopMat(0x64748b));
+          pivot.position.set(0, -1.3, 0); modelGroup.add(pivot);
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.25, 0.6), makePopMat(0x1e293b));
+          beam.position.set(0, -0.3, 0); beam.rotation.z = (p - 0.5) * 0.35; modelGroup.add(beam);
+          const posChk = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.6, 1.8), makePopMat(0xef4444));
+          posChk.position.set(-3.8, 0.6 - (p-0.5)*1.2, 0); modelGroup.add(posChk);
+          const prevChk = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.6, 1.8), makePopMat(0x22c55e));
+          prevChk.position.set(3.8, 0.6 + (p-0.5)*1.2, 0); modelGroup.add(prevChk);
+        }
+      } else if (id === '173') {
+        addBaseSlab(12.6, 0.5, 5.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          add3DCurve((u) => 2.2 - 3.6 * Math.pow(u, 1.3), -5.4, -5.4 + 10.8 * p, 0x0284c7, -0.7);
+          add3DCurve((u) => -1.8 + 4.1 * Math.sin(u * Math.PI * 0.88), -5.4, -5.4 + 10.8 * p, 0xef4444, 0.4);
+        } else {
+          for (let i = 0; i < 4; i++) {
+            const st = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.35, 1.4), makePopMat(0x22c55e));
+            st.position.set(-4.0 + i * 2.6, -1.4 + i * 1.05 * p, -0.4); modelGroup.add(st);
+          }
+          add3DCurve((u) => -1.9 + 3.4 * u, -5.4, -5.4 + 10.8 * p, 0x2563eb, 0.5);
+        }
+      } else if (id === '174') {
+        addBaseSlab(12.6, 0.5, 5.2, -2.5, 0xe7dec8);
+        const shift = s === 1 ? 1.4 * p : 0;
+        add3DCurve((u) => -1.8 + 4.0 * Math.sin(u * Math.PI), -5.2 + shift, 5.2 + shift, 0x22c55e, 0);
+        if (s === 1) add3DCurve((u) => -1.8 + 3.0 * Math.sin(u * Math.PI), -5.2, 3.8, 0x94a3b8, -0.7, 0.08);
+        const peak = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), makePopMat(0xf59e0b));
+        peak.position.set(shift, 2.2, 0); peak.userData = { pulse: true }; processActorsGroup.add(peak);
+      } else if (id === '175') {
+        if (s === 0) {
+          addBaseSlab(13.2, 0.5, 5.4, -2.4, 0xdbeafe);
+          [[-4.2, 0xef4444], [0, 0x2563eb], [4.2, 0x22c55e]].forEach(([cx, col], zi) => {
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.2, 4.0), makePopMat(0xf8fafc));
+            pad.position.set(cx, -2.05, 0); modelGroup.add(pad);
+            for (let i = 0; i < 9; i++) {
+              let x = cx, z = 0;
+              if (zi === 0) { const a = (i / 9) * Math.PI * 2; const r = (i < 5 ? 0.45 : 0.9) * (1.2 - 0.4*p); x = cx + Math.cos(a)*r; z = Math.sin(a)*r; }
+              else if (zi === 1) { x = cx + ((i * 7) % 5 - 2) * 0.68; z = ((i * 3) % 5 - 2) * 0.72; }
+              else { x = cx + (i % 3 - 1) * 1.05; z = (Math.floor(i / 3) - 1) * 1.15; }
+              const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.7 + 0.6*p, 10), makePopMat(col));
+              pin.position.set(x, -1.6 + 0.3*p, z); modelGroup.add(pin);
+            }
+          });
+        } else {
+          // Ecumene Core vs Non-Ecumene Polar/Desert Fringe
+          addBaseSlab(13.2, 0.6, 6.2, -2.4, 0xe2e8f0);
+          const ecum = new THREE.Mesh(new THREE.CylinderGeometry(3.2 * (0.65 + 0.35*p), 3.4, 0.55, 32), makePopMat(0x22c55e));
+          ecum.position.set(0, -1.85, 0); modelGroup.add(ecum);
+          for (let i = 0; i < 8; i++) {
+            const ang = (i / 8) * Math.PI * 2;
+            const b = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.2 + (i%3)*0.6, 0.55), makePopMat(0x2563eb));
+            b.position.set(Math.cos(ang)*1.6, -1.0, Math.sin(ang)*1.6); modelGroup.add(b);
+          }
+        }
+      } else if (id === '176') {
+        addBaseSlab(12.6, 0.5, 5.4, -2.4, 0xe7dec8);
+        if (s === 0) {
+          // Arithmetic (Total Area) vs Physiological (Arable Strip Only)
+          const totalLand = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.35, 4.4), makePopMat(0xd6c4a8));
+          totalLand.position.set(-3.2, -1.95, 0); modelGroup.add(totalLand);
+          const arithBar = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.1 + 0.6*p, 3.8), makePopMat(0x2563eb, { transparent: true, opacity: 0.72 }));
+          arithBar.position.set(-3.2, -1.2, 0); modelGroup.add(arithBar);
+          const desert = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.35, 4.4), makePopMat(0xeab308));
+          desert.position.set(3.2, -1.95, 0); modelGroup.add(desert);
+          const arable = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.2 + 2.0*p, 3.8), makePopMat(0xef4444));
+          arable.position.set(3.2, -1.8 + (2.2+2.0*p)/2, 0); modelGroup.add(arable);
+        } else {
+          // Agricultural Density: Labour-Intensive Small Plots vs Mechanised Farms
+          for (let i = 0; i < 9; i++) {
+            const f = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 1.3, 10), makePopMat(0x22c55e));
+            f.position.set(-4.6 + (i%3)*1.1, -1.5, (Math.floor(i/3)-1)*1.2); modelGroup.add(f);
+          }
+          const tractor = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.3, 1.6), makePopMat(0xf59e0b));
+          tractor.position.set(3.4, -1.45, 0); modelGroup.add(tractor);
+        }
+      } else if (id === '177') {
+        addBaseSlab(12.6, 0.5, 5.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          add3DCurve((u) => 2.2 - 3.6 / (1 + Math.exp(-(u - 0.45) * 7)), -5.4, -5.4 + 10.8 * p, 0xec4899, 0.3);
+          const rep = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.08, 1.8), makePopMat(0x22c55e, { transparent: true, opacity: 0.65 }));
+          rep.position.set(0, -0.75, 0); modelGroup.add(rep);
+        } else {
+          // 3 Socioeconomic Drivers (Education, Healthcare, Urbanisation) lowering TFR Hub
+          [[-4.2, 1.6, 0x2563eb], [-4.2, 0.0, 0x22c55e], [-4.2, -1.5, 0xf59e0b]].forEach(([x, y, c]) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.9, 1.4), makePopMat(c));
+            b.position.set(x, y, 0); modelGroup.add(b);
+            addFlowTube([[x+1.1, y, 0], [3.2, 0.0, 0]], c, 0.08, 5, 0.26);
+          });
+          const tfr = new THREE.Mesh(new THREE.SphereGeometry(1.5 * (1.15 - 0.5*p), 20, 20), makePopMat(0xec4899));
+          tfr.position.set(4.0, 0.0, 0); modelGroup.add(tfr);
+        }
+      } else if (id === '178') {
+        addBaseSlab(12.6, 0.5, 5.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          add3DCurve((u) => 2.0 - 3.6 / (1 + Math.exp(-(u - 0.38) * 8)), -5.4, -5.4 + 10.8 * p, 0xef4444, 0.4);
+          add3DCurve((u) => -1.8 + 3.8 / (1 + Math.exp(-(u - 0.42) * 7.5)), -5.4, -5.4 + 10.8 * p, 0x22c55e, -0.4);
+        } else {
+          // Public Health Pillars (Clean Water, Vaccines, Nutrition)
+          [[-4.0, 0x0284c7], [0, 0x22c55e], [4.0, 0xf59e0b]].forEach(([x, c], i) => {
+            const h = 1.6 + (i === 1 ? 2.0 : 1.4) * p;
+            const pMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.1, h, 18), makePopMat(c));
+            pMesh.position.set(x, -2.2 + h/2, 0); modelGroup.add(pMesh);
+          });
+          addFlowTube([[-4.0, 1.2, 1.0], [0, 1.8, 1.0], [4.0, 1.2, 1.0]], 0x38bdf8, 0.09, 10, 0.28);
+        }
+      } else if (id === '179') {
+        addBaseSlab(13.0, 0.5, 5.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          const inf = [3.6, 2.2, 0.8, 0.4], ncd = [0.5, 1.5, 3.2, 3.8];
+          for (let i = 0; i < 4; i++) {
+            const x = -4.2 + i * 2.8;
+            const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.95, inf[i] * p + 0.2, 1.2), makePopMat(0xef4444));
+            b1.position.set(x - 0.55, -2.2 + (inf[i]*p+0.2)/2, 0); modelGroup.add(b1);
+            const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.95, ncd[i] * p + 0.2, 1.2), makePopMat(0x2563eb));
+            b2.position.set(x + 0.55, -2.2 + (ncd[i]*p+0.2)/2, 0); modelGroup.add(b2);
+          }
+          addFlowTube([[-4.2, 1.8, 0.8], [-1.4, 1.2, 0.8], [1.4, 1.6, 0.8], [4.2, 2.2, 0.8]], 0xf59e0b, 0.08, 8, 0.25);
+        } else {
+          // Double Burden Overlap Curves
+          add3DCurve((u) => 2.0 - 3.6 * u, -5.2, -5.2 + 10.4 * p, 0xef4444, 0.4);
+          add3DCurve((u) => -1.8 + 3.6 * u, -5.2, -5.2 + 10.4 * p, 0x2563eb, -0.4);
+          const db = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.6, 2.2), makePopMat(0xf59e0b, { transparent: true, opacity: 0.35 }));
+          db.position.set(0, 0.0, 0); modelGroup.add(db);
+        }
+      } else if (id === '180') {
+        addBaseSlab(13.0, 0.5, 5.4, -2.5, 0xe7dec8);
+        if (s === 0) {
+          const orig = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 2.6), makePopMat(0xef4444));
+          orig.position.set(-4.6, -1.1, 0); modelGroup.add(orig);
+          const dest = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6, 2.6), makePopMat(0x22c55e));
+          dest.position.set(4.6, -0.9, 0); modelGroup.add(dest);
+          const wall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.0 * (1.15 - 0.45*p), 3.4), makePopMat(0xf59e0b, { transparent: true, opacity: 0.72 }));
+          wall.position.set(0, -0.7, 0); modelGroup.add(wall);
+          addFlowTube([[-3.3, -0.4, 0], [0, 1.8, 0], [3.3, -0.2, 0]], 0x2563eb, 0.11, 10, 0.28 * (0.5 + p));
+        } else {
+          // 3-Gate Intervening Obstacles Filter (Visa, Cost, Terrain)
+          [-2.6, 0, 2.6].forEach((x, i) => {
+            const gate = new THREE.Mesh(new THREE.TorusGeometry(1.3 - i*0.2, 0.22, 10, 24), makePopMat([0xef4444, 0xf59e0b, 0x64748b][i]));
+            gate.rotation.y = Math.PI/2; gate.position.set(x, 0.0, 0); modelGroup.add(gate);
+          });
+          addFlowTube([[-5.4, 0.0, 0], [5.4, 0.0, 0]], 0x2563eb, 0.11, 12, 0.28 * (0.5 + p));
+        }
+      } else if (id === '181') {
+        addBaseSlab(13.0, 0.5, 5.4, -2.5, 0xe7dec8);
+        if (s === 0) {
+          // Ravenstein Distance Decay 3D Curve M ~ 1/d
+          add3DCurve((u) => -1.9 + 3.9 / (1 + 7.5 * u), -5.2, -5.2 + 10.4 * p, 0x2563eb, 0.2);
+          [-4.8, -2.0, 1.2, 4.4].forEach((x, i) => {
+            const h = 3.2 / (i + 1);
+            const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, h, 14), makePopMat(0x22c55e));
+            bar.position.set(x, -2.2 + h/2, -1.0); modelGroup.add(bar);
+          });
+        } else {
+          // Step Migration Ladder (Village -> Town -> City -> Metro) + Counterstream
+          const nodes = [[-4.8, 0.7, 0x94a3b8], [-1.6, 1.4, 0x22c55e], [1.6, 2.2, 0x2563eb], [4.8, 3.2, 0xf59e0b]];
+          nodes.forEach(([x, h, col]) => {
+            const b = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, h, 14), makePopMat(col));
+            b.position.set(x, -2.2 + h/2, 0); modelGroup.add(b);
+          });
+          addFlowTube([[-4.8,-1.2,0],[-1.6,-0.4,0],[1.6,0.4,0],[4.8,1.1,0]], 0x2563eb, 0.1, 10, 0.26*(0.5+p));
+          addFlowTube([[4.6,0.4,1.2],[0,-0.4,1.5],[-4.6,-1.4,1.2]], 0xef4444, 0.06, 5, 0.2);
+        }
+      } else if (id === '182') {
+        addBaseSlab(13.0, 0.5, 5.4, -2.5, 0xe7dec8);
+        if (s === 0) {
+          const sp1 = new THREE.Mesh(new THREE.SphereGeometry(1.7, 20, 20), makePopMat(0xef4444, { transparent: true, opacity: 0.48 }));
+          sp1.position.set(-4.2, 0.2, 0); modelGroup.add(sp1);
+          const sp2 = new THREE.Mesh(new THREE.SphereGeometry(1.7, 20, 20), makePopMat(0x22c55e, { transparent: true, opacity: 0.48 }));
+          sp2.position.set(4.2, 0.2, 0); modelGroup.add(sp2);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.16, 12, 28), makePopMat(0xf59e0b));
+          ring.rotation.y = Math.PI / 2; ring.position.set(0, 0.2, 0); ring.userData = { spinZ: 0.6 }; processActorsGroup.add(ring);
+          addFlowTube([[-4.0, 0.2, 0], [0, 0.2, 0], [4.0, 0.2, 0]], 0x2563eb, 0.1, 10, 0.28 * (0.5 + p));
+        } else {
+          // Personal Factors Decision Prism (Age, Education, Perception)
+          const prism = new THREE.Mesh(new THREE.OctahedronGeometry(1.5, 0), makePopMat(0x8b5cf6));
+          prism.position.set(0, 0.3, 0); prism.userData = { spinY: 0.8 }; processActorsGroup.add(prism);
+          [[-4.2, 1.4, 0x2563eb], [-4.2, -1.0, 0xf59e0b]].forEach(([x, y, c]) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.0, 1.4), makePopMat(c));
+            b.position.set(x, y, 0); modelGroup.add(b);
+            addFlowTube([[x+1.0, y, 0], [-1.2, 0.3, 0]], c, 0.08, 5, 0.26);
+          });
+          addFlowTube([[1.2, 0.3, 0], [4.6, 0.3, 0]], 0x22c55e, 0.12, 8, 0.3);
+        }
+      } else if (id === '183') {
+        addBaseSlab(13.0, 0.5, 5.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          add3DCurve((u) => -1.8 + 3.8 * Math.exp(-Math.pow((u - 0.42)/0.22, 2)), -5.4, -5.4 + 10.8 * p, 0xef4444, 0.5);
+          add3DCurve((u) => -1.9 + 3.9 / (1 + Math.exp(-(u - 0.62) * 8)), -5.4, -5.4 + 10.8 * p, 0x2563eb, -0.5);
+        } else {
+          // Permanent One-Way Migration (Left) vs High-Speed Circulation Orbit (Right)
+          const p1 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.4, 1.6), makePopMat(0xef4444));
+          p1.position.set(-4.6, -1.4, 0); modelGroup.add(p1);
+          const p2 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 1.6), makePopMat(0x22c55e));
+          p2.position.set(-1.0, -1.0, 0); modelGroup.add(p2);
+          addFlowTube([[-3.8, -0.8, 0], [-1.8, -0.4, 0]], 0xef4444, 0.1, 6, 0.25);
+          const orbit = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.2, 12, 40), makePopMat(0x2563eb));
+          orbit.position.set(3.2, 0.0, 0); orbit.userData = { spinZ: 0.9 * p }; processActorsGroup.add(orbit);
+        }
+      } else if (id === '184') {
+        addBaseSlab(13.0, 0.5, 5.4, -2.5, 0xe7dec8);
+        if (s === 0) {
+          const orig = new THREE.Mesh(new THREE.SphereGeometry(0.95, 16, 16), makePopMat(0x94a3b8));
+          orig.position.set(-4.8, -0.9, 0); modelGroup.add(orig);
+          const mid = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 1.4 + 1.8*p, 16), makePopMat(0x22c55e));
+          mid.position.set(-0.2, -1.4 + 0.9*p, 0); modelGroup.add(mid);
+          const far = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 2.2, 16), makePopMat(0x2563eb));
+          far.position.set(4.8, -1.1, 0); modelGroup.add(far);
+          addFlowTube([[-4.4,-0.6,0],[-2.2,0.8,0],[-0.4,0.2,0]], 0x22c55e, 0.13, 10, 0.3);
+          addFlowTube([[-0.2,0.3,0],[2.4,1.4,0],[4.6,0.2,0]], 0x2563eb, 0.06, 4, 0.22);
+        } else {
+          // Competing Migrants Ring competing for Destination Jobs (Oj / (Iij * Cij))
+          const dest = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 2.8, 18), makePopMat(0x22c55e));
+          dest.position.set(0, -0.8, 0); modelGroup.add(dest);
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            const x = Math.cos(a) * 4.0, z = Math.sin(a) * 2.2;
+            const comp = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 14), makePopMat(i === 0 ? 0x2563eb : 0xef4444));
+            comp.position.set(x, -1.3, z); modelGroup.add(comp);
+            addFlowTube([[x, -1.2, z], [0, 0.0, 0]], i === 0 ? 0x2563eb : 0xef4444, 0.07, 4, 0.24);
+          }
+        }
+      } else if (id === '185') {
+        addBaseSlab(13.0, 0.5, 5.4, -2.5, 0xe7dec8);
+        if (s === 0) {
+          const regA = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.0, 2.6), makePopMat(0x6366f1));
+          regA.position.set(-4.6, -1.2, 0); modelGroup.add(regA);
+          const regB = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.6, 2.6), makePopMat(0x22c55e));
+          regB.position.set(4.6, -0.9, 0); modelGroup.add(regB);
+          addFlowTube([[-3.4,0.3,-0.4],[0,1.6,-0.4],[3.4,0.5,-0.4]], 0x2563eb, 0.15, 12, 0.3*(0.5+p));
+          addFlowTube([[3.4,-0.6,0.6],[0,-1.2,0.6],[-3.4,-0.8,0.6]], 0xef4444, 0.08, 6, 0.22);
+        } else {
+          // Net Migration (S - CS) vs Gross Migration (S + CS) Comparison Bars
+          const bars = [[-4.0, 3.2*p + 0.6, 0x2563eb], [-1.3, 1.3, 0xef4444], [1.4, 2.0*p + 0.4, 0x22c55e], [4.1, 3.8*p + 0.8, 0xf59e0b]];
+          bars.forEach(([x, h, c]) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(1.7, h, 1.7), makePopMat(c));
+            b.position.set(x, -2.2 + h/2, 0); modelGroup.add(b);
+          });
+        }
+      } else if (id === '186') {
+        if (s === 0) {
+          addBaseSlab(13.2, 0.5, 5.4, -2.5, 0x86efac);
+          for (let i = 0; i < 3; i++) {
+            const h = new THREE.Mesh(new THREE.ConeGeometry(0.6, 0.9, 4), makePopMat(0xb57a4e));
+            h.position.set(-4.8 + (i%2)*1.1, -1.6, -1.0 + i*1.0); modelGroup.add(h);
+          }
+          [[3.2, 2.4], [4.2, 3.8], [5.1, 2.9], [4.1, 2.2]].forEach(([x, h], i) => {
+            const hh = 0.8 + h * p;
+            const t = new THREE.Mesh(new THREE.BoxGeometry(0.85, hh, 0.85), makePopMat(i === 1 ? 0x2563eb : 0x64748b));
+            t.position.set(x, -2.2 + hh/2, (i - 1.5) * 0.85); modelGroup.add(t);
+          });
+          addFlowTube([[-3.6,-1.2,0],[0,1.5,0],[3.4,0.4,0]], 0xf59e0b, 0.12, 10, 0.3);
+          addFlowTube([[3.4,-1.4,1.2],[0,-1.6,1.5],[-3.6,-1.5,1.2]], 0x22c55e, 0.07, 5, 0.22);
+        } else {
+          // Northam Urbanisation S-Curve (Initial -> Acceleration -> Terminal)
+          addBaseSlab(12.6, 0.5, 5.0, -2.5, 0xe7dec8);
+          add3DCurve((u) => -1.9 + 3.9 / (1 + Math.exp(-(u - 0.5) * 8.5)), -5.2, -5.2 + 10.4 * p, 0x2563eb, 0.2);
+          [-2.0, 1.8].forEach((x) => {
+            const pl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 4.2, 2.4), makePopMat(0x94a3b8, { transparent: true, opacity: 0.45 }));
+            pl.position.set(x, 0.0, 0.2); modelGroup.add(pl);
+          });
+        }
+      } else if (id === '187') {
+        addBaseSlab(12.6, 0.5, 5.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          add3DCurve((u) => -2.0 + 0.16 * Math.exp(3.45 * u), -5.2, -5.2 + 10.4 * p, 0xef4444, 0.5);
+          add3DCurve((u) => -2.0 + 3.8 / (1 + Math.exp(-(u - 0.5) * 9)), -5.2, -5.2 + 10.4 * p, 0x22c55e, -0.5);
+          const kLine = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.08, 1.8), makePopMat(0x2563eb, { transparent: true, opacity: 0.5 }));
+          kLine.position.set(0, 1.85, -0.5); modelGroup.add(kLine);
+        } else {
+          // Doubling Time (Rule of 70): Td = 70 / r
+          [[-4.0, 3.8, 0x22c55e], [0, 1.9, 0xf59e0b], [4.0, 1.1, 0xef4444]].forEach(([x, h, c]) => {
+            const b = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, h * (0.55 + 0.45*p), 16), makePopMat(c));
+            b.position.set(x, -2.2 + h*(0.55+0.45*p)/2, 0); modelGroup.add(b);
+          });
+        }
+      } else if (id === '188') {
+        addBaseSlab(12.6, 0.5, 5.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          add3DCurve((u) => -2.0 + 3.9 / (1 + Math.exp(-(u - 0.5) * 9.5)), -5.4, -5.4 + 10.8 * p, 0x22c55e, 0);
+          const kPlane = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.08, 2.2), makePopMat(0xef4444, { transparent: true, opacity: 0.55 }));
+          kPlane.position.set(0, 1.95, 0); modelGroup.add(kPlane);
+          const infl = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 16), makePopMat(0xf59e0b));
+          infl.position.set(0, -0.05, 0); infl.userData = { pulse: true }; processActorsGroup.add(infl);
+        } else {
+          // Parabolic Growth Rate dN/dt Peak at N = K/2
+          add3DCurve((u) => -2.0 + 4.1 * Math.sin(u * Math.PI), -5.2, -5.2 + 10.4 * p, 0xf59e0b, 0.2);
+          const maxNode = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 16), makePopMat(0xef4444));
+          maxNode.position.set(0, 2.1, 0.2); maxNode.userData = { pulse: true }; processActorsGroup.add(maxNode);
+        }
+      } else if (id === '189') {
+        addBaseSlab(12.8, 0.5, 5.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          const cols = [0x2563eb, 0x22c55e, 0xef4444, 0xf59e0b, 0x6366f1];
+          for (let i = 0; i < 5; i++) {
+            const h = 1.1 + (i === 4 ? 2.4 * p : (i + 1) * 0.45);
+            const b = new THREE.Mesh(new THREE.BoxGeometry(1.5, h, 1.6), makePopMat(cols[i]));
+            b.position.set(-4.4 + i * 2.2, -2.2 + h/2, 0); modelGroup.add(b);
+          }
+          addFlowTube([[-4.4, 0.4, 1.0], [0, 1.2, 1.0], [4.4, 1.6, 1.0]], 0x22c55e, 0.09, 8, 0.25);
+        } else {
+          add3DCurve((u) => -1.0 + 3.2 * u, -5.2, -5.2 + 10.4 * p, 0xef4444, 0.6);
+          add3DCurve((u) => -1.0 + 1.8 * Math.sin(u * Math.PI * 0.65), -5.2, -5.2 + 10.4 * p, 0x2563eb, 0);
+          add3DCurve((u) => -1.0 + 0.6 * Math.sin(u * Math.PI) - 1.0 * u, -5.2, -5.2 + 10.4 * p, 0x22c55e, -0.6);
+        }
+      } else if (id === '190') {
+        addBaseSlab(12.8, 0.5, 5.2, -2.5, 0xe7dec8);
+        if (s === 0) {
+          const yH = 2.6 * (1 - 0.65 * p) + 0.4;
+          const wH = 1.6 + 2.2 * Math.sin(p * Math.PI);
+          const oH = 0.4 + 2.4 * p;
+          [[-3.6, yH, 0xf59e0b], [0, wH, 0x22c55e], [3.6, oH, 0x6366f1]].forEach(([x, h, col]) => {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(2.3, h, 2.2), makePopMat(col));
+            b.position.set(x, -2.2 + h/2, 0); modelGroup.add(b);
+          });
+          addFlowTube([[-3.6, yH - 1.5, 1.3], [0, wH - 1.3, 1.3], [3.6, oH - 1.5, 1.3]], 0x2563eb, 0.09, 8, 0.24);
+        } else {
+          // U-Shaped Dependency Ratio Window of Demographic Dividend
+          add3DCurve((u) => 1.8 - 3.2 * Math.sin(u * Math.PI), -5.2, -5.2 + 10.4 * p, 0x2563eb, 0.2);
+          const win = new THREE.Mesh(new THREE.BoxGeometry(3.6, 3.8, 2.2), makePopMat(0x22c55e, { transparent: true, opacity: 0.35 }));
+          win.position.set(0, -0.1, 0.2); modelGroup.add(win);
+        }
+      }
+    }
+
+    function update3DProcess(t) {
+      processActorsGroup.children.forEach((obj) => {
+        const u = obj.userData || {};
+        if (u.flowCurve) {
+          const frac = (u.offset + t * u.speed) % 1;
+          obj.position.copy(u.flowCurve.getPointAt(frac));
+        }
+        if (u.pulse) {
+          const sc = 1 + Math.sin(t * 3.0) * 0.1;
+          obj.scale.set(sc, sc, sc);
+        }
+        if (u.spinY) obj.rotation.y = t * u.spinY;
+        if (u.spinZ) obj.rotation.z = t * u.spinZ;
+      });
+    }
+    
+
+    // Orbit + Pan + Pinch Camera State
+    let camTheta = 0.52, camPhi = 1.06, camDist = 17.5;
+    let targetX = 0, targetY = 0.1, targetZ = 0;
+    let isDragging = false, isRightDrag = false, prevX = 0, prevY = 0;
+    let autoRotate = false, showLabels = true, wireframeMode = false;
+    let activePinIdx = -1;
+
+    function updateCamera() {
+      camPhi = Math.max(0.18, Math.min(Math.PI / 2 - 0.04, camPhi));
+      camDist = Math.max(7.5, Math.min(34, camDist));
+      camera.position.set(
+        targetX + camDist * Math.sin(camPhi) * Math.sin(camTheta),
+        targetY + camDist * Math.cos(camPhi),
+        targetZ + camDist * Math.sin(camPhi) * Math.cos(camTheta)
+      );
+      camera.lookAt(targetX, targetY, targetZ);
+    }
+    updateCamera();
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      isRightDrag = (e.button === 2);
+      prevX = e.clientX; prevY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevX, dy = e.clientY - prevY;
+      prevX = e.clientX; prevY = e.clientY;
+      if (isRightDrag) {
+        targetX -= dx * 0.015;
+        targetY += dy * 0.015;
+      } else {
+        camTheta -= dx * 0.007;
+        camPhi -= dy * 0.007;
+      }
+      updateCamera();
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; isRightDrag = false; });
+    renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+    renderer.domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camDist += e.deltaY * 0.012;
+      updateCamera();
+    }, { passive: false });
+
+    // Pinch-to-zoom for mobile phones
+    let lastPinchDist = null;
+    renderer.domElement.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const d = Math.hypot(dx, dy);
+        if (lastPinchDist !== null) {
+          camDist -= (d - lastPinchDist) * 0.045;
+          updateCamera();
+        }
+        lastPinchDist = d;
+      }
+    }, { passive: false });
+    renderer.domElement.addEventListener('touchend', () => { lastPinchDist = null; });
+
+    // =========================================================================
+    // APP STATE & UI BINDINGS
+    // =========================================================================
+    let currentTopicIdx = 0;
+    let currentSubIdx = 0;
+    let sliderVal = 65;
+    let isPlaying = true;
+    let pinElements = [];
+    let worldAtlasTopo = null;
+
+    function clearGroup(g) {
+      while (g.children.length) {
+        const c = g.children[0];
+        g.remove(c);
+        if (c.geometry) c.geometry.dispose();
+        if (c.material) {
+          if (Array.isArray(c.material)) c.material.forEach(m => m.dispose());
+          else c.material.dispose();
+        }
+      }
+    }
+
+    function applyWireframe() {
+      modelGroup.traverse(obj => {
+        if (obj.isMesh && obj.material && !Array.isArray(obj.material)) {
+          obj.material.wireframe = wireframeMode;
+        }
+      });
+    }
+
+    function animateInkDiagram(svgEl) {
+      if (!svgEl) return;
+      const strokes = svgEl.querySelectorAll('path, line, polyline, polygon, circle, ellipse, rect');
+      strokes.forEach((el, idx) => {
+        try {
+          const len = el.getTotalLength ? el.getTotalLength() : 160;
+          if (!len || !isFinite(len)) return;
+          el.style.transition = 'none';
+          el.style.strokeDasharray = `${len}`;
+          el.style.strokeDashoffset = `${len}`;
+          requestAnimationFrame(() => {
+            el.style.transition = `stroke-dashoffset 0.75s ease ${Math.min(idx * 22, 650)}ms`;
+            el.style.strokeDashoffset = '0';
+          });
+        } catch (err) {}
+      });
+    }
+
+    function renderDiagram(replay = true) {
+      const topic = TOPICS[currentTopicIdx];
+      const svgHTML = getDiagramSVG(topic.id, currentSubIdx);
+      const box = document.getElementById('case-diagram-container');
+      box.innerHTML = svgHTML;
+      if (replay) animateInkDiagram(box.querySelector('svg'));
+    }
+
+    // D3 Natural Earth World Example Map
+    function renderExampleMap(topic) {
+      const ex = EXAMPLES_24[topic.id] || { lat: 0, lon: 0, place: topic.title, region: 'Global Population', note: topic.summary };
+      document.getElementById('example-place-tag').textContent = ex.place;
+      document.getElementById('example-note').textContent = ex.note;
+      const mapBox = document.getElementById('example-map-container');
+      mapBox.innerHTML = '';
+
+      const w = 290, h = 112;
+      const svg = d3.select(mapBox).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('class', 'w-full h-full');
+      svg.append('rect').attr('width', w).attr('height', h).attr('fill', '#d5ecff');
+
+      const projection = d3.geoNaturalEarth1().scale(52).translate([w / 2, h / 2 + 4]);
+      const path = d3.geoPath(projection);
+      svg.append('path').datum(d3.geoGraticule10()).attr('d', path).attr('fill', 'none').attr('stroke', '#b4d8f5').attr('stroke-width', 0.45);
+
+      const drawPin = () => {
+        const pt = projection([ex.lon, ex.lat]);
+        if (!pt) return;
+        svg.append('circle').attr('cx', pt[0]).attr('cy', pt[1]).attr('r', 4).attr('fill', 'none').attr('stroke', '#B57A4E').attr('stroke-width', 1.6).attr('class', 'map-pulse');
+        svg.append('circle').attr('cx', pt[0]).attr('cy', pt[1]).attr('r', 3.6).attr('fill', '#6BAF5D').attr('stroke', '#ffffff').attr('stroke-width', 1.2);
+      };
+
+      if (worldAtlasTopo) {
+        const land = topojson.feature(worldAtlasTopo, worldAtlasTopo.objects.land);
+        svg.append('path').datum(land).attr('d', path).attr('fill', '#e7d7bf').attr('stroke', '#b59a74').attr('stroke-width', 0.55);
+        drawPin();
+      } else {
+        drawPin();
+        fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json')
+          .then(r => r.json())
+          .then(topo => {
+            worldAtlasTopo = topo;
+            renderExampleMap(TOPICS[currentTopicIdx]);
+          }).catch(() => {});
+      }
+    }
+
+    function renderPins(topic) {
+      labelsLayer.innerHTML = '';
+      pinElements = [];
+      activePinIdx = -1;
+      beaconGroup.visible = false;
+      document.getElementById('feature-note-card').classList.add('hidden');
+
+      (topic.features || []).forEach((feat, idx) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'pin-label';
+        el.textContent = feat.title || feat.name;
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectFeature(idx);
+        });
+        labelsLayer.appendChild(el);
+        pinElements.push({ el, feat });
+      });
+
+      const termsEl = document.getElementById('info-terms');
+      termsEl.innerHTML = '';
+      (topic.features || []).forEach((feat, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'px-2 py-0.5 rounded-full bg-[#F5E6D3]/75 hover:bg-[#6BAF5D] hover:text-white text-[10.5px] font-medium text-slate-700 transition-colors';
+        b.textContent = feat.title || feat.name;
+        b.addEventListener('click', () => selectFeature(idx));
+        termsEl.appendChild(b);
+      });
+    }
+
+    function selectFeature(idx) {
+      const topic = TOPICS[currentTopicIdx];
+      const feat = (topic.features || [])[idx];
+      if (!feat) return;
+      activePinIdx = idx;
+      pinElements.forEach((p, i) => p.el.classList.toggle('active', i === idx));
+      beaconGroup.position.set(feat.pos[0], feat.pos[1], feat.pos[2]);
+      beaconGroup.visible = true;
+      document.getElementById('feature-note-title').textContent = feat.title || feat.name;
+      document.getElementById('feature-note-body').textContent = feat.note;
+      document.getElementById('feature-note-card').classList.remove('hidden');
+    }
+
+    function updateStageReadout() {
+      const topic = TOPICS[currentTopicIdx];
+      const stageIdx = sliderVal < 34 ? 0 : (sliderVal < 67 ? 1 : 2);
+      const stageName = `Stage ${stageIdx + 1}`;
+      document.getElementById('slider-label').textContent = topic.sliderLabel || 'Process Evolution';
+      document.getElementById('slider-value').textContent = `${Math.round(sliderVal)}${topic.sliderUnit || '%'} · ${stageName}`;
+      const procs = topic.processes || [];
+      document.getElementById('info-stage-note').textContent = procs[stageIdx] || '';
+    }
+
+    function rebuildCurrent3D() {
+      const topic = TOPICS[currentTopicIdx];
+      clearGroup(modelGroup);
+      clearGroup(processActorsGroup);
+      buildPopScene(topic, currentSubIdx, sliderVal);
+      applyWireframe();
+    }
+
+    function renderSubtypePills(topic) {
+      const bar = document.getElementById('subtype-bar');
+      bar.innerHTML = '';
+      (topic.subtypes || []).forEach((label, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const active = idx === currentSubIdx;
+        btn.className = active
+          ? 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#6BAF5D] text-white shadow-md border border-[#5a9c4d] transition-colors'
+          : 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#A7D8FF]/75 hover:bg-white text-slate-800 shadow-sm border border-white/70 backdrop-blur transition-colors';
+        btn.textContent = label;
+        btn.addEventListener('click', () => {
+          currentSubIdx = idx;
+          renderSubtypePills(topic);
+          rebuildCurrent3D();
+          renderDiagram(true);
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    function renderLegend(topic) {
+      const box = document.getElementById('legend-items');
+      box.innerHTML = '';
+      (topic.legend || []).forEach((item) => {
+        const color = Array.isArray(item) ? item[0] : item.color;
+        const label = Array.isArray(item) ? item[1] : item.label;
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-1.5 min-w-0';
+        row.innerHTML = `<span class="w-2.5 h-2.5 rounded-sm shrink-0 border border-black/15" style="background:${color}"></span><span class="truncate">${label}</span>`;
+        box.appendChild(row);
+      });
+    }
+
+    function renderSidebar(filterText = '') {
+      const nav = document.getElementById('topic-list');
+      nav.innerHTML = '';
+      const q = filterText.trim().toLowerCase();
+      const cats = [];
+      const grouped = {};
+      TOPICS.forEach((t, idx) => {
+        if (q && !(t.title.toLowerCase().includes(q) || t.id.includes(q) || t.category.toLowerCase().includes(q) || t.summary.toLowerCase().includes(q))) return;
+        if (!grouped[t.category]) { grouped[t.category] = []; cats.push(t.category); }
+        grouped[t.category].push({ t, idx });
+      });
+      cats.forEach(cat => {
+        const sec = document.createElement('div');
+        sec.className = 'space-y-1';
+        sec.innerHTML = `<div class="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#B57A4E]">${cat}</div>`;
+        grouped[cat].forEach(({ t, idx }) => {
+          const active = idx === currentTopicIdx;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = active
+            ? 'w-full text-left px-2.5 py-2 rounded-xl bg-[#6BAF5D] text-white shadow-sm flex items-center gap-2 text-xs font-semibold transition-colors'
+            : 'w-full text-left px-2.5 py-2 rounded-xl hover:bg-[#F5E6D3]/70 text-slate-700 flex items-center gap-2 text-xs font-medium transition-colors';
+          btn.innerHTML = `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${active ? 'bg-white/20 text-white' : 'bg-[#F5E6D3] text-[#8d5b34]'} shrink-0">${t.id}</span><span class="truncate">${t.title}</span>`;
+          btn.addEventListener('click', () => {
+            selectTopic(idx);
+            closeSidebar();
+          });
+          sec.appendChild(btn);
+        });
+        nav.appendChild(sec);
+      });
+    }
+
+    function selectTopic(idx) {
+      currentTopicIdx = (idx + TOPICS.length) % TOPICS.length;
+      currentSubIdx = 0;
+      const topic = TOPICS[currentTopicIdx];
+      sliderVal = topic.sliderDefault ?? 65;
+      document.getElementById('process-slider').value = sliderVal;
+
+      document.getElementById('topic-badge').textContent = `${topic.id} / 190`;
+      document.getElementById('topic-title').textContent = topic.title;
+      document.getElementById('topic-subtitle').textContent = topic.summary;
+      document.getElementById('info-heading').textContent = topic.title;
+      document.getElementById('info-category').textContent = topic.category;
+      document.getElementById('info-description').textContent = topic.summary;
+
+      renderSubtypePills(topic);
+      renderLegend(topic);
+      renderPins(topic);
+      updateStageReadout();
+      rebuildCurrent3D();
+      renderDiagram(true);
+      renderExampleMap(topic);
+      renderSidebar(document.getElementById('topic-search').value);
+    }
+
+    // Sidebar Mobile Drawer
+    function openSidebar() {
+      document.getElementById('sidebar').classList.remove('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.remove('hidden');
+    }
+    function closeSidebar() {
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.add('hidden');
+    }
+    document.getElementById('open-sidebar-btn').addEventListener('click', openSidebar);
+    document.getElementById('close-sidebar-btn').addEventListener('click', closeSidebar);
+    document.getElementById('sidebar-backdrop').addEventListener('click', closeSidebar);
+
+    // Header Controls
+    document.getElementById('prev-topic-btn').addEventListener('click', () => selectTopic(currentTopicIdx - 1));
+    document.getElementById('next-topic-btn').addEventListener('click', () => selectTopic(currentTopicIdx + 1));
+    document.getElementById('topic-search').addEventListener('input', (e) => renderSidebar(e.target.value));
+
+    document.getElementById('toggle-labels-btn').addEventListener('click', (e) => {
+      showLabels = !showLabels;
+      labelsLayer.style.display = showLabels ? 'block' : 'none';
+      const btn = e.currentTarget;
+      btn.className = showLabels
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('toggle-wireframe-btn').addEventListener('click', (e) => {
+      wireframeMode = !wireframeMode;
+      applyWireframe();
+      const btn = e.currentTarget;
+      btn.className = wireframeMode
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#6BAF5D]/40 text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('toggle-autorotate-btn').addEventListener('click', (e) => {
+      autoRotate = !autoRotate;
+      const btn = e.currentTarget;
+      btn.className = autoRotate
+        ? 'px-3 py-1.5 rounded-full bg-[#6BAF5D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors'
+        : 'px-3 py-1.5 rounded-full bg-white hover:bg-[#F5E6D3] border border-[#E2D6C3] text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-sm transition-colors';
+    });
+
+    document.getElementById('reset-camera-btn').addEventListener('click', () => {
+      camTheta = 0.52; camPhi = 1.06; camDist = 17.5; targetX = 0; targetY = 0.1; targetZ = 0;
+      updateCamera();
+    });
+
+    // Study Notes, Legend & Diagram Modals
+    document.getElementById('toggle-info-btn').addEventListener('click', () => {
+      document.getElementById('info-panel').classList.toggle('hidden');
+    });
+    document.getElementById('close-feature-note').addEventListener('click', () => {
+      document.getElementById('feature-note-card').classList.add('hidden');
+      beaconGroup.visible = false;
+      activePinIdx = -1;
+      pinElements.forEach(p => p.el.classList.remove('active'));
+    });
+    document.getElementById('toggle-legend-btn').addEventListener('click', () => {
+      document.getElementById('legend-panel').classList.add('hidden');
+      document.getElementById('show-legend-btn').classList.remove('hidden');
+    });
+    document.getElementById('show-legend-btn').addEventListener('click', () => {
+      document.getElementById('legend-panel').classList.remove('hidden');
+      document.getElementById('show-legend-btn').classList.add('hidden');
+    });
+    document.getElementById('replay-diagram-btn').addEventListener('click', () => renderDiagram(true));
+    document.getElementById('expand-diagram-btn').addEventListener('click', () => {
+      const topic = TOPICS[currentTopicIdx];
+      document.getElementById('diagram-modal-title').textContent = `${topic.id}. ${topic.title} — ${topic.subtypes[currentSubIdx] || ''}`;
+      const body = document.getElementById('diagram-modal-body');
+      body.innerHTML = getDiagramSVG(topic.id, currentSubIdx);
+      document.getElementById('diagram-modal').classList.remove('hidden');
+      animateInkDiagram(body.querySelector('svg'));
+    });
+    document.getElementById('close-diagram-modal').addEventListener('click', () => {
+      document.getElementById('diagram-modal').classList.add('hidden');
+    });
+
+    // Process Slider & Play/Pause
+    document.getElementById('process-slider').addEventListener('input', (e) => {
+      sliderVal = Number(e.target.value);
+      updateStageReadout();
+      rebuildCurrent3D();
+    });
+    document.getElementById('play-pause-btn').addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      document.getElementById('play-pause-btn').innerHTML = isPlaying
+        ? '<i data-lucide="pause" class="w-4 h-4 fill-current"></i>'
+        : '<i data-lucide="play" class="w-4 h-4 fill-current"></i>';
+      lucide.createIcons();
+    });
+
+    // =========================================================================
+    // UNIFIED CUET PG & UPSC MCQ MODAL (Identical to Unit 1 & Unit 2)
+    // =========================================================================
+    let mcqScope = 'all';
+    let mcqExam = 'ALL';
+    let mcqIdx = 0;
+    let mcqAnswers = {};
+
+    function getFilteredMcqs() {
+      const activeId = TOPICS[currentTopicIdx].id;
+      return MCQ_BANK.filter(item => {
+        if (mcqScope === 'topic' && item.topicId !== activeId) return false;
+        if (mcqExam === 'DATED_PYQ') { if (!item.year) return false; }
+        else if (mcqExam !== 'ALL' && item.exam !== mcqExam) return false;
+        return true;
+      });
+    }
+
+    function updateMcqScore() {
+      const attempted = Object.keys(mcqAnswers).length;
+      let correct = 0;
+      for (const [qid, chosen] of Object.entries(mcqAnswers)) {
+        const q = MCQ_BANK.find(x => x.id === qid);
+        if (q && q.ans === chosen) correct++;
+      }
+      document.getElementById('mcq-score-pill').textContent = `Score: ${correct} / ${attempted}`;
+    }
+
+    function renderMcq() {
+      const list = getFilteredMcqs();
+      updateMcqScore();
+      const optBox = document.getElementById('mcq-options');
+      const expBox = document.getElementById('mcq-explanation');
+      if (!list.length) {
+        document.getElementById('mcq-counter').textContent = '0 questions';
+        document.getElementById('mcq-question').textContent = 'No questions match this filter for the current model. Switch to "All 24 Models" or "All Exams".';
+        optBox.innerHTML = '';
+        expBox.classList.add('hidden');
+        return;
+      }
+      if (mcqIdx >= list.length) mcqIdx = 0;
+      if (mcqIdx < 0) mcqIdx = list.length - 1;
+      const item = list[mcqIdx];
+      const topicObj = TOPICS.find(t => t.id === item.topicId);
+
+      document.getElementById('mcq-exam-badge').textContent = item.tag || item.exam;
+      document.getElementById('mcq-topic-badge').textContent = topicObj ? `${topicObj.id}. ${topicObj.title}` : `Model ${item.topicId}`;
+      document.getElementById('mcq-counter').textContent = `Question ${mcqIdx + 1} of ${list.length}`;
+      document.getElementById('mcq-question').textContent = item.q;
+
+      const chosen = mcqAnswers[item.id];
+      const answered = chosen !== undefined;
+      optBox.innerHTML = '';
+      item.options.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        let cls = 'w-full text-left px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-medium transition-colors flex items-start gap-2.5 ';
+        if (!answered) {
+          cls += 'bg-white hover:bg-[#F5E6D3]/60 border-[#E2D6C3] text-slate-800';
+        } else if (i === item.ans) {
+          cls += 'bg-[#6BAF5D]/15 border-[#6BAF5D] text-[#2f6327] font-semibold';
+        } else if (i === chosen) {
+          cls += 'bg-rose-50 border-rose-400 text-rose-800';
+        } else {
+          cls += 'bg-white/60 border-[#E7DEC8] text-slate-500';
+        }
+        btn.className = cls;
+        btn.innerHTML = `<span class="w-5 h-5 rounded-full bg-[#F5E6D3] text-[#7c4d2b] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${String.fromCharCode(65 + i)}</span><span>${opt}</span>`;
+        btn.addEventListener('click', () => {
+          mcqAnswers[item.id] = i;
+          renderMcq();
+        });
+        optBox.appendChild(btn);
+      });
+
+      if (answered) {
+        expBox.classList.remove('hidden');
+        document.getElementById('mcq-result-heading').textContent = chosen === item.ans ? 'Correct! Explanation:' : 'Incorrect — Explanation:';
+        document.getElementById('mcq-explanation-text').textContent = item.exp;
+      } else {
+        expBox.classList.add('hidden');
+      }
+    }
+
+    function syncScopeButtons() {
+      document.getElementById('mcq-scope-topic').className = mcqScope === 'topic'
+        ? 'px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors'
+        : 'px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors';
+      document.getElementById('mcq-scope-all').className = mcqScope === 'all'
+        ? 'px-3 py-1 rounded-full font-semibold bg-[#6BAF5D] text-white transition-colors'
+        : 'px-3 py-1 rounded-full font-medium bg-[#F5E6D3]/70 text-slate-700 hover:bg-[#F5E6D3] transition-colors';
+    }
+
+    document.getElementById('open-mcq-btn').addEventListener('click', () => {
+      document.getElementById('mcq-modal').classList.remove('hidden');
+      syncScopeButtons();
+      renderMcq();
+    });
+    document.getElementById('close-mcq-btn').addEventListener('click', () => {
+      document.getElementById('mcq-modal').classList.add('hidden');
+    });
+    document.getElementById('mcq-scope-topic').addEventListener('click', () => { mcqScope = 'topic'; mcqIdx = 0; syncScopeButtons(); renderMcq(); });
+    document.getElementById('mcq-scope-all').addEventListener('click', () => { mcqScope = 'all'; mcqIdx = 0; syncScopeButtons(); renderMcq(); });
+    document.getElementById('mcq-exam-filter').addEventListener('change', (e) => { mcqExam = e.target.value; mcqIdx = 0; renderMcq(); });
+    document.getElementById('mcq-reset-btn').addEventListener('click', () => { mcqAnswers = {}; renderMcq(); });
+    document.getElementById('mcq-prev-btn').addEventListener('click', () => { mcqIdx--; renderMcq(); });
+    document.getElementById('mcq-next-btn').addEventListener('click', () => { mcqIdx++; renderMcq(); });
+    document.getElementById('mcq-view-3d-btn').addEventListener('click', () => {
+      const list = getFilteredMcqs();
+      if (list[mcqIdx]) {
+        const tIdx = TOPICS.findIndex(t => t.id === list[mcqIdx].topicId);
+        if (tIdx >= 0) selectTopic(tIdx);
+      }
+      document.getElementById('mcq-modal').classList.add('hidden');
+    });
+
+    // =========================================================================
+    // ANIMATION LOOP & RESIZE
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let elapsed = 0;
+
+    function projectPins() {
+      if (!showLabels) return;
+      const w = container.clientWidth, h = container.clientHeight;
+      pinElements.forEach(({ el, feat }) => {
+        const v = new THREE.Vector3(feat.pos[0], feat.pos[1], feat.pos[2]).project(camera);
+        if (v.z > 1) { el.style.opacity = '0'; return; }
+        el.style.opacity = '1';
+        el.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+        el.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+      });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      if (isPlaying) {
+        elapsed += dt;
+        update3DProcess(elapsed);
+      }
+      if (autoRotate && !isDragging) {
+        camTheta += dt * 0.28;
+        updateCamera();
+      }
+      if (beaconGroup.visible) {
+        const pulse = 1 + Math.sin(performance.now() * 0.006) * 0.35;
+        beaconRing.scale.set(pulse, pulse, 1);
+      }
+      projectPins();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      const w = container.clientWidth, h = Math.max(container.clientHeight, 1);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+
+    // Initialize
+    lucide.createIcons();
+    selectTopic(0);
+    animate();
+  </script>
+</body>
+</html>
