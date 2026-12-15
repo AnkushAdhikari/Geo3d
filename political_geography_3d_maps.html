@@ -950,8 +950,10 @@
 
     const modelGroup = new THREE.Group();
     const processActorsGroup = new THREE.Group();
+    const mapTextGroup = new THREE.Group();
     scene.add(modelGroup);
     scene.add(processActorsGroup);
+    scene.add(mapTextGroup);
 
     // Pulsing 3D Beacon for clicked feature pins
     const beaconGroup = new THREE.Group();
@@ -1056,6 +1058,171 @@
       m.userData = { pulse: true, spinY: 1.5 };
       processActorsGroup.add(m);
       return m;
+    }
+
+    // =========================================================================
+    // CRISP 3D CARTOGRAPHIC MAP TEXT LABELS (REGIONS, COUNTRIES, STATES, WATERS)
+    // =========================================================================
+    const MAP_TEXT_TEX_CACHE = new Map();
+
+    const MAP_TEXT_STYLES = {
+      region:  { font: '700 34px Poppins, system-ui, sans-serif', fill: '#7f1d1d', stroke: 'rgba(255,255,255,0.96)', lw: 9, scaleH: 0.31, yOff: 0.42 },
+      country: { font: '600 28px Poppins, system-ui, sans-serif', fill: '#0f172a', stroke: 'rgba(255,255,255,0.94)', lw: 8, scaleH: 0.23, yOff: 0.30 },
+      state:   { font: '600 24px Poppins, system-ui, sans-serif', fill: '#1e293b', stroke: 'rgba(255,255,255,0.94)', lw: 7, scaleH: 0.19, yOff: 0.27 },
+      water:   { font: 'italic 600 25px Poppins, system-ui, sans-serif', fill: '#0369a1', stroke: 'rgba(255,255,255,0.92)', lw: 7, scaleH: 0.21, yOff: 0.24 },
+      tag:     { font: '700 25px Poppins, system-ui, sans-serif', fill: '#9a3412', stroke: 'rgba(255,255,255,0.96)', lw: 8, scaleH: 0.22, yOff: 0.36 }
+    };
+
+    function getMapTextTexture(text, kind = 'country', colorOverride = null) {
+      const key = `${kind}|${colorOverride || ''}|${text}`;
+      if (MAP_TEXT_TEX_CACHE.has(key)) return MAP_TEXT_TEX_CACHE.get(key);
+      const st = MAP_TEXT_STYLES[kind] || MAP_TEXT_STYLES.country;
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.font = st.font;
+      const padX = 24, padY = 14;
+      const metrics = ctx.measureText(text);
+      const cw = Math.ceil(metrics.width + padX * 2);
+      const ch = 56 + padY;
+      canvas.width = Math.max(64, cw);
+      canvas.height = ch;
+
+      ctx.font = st.font;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+      ctx.lineWidth = st.lw;
+      ctx.strokeStyle = st.stroke;
+      ctx.strokeText(text, canvas.width / 2, canvas.height / 2);
+      ctx.fillStyle = colorOverride || st.fill;
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.needsUpdate = true;
+      const entry = { tex, aspect: canvas.width / canvas.height };
+      MAP_TEXT_TEX_CACHE.set(key, entry);
+      return entry;
+    }
+
+    function addMapText(x, y, z, text, kind = 'country', opts = {}) {
+      if (!text || !isFinite(x) || !isFinite(z)) return null;
+      const st = MAP_TEXT_STYLES[kind] || MAP_TEXT_STYLES.country;
+      const { tex, aspect } = getMapTextTexture(text, kind, opts.color || null);
+      const mat = new THREE.SpriteMaterial({
+        map: tex,
+        transparent: true,
+        opacity: opts.opacity ?? 0.96,
+        depthTest: false,
+        depthWrite: false
+      });
+      const sprite = new THREE.Sprite(mat);
+      const h = (opts.scale ?? st.scaleH);
+      sprite.scale.set(h * aspect, h, 1);
+      sprite.position.set(x, y ?? (MAP_Y + st.yOff), z);
+      sprite.renderOrder = kind === 'region' ? 14 : (kind === 'tag' ? 13 : 11);
+      mapTextGroup.add(sprite);
+      return sprite;
+    }
+
+    function addGeoText(lon, lat, text, kind = 'country', proj = WORLD_PROJ, y = null, opts = {}) {
+      const pt = proj([lon, lat]);
+      if (!pt || !isFinite(pt[0]) || !isFinite(pt[1])) return null;
+      const maxX = opts.maxX ?? 6.35;
+      const maxZ = opts.maxZ ?? 2.86;
+      if (Math.abs(pt[0]) > maxX || Math.abs(pt[1]) > maxZ) return null;
+      const st = MAP_TEXT_STYLES[kind] || MAP_TEXT_STYLES.country;
+      return addMapText(pt[0], y ?? (MAP_Y + st.yOff), pt[1], text, kind, opts);
+    }
+
+    function addWorldGeoLabels(regions = [], opts = {}) {
+      const baseCountries = [
+        [-100, 40, 'USA'], [-104, 58, 'Canada'], [-54, -12, 'Brazil'],
+        [-3, 54, 'UK'], [10, 51, 'Germany'], [2, 46, 'France'],
+        [92, 62, 'Russia'], [67, 48, 'Kazakhstan'], [79, 22, 'India'],
+        [105, 35, 'China'], [139, 36, 'Japan'], [134, -25, 'Australia'],
+        [20, 4, 'Africa'], [30, 27, 'Egypt'], [45, 24, 'Saudi Arabia'],
+        [35, 39, 'Turkey'], [53, 33, 'Iran']
+      ];
+      const skip = new Set(opts.skip || []);
+      baseCountries.forEach(([lon, lat, name]) => {
+        if (!skip.has(name)) addGeoText(lon, lat, name, 'country', WORLD_PROJ, MAP_Y + 0.28, { scale: 0.20 });
+      });
+      if (!opts.noWaters) {
+        addGeoText(-38, 22, 'Atlantic Ocean', 'water', WORLD_PROJ, MAP_Y + 0.22, { scale: 0.20 });
+        addGeoText(74, -16, 'Indian Ocean', 'water', WORLD_PROJ, MAP_Y + 0.22, { scale: 0.20 });
+        addGeoText(-142, 6, 'Pacific Ocean', 'water', WORLD_PROJ, MAP_Y + 0.22, { scale: 0.20 });
+      }
+      regions.forEach(([lon, lat, label, kind, color]) => {
+        addGeoText(lon, lat, label, kind || 'region', WORLD_PROJ, MAP_Y + (kind === 'region' ? 0.42 : 0.34), color ? { color } : {});
+      });
+    }
+
+    const INDIA_STATE_SHORT = {
+      'Jammu and Kashmir': 'J&K',
+      'Ladakh': 'Ladakh',
+      'Himachal Pradesh': 'HP',
+      'Punjab': 'Punjab',
+      'Rajasthan': 'Rajasthan',
+      'Gujarat': 'Gujarat',
+      'Maharashtra': 'Maharashtra',
+      'Madhya Pradesh': 'MP',
+      'Uttar Pradesh': 'UP',
+      'Bihar': 'Bihar',
+      'West Bengal': 'WB',
+      'Odisha': 'Odisha',
+      'Chhattisgarh': 'Chhattisgarh',
+      'Jharkhand': 'Jharkhand',
+      'Telangana': 'Telangana',
+      'Andhra Pradesh': 'AP',
+      'Karnataka': 'Karnataka',
+      'Kerala': 'Kerala',
+      'Tamil Nadu': 'Tamil Nadu',
+      'Assam': 'Assam',
+      'Arunachal Pradesh': 'Arunachal',
+      'Mizoram': 'Mizoram',
+      'Delhi': 'Delhi'
+    };
+
+    function addIndiaStateLabels(indiaCache, compact = false) {
+      if (!indiaCache) return;
+      const keepFull = new Set([
+        'Ladakh','Jammu and Kashmir','Punjab','Rajasthan','Gujarat','Maharashtra',
+        'Madhya Pradesh','Uttar Pradesh','Bihar','West Bengal','Odisha',
+        'Chhattisgarh','Telangana','Andhra Pradesh','Karnataka','Kerala',
+        'Tamil Nadu','Assam','Arunachal Pradesh','Delhi'
+      ]);
+      const keepCompact = new Set([
+        'Ladakh','Jammu and Kashmir','Rajasthan','Gujarat','Maharashtra',
+        'Madhya Pradesh','Uttar Pradesh','Bihar','West Bengal','Odisha',
+        'Karnataka','Tamil Nadu','Kerala','Assam','Telangana'
+      ]);
+      const keep = compact ? keepCompact : keepFull;
+      indiaCache.items.forEach(st => {
+        if (!keep.has(st.st_nm)) return;
+        const label = compact ? (INDIA_STATE_SHORT[st.st_nm] || st.st_nm) : (
+          st.st_nm === 'Jammu and Kashmir' ? 'J&K' :
+          st.st_nm === 'Madhya Pradesh' ? 'Madhya Pradesh' :
+          st.st_nm === 'Uttar Pradesh' ? 'Uttar Pradesh' :
+          st.st_nm === 'Andhra Pradesh' ? 'Andhra Pr.' :
+          st.st_nm === 'Arunachal Pradesh' ? 'Arunachal' :
+          st.st_nm
+        );
+        addMapText(st.cx, MAP_Y + 0.28, st.cz, label, 'state', { scale: compact ? 0.165 : 0.185 });
+      });
+    }
+
+    function addDistrictLabels(cache, names = null, scale = 0.185) {
+      if (!cache) return;
+      const filterSet = names ? new Set(names) : null;
+      cache.items.forEach(d => {
+        if (!d.district) return;
+        if (filterSet && !filterSet.has(d.district)) return;
+        const txt = d.district === 'Tiruchirappalli' ? 'Trichy' : (d.district === 'Ramanathapuram' ? 'Ramnad' : d.district);
+        addMapText(d.cx, MAP_Y + 0.28, d.cz, txt, 'state', { scale });
+      });
     }
 
     // =========================================================================
@@ -1378,9 +1545,30 @@
           [[2.4, -0.5], [-2.5, 0.2], [0.2, -1.6], [0.4, 1.6]].forEach(([dx, dz]) => {
             addFlowTube([[cx, MAP_Y + 0.24, cz], [cx + dx * sc, MAP_Y + 0.2, cz + dz * sc]], 0xdc2626, 0.042, 3, 0.26);
           });
+          // Cartographic text: Central Europe countries & region
+          addGeoText(10.5, 51.4, 'GERMANY (Core)', 'country', reg.proj, MAP_Y + 0.36, { color: '#7f1d1d' });
+          addGeoText(12.6, 50.8, 'Leipzig', 'tag', reg.proj, MAP_Y + 0.32, { scale: 0.18 });
+          addGeoText(19.2, 52.1, 'Poland', 'country', reg.proj);
+          addGeoText(2.6, 47.4, 'France', 'country', reg.proj);
+          addGeoText(15.5, 49.8, 'Czechia', 'country', reg.proj, MAP_Y + 0.29, { scale: 0.20 });
+          addGeoText(14.2, 47.5, 'Austria', 'country', reg.proj, MAP_Y + 0.29, { scale: 0.20 });
+          addGeoText(8.2, 46.8, 'Switzerland', 'country', reg.proj, MAP_Y + 0.29, { scale: 0.19 });
+          addGeoText(5.4, 52.3, 'Netherlands', 'country', reg.proj, MAP_Y + 0.29, { scale: 0.19 });
+          addGeoText(4.6, 50.6, 'Belgium', 'country', reg.proj, MAP_Y + 0.29, { scale: 0.19 });
+          addGeoText(9.6, 56.0, 'Denmark', 'country', reg.proj, MAP_Y + 0.29, { scale: 0.20 });
+          addGeoText(12.2, 44.5, 'Italy', 'country', reg.proj);
+          addGeoText(-1.8, 53.0, 'UK', 'country', reg.proj);
+          addGeoText(15.5, 57.5, 'Sweden', 'country', reg.proj);
+          addGeoText(19.5, 47.2, 'Hungary', 'country', reg.proj, MAP_Y + 0.29, { scale: 0.19 });
+          addGeoText(19.6, 48.7, 'Slovakia', 'country', reg.proj, MAP_Y + 0.29, { scale: 0.18 });
+          addGeoText(10.8, 55.2, s === 1 ? 'LEBENSRAUM EXPANSION ZONE' : 'CENTRAL EUROPE', 'region', reg.proj, MAP_Y + 0.44);
+          addGeoText(3.0, 55.8, 'North Sea', 'water', reg.proj);
         } else {
           const india = getIndiaByStateCache('in_301');
-          if (india) india.items.forEach(st => addCachedUnit(st.unit, st.st_nm === 'Madhya Pradesh' ? 0.16 : 0.09, st.st_nm === 'Madhya Pradesh' ? 0xdc2626 : 0xfde68a, MAP_Y));
+          if (india) {
+            india.items.forEach(st => addCachedUnit(st.unit, st.st_nm === 'Madhya Pradesh' ? 0.16 : 0.09, st.st_nm === 'Madhya Pradesh' ? 0xdc2626 : 0xfde68a, MAP_Y));
+            addIndiaStateLabels(india, false);
+          }
         }
 
       } else if (id === '302') {
@@ -1394,6 +1582,13 @@
           addEllipseLoop(hx - 0.35, hz + 0.45, 3.55, 1.55, MAP_Y + 0.17, 0xd97706, 0.042, 0.04);
           addEllipseLoop(0.1, 0.2, 6.05, 2.72, MAP_Y + 0.14, 0x2563eb, 0.038);
           addFlowTube([geoPt(37, 56, MAP_Y+0.25), geoPt(73, 55, MAP_Y+0.25), geoPt(104, 52, MAP_Y+0.25), geoPt(132, 43, MAP_Y+0.25)], 0x1e293b, 0.042, 7, 0.26);
+          addWorldGeoLabels([
+            [82, 66, 'HEARTLAND (PIVOT AREA)', 'region', '#991b1b'],
+            [72, 33, 'INNER / MARGINAL CRESCENT', 'region', '#b45309'],
+            [-95, 22, 'OUTER INSULAR CRESCENT', 'region', '#1d4ed8'],
+            [20, -16, 'WORLD-ISLAND', 'region', '#15803d'],
+            [88, 52, 'Trans-Siberian Rail', 'tag']
+          ], { skip: ['Kazakhstan'] });
         } else {
           addWorldMap3D(
             { heartland: 0xef4444, eu: 0xf59e0b, me: 0x4ade80, sa: 0x4ade80, ea: 0x4ade80, africa: 0x4ade80, nam: 0x93c5fd, sam: 0x93c5fd, uk: 0x60a5fa, japan: 0x60a5fa, aus: 0x93c5fd },
@@ -1403,6 +1598,12 @@
           addMapPin3D(ex, ey, ez, 0xf59e0b, 0.2);
           addEllipseLoop(1.9, -0.35, 3.85, 2.25, MAP_Y + 0.18, 0x15803d, 0.05, -0.08);
           addFlowTube([geoPt(21, 52, MAP_Y+0.3), geoPt(75, 56, MAP_Y+0.38), geoPt(78, 22, MAP_Y+0.28), geoPt(22, 2, MAP_Y+0.24)], 0xb91c1c, 0.05, 8, 0.25);
+          addWorldGeoLabels([
+            [21, 57, 'EAST EUROPE', 'region', '#b45309'],
+            [86, 65, 'HEARTLAND', 'region', '#991b1b'],
+            [42, -18, 'WORLD-ISLAND (EURASIA + AFRICA)', 'region', '#15803d'],
+            [-96, 20, 'OUTER CRESCENT', 'region', '#1d4ed8']
+          ]);
         }
 
       } else if (id === '303') {
@@ -1421,6 +1622,12 @@
           addFlowTube([geoPt(140, 35, MAP_Y+0.24), geoPt(118, 28, MAP_Y+0.24)], 0x1d4ed8, 0.048, 4, 0.28);
           addFlowTube([geoPt(68, -8, MAP_Y+0.24), geoPt(76, 14, MAP_Y+0.24)], 0x1d4ed8, 0.048, 4, 0.28);
         }
+        addWorldGeoLabels([
+          [82, 65, 'INTERIOR HEARTLAND', 'region', '#475569'],
+          [66, 26, s === 1 ? 'CONTAINMENT RIMLAND' : 'EURASIAN RIMLAND', 'region', '#b45309'],
+          [-95, 22, 'OFFSHORE SEA POWERS', 'region', '#1d4ed8'],
+          [148, 24, 'OFFSHORE PACIFIC', 'tag', '#1d4ed8']
+        ]);
 
       } else if (id === '304') {
         if (s === 0) {
@@ -1437,6 +1644,11 @@
             const [bx, by, bz] = geoPt(lon, lat, MAP_Y + 0.22);
             addMapPin3D(bx, by, bz, 0xdc2626, 0.16);
           });
+          addWorldGeoLabels([
+            [-80, 3, 'Panama', 'tag'], [-10, 32, 'Gibraltar', 'tag'],
+            [33, 34, 'Suez', 'tag'], [45, 7, 'Bab el-Mandeb', 'tag'],
+            [102, -3, 'Malacca', 'tag'], [-40, 44, 'GLOBAL SEA LANES (SLOCs)', 'region', '#0369a1']
+          ], { skip: ['Egypt', 'Turkey', 'Saudi Arabia', 'Iran'] });
         } else {
           addMapPlate(13.4, 6.0, MAP_Y, 0xbfe4fa, 0.11);
           const atlSet = new Set(['826','372','250','724','620','380','300','792','818','504','012','788','434','840','124']);
@@ -1452,6 +1664,24 @@
               const [bx, by, bz] = geoPt(lon, lat, MAP_Y + 0.22, reg.proj);
               addMapPin3D(bx, by, bz, 0xdc2626, 0.16);
             });
+            addGeoText(-78, 40, 'USA', 'country', reg.proj);
+            addGeoText(-70, 52, 'Canada', 'country', reg.proj);
+            addGeoText(-2, 54, 'UK', 'country', reg.proj);
+            addGeoText(2, 47, 'France', 'country', reg.proj);
+            addGeoText(-4, 40.5, 'Spain', 'country', reg.proj);
+            addGeoText(-9, 39.5, 'Portugal', 'country', reg.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(12.5, 42.5, 'Italy', 'country', reg.proj);
+            addGeoText(22, 39.5, 'Greece', 'country', reg.proj);
+            addGeoText(34, 39, 'Turkey', 'country', reg.proj);
+            addGeoText(30, 27, 'Egypt', 'country', reg.proj);
+            addGeoText(-6, 32, 'Morocco', 'country', reg.proj);
+            addGeoText(3, 29, 'Algeria', 'country', reg.proj);
+            addGeoText(18, 28, 'Libya', 'country', reg.proj);
+            addGeoText(-38, 36, 'ATLANTIC OCEAN', 'water', reg.proj, MAP_Y + 0.25, { scale: 0.25 });
+            addGeoText(14, 34.5, 'Mediterranean Sea', 'water', reg.proj, MAP_Y + 0.24, { scale: 0.21 });
+            addGeoText(-5.5, 34.5, 'Gibraltar', 'tag', reg.proj);
+            addGeoText(14.5, 37.5, 'Malta Base', 'tag', reg.proj);
+            addGeoText(32.5, 32.5, 'Suez', 'tag', reg.proj);
           }
         }
 
@@ -1474,6 +1704,13 @@
           addFlowTube([geoPt(src[0], src[1], MAP_Y+0.24), geoPt(dst[0], dst[1], MAP_Y+0.3)], col, 0.048, 3, 0.25 * (0.5 + p));
           if (s === 1) addFlowTube([geoPt(dst[0], dst[1], MAP_Y+0.22), geoPt(src[0], src[1], MAP_Y+0.18)], 0x1e293b, 0.035, 2, 0.22);
         });
+        addWorldGeoLabels([
+          [-92, 24, 'PAN-AMERICA', 'region', '#1d4ed8'],
+          [12, 22, 'EURAFRICA', 'region', '#b91c1c'],
+          [66, 40, 'PAN-RUSSIA', 'region', '#b45309'],
+          [134, 10, 'GREATER EAST ASIA', 'region', '#15803d'],
+          ...(s === 1 ? [[-18, 48, 'INDUSTRIAL NORTH', 'tag'], [-18, -22, 'RESOURCE SOUTH', 'tag']] : [])
+        ], { noWaters: true, skip: ['Egypt', 'Saudi Arabia', 'Iran', 'Turkey', 'Kazakhstan'] });
 
       } else if (id === '306') {
         if (s === 0) {
@@ -1486,6 +1723,13 @@
           const [mx, , mz] = geoPt(43, 30);
           addEllipseLoop(mx, mz, 0.85, 0.55, MAP_Y + 0.24, 0xd97706, 0.048);
           addMapPin3D(mx, MAP_Y + 0.35, mz, 0xdc2626, 0.18);
+          addWorldGeoLabels([
+            [-78, 24, 'MARITIME REALM', 'region', '#0369a1'],
+            [86, 60, 'EURASIAN CONTINENTAL REALM', 'region', '#991b1b'],
+            [44, 31, 'SHATTERBELT', 'region', '#b45309'],
+            [79, 13, 'SOUTH ASIA (INDEP.)', 'tag', '#15803d'],
+            [18, -14, 'SUB-SAHARAN AFRICA', 'tag', '#0369a1']
+          ], { skip: ['Turkey', 'Iran', 'Saudi Arabia', 'Egypt', 'Kazakhstan'] });
         } else {
           addMapPlate(13.4, 6.0, MAP_Y, 0xd4ebfa, 0.11);
           const reg = getRegionalCache('306_contact', 44, 36, 4.6);
@@ -1506,6 +1750,25 @@
             const [sx, , sz] = geoPt(43, 32, MAP_Y + 0.22, reg.proj);
             addEllipseLoop(sx, sz, 1.15, 0.8, MAP_Y + 0.22, 0xdc2626, 0.05);
             addFlowTube([geoPt(10, 50, MAP_Y+0.25, reg.proj), geoPt(22, 50, MAP_Y+0.25, reg.proj), geoPt(45, 55, MAP_Y+0.25, reg.proj)], 0x16a34a, 0.048, 6, 0.25);
+            addGeoText(55, 57, 'Russia', 'country', reg.proj);
+            addGeoText(66, 48, 'Kazakhstan', 'country', reg.proj);
+            addGeoText(31, 49, 'Ukraine', 'country', reg.proj);
+            addGeoText(19, 52, 'Poland', 'country', reg.proj);
+            addGeoText(10, 51, 'Germany', 'country', reg.proj);
+            addGeoText(2, 47, 'France', 'country', reg.proj);
+            addGeoText(12, 43, 'Italy', 'country', reg.proj);
+            addGeoText(35, 39, 'Turkey', 'country', reg.proj);
+            addGeoText(53, 33, 'Iran', 'country', reg.proj);
+            addGeoText(43.5, 33, 'Iraq', 'country', reg.proj);
+            addGeoText(45, 24, 'Saudi Arabia', 'country', reg.proj);
+            addGeoText(30, 26, 'Egypt', 'country', reg.proj);
+            addGeoText(78, 22, 'India', 'country', reg.proj);
+            addGeoText(69, 30, 'Pakistan', 'country', reg.proj);
+            addGeoText(23, 46, 'GATEWAY EUROPE', 'region', reg.proj, MAP_Y + 0.44, { color: '#15803d' });
+            addGeoText(44, 28, 'MIDDLE EAST SHATTERBELT', 'region', reg.proj, MAP_Y + 0.44, { color: '#b45309' });
+            addGeoText(79, 15, 'SOUTH ASIA', 'region', reg.proj, MAP_Y + 0.42, { color: '#15803d' });
+            addGeoText(56, 61, 'EURASIAN REALM', 'region', reg.proj, MAP_Y + 0.44, { color: '#991b1b' });
+            addGeoText(4, 53, 'MARITIME EUROPE', 'region', reg.proj, MAP_Y + 0.42, { color: '#0369a1' });
           }
         }
 
@@ -1524,6 +1787,19 @@
             addEllipseLoop(ux, uz, 1.3 * sc, 1.0 * sc, MAP_Y + 0.2, 0xdc2626, 0.048);
             addEllipseLoop(ux, uz, 2.6 * sc, 1.85 * sc, MAP_Y + 0.17, 0x6366f1, 0.042);
             addMapPin3D(ux, MAP_Y + 0.34, uz, 0xdc2626, 0.18);
+            addGeoText(15.5, 62.0, 'SWEDEN (Core)', 'country', reg.proj, MAP_Y + 0.36, { color: '#7f1d1d' });
+            addGeoText(17.6, 59.3, 'Uppsala', 'tag', reg.proj, MAP_Y + 0.32, { scale: 0.18 });
+            addGeoText(9.5, 61.5, 'Norway', 'country', reg.proj);
+            addGeoText(26.0, 62.5, 'Finland', 'country', reg.proj);
+            addGeoText(9.8, 56.0, 'Denmark', 'country', reg.proj);
+            addGeoText(25.5, 58.8, 'Estonia', 'country', reg.proj, MAP_Y + 0.28, { scale: 0.19 });
+            addGeoText(25.0, 56.9, 'Latvia', 'country', reg.proj, MAP_Y + 0.28, { scale: 0.19 });
+            addGeoText(24.0, 55.2, 'Lithuania', 'country', reg.proj, MAP_Y + 0.28, { scale: 0.19 });
+            addGeoText(19.0, 52.8, 'Poland', 'country', reg.proj);
+            addGeoText(10.5, 53.0, 'Germany', 'country', reg.proj);
+            addGeoText(34.0, 60.0, 'Russia', 'country', reg.proj);
+            addGeoText(19.8, 57.5, 'Baltic Sea', 'water', reg.proj);
+            addGeoText(18.0, 65.2, 'NORTHERN EUROPE', 'region', reg.proj, MAP_Y + 0.44);
           }
         } else {
           // Real Whole-India 36-State Map: Core-to-Frontier Organic Amalgamation
@@ -1541,6 +1817,10 @@
             });
             const mp = india.items.find(x => x.st_nm === 'Madhya Pradesh');
             if (mp) addEllipseLoop(mp.cx, mp.cz, 1.2 + 1.8*p, 1.0 + 1.3*p, MAP_Y + 0.2, 0x6366f1, 0.045);
+            addIndiaStateLabels(india, false);
+            addMapText(-3.8, MAP_Y + 0.36, -1.9, 'INDIA (CORE-TO-FRONTIER)', 'region');
+            addMapText(-3.5, MAP_Y + 0.24, 1.4, 'Arabian Sea', 'water');
+            addMapText(2.8, MAP_Y + 0.24, 1.4, 'Bay of Bengal', 'water');
           }
         }
 
@@ -1548,13 +1828,21 @@
         addMapPlate(13.4, 6.0, MAP_Y, 0xd4ebfa, 0.11);
         if (s === 0) {
           const jp = getRegionalCache('308_jp', 138, 36.5, 13.5, new Set(['392']), [[-6.1,-2.6],[-0.4,2.6]], -3.3, 0);
-          if (jp) jp.items.forEach(({ unit }) => addCachedUnit(unit, 0.14, 0x4ade80, MAP_Y, 0.48));
+          if (jp) {
+            jp.items.forEach(({ unit }) => addCachedUnit(unit, 0.14, 0x4ade80, MAP_Y, 0.48));
+            addGeoText(138.5, 36.2, 'JAPAN', 'country', jp.proj, MAP_Y + 0.34, { color: '#14532d' });
+            addGeoText(142.8, 43.3, 'Hokkaido', 'state', jp.proj, MAP_Y + 0.27, { scale: 0.17 });
+            addGeoText(131.0, 32.8, 'Kyushu', 'state', jp.proj, MAP_Y + 0.27, { scale: 0.17 });
+          }
           addEllipseLoop(-3.3, 0.0, 1.85, 2.1, MAP_Y + 0.19, 0x15803d, 0.045);
+          addMapText(-3.3, MAP_Y + 0.44, -2.2, 'NATION-STATE (JAPAN)', 'region', { color: '#15803d', scale: 0.26 });
           // Right Half: Real Whole-India 36-State Multinational Civic Union Map
           const indiaR = getIndiaByStateCache('in_multi_r', [[0.4, -2.5], [5.8, 2.5]]);
           if (indiaR) {
             const pal = [0xf59e0b, 0x3b82f6, 0x10b981, 0x7c3aed, 0xef4444, 0x0ea5e9, 0xf97316, 0x14b8a6];
             indiaR.items.forEach((st, idx) => addCachedUnit(st.unit, 0.12, pal[idx % pal.length], MAP_Y, 0.45));
+            addIndiaStateLabels(indiaR, true);
+            addMapText(3.1, MAP_Y + 0.44, -2.2, 'MULTINATIONAL STATE (INDIA)', 'region', { color: '#1d4ed8', scale: 0.26 });
           }
         } else {
           const kdSet = new Set(['792','368','364','760','051','031','268','400','682']);
@@ -1567,6 +1855,15 @@
             const ov = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.04, 32), makePolMat(0xdc2626, { transparent: true, opacity: 0.55 }));
             ov.scale.set(1.25, 1, 0.72); ov.position.set(kx, MAP_Y + 0.14, kz); modelGroup.add(ov);
             addEllipseLoop(kx, kz, r * 1.25, r * 0.72, MAP_Y + 0.18, 0x991b1b, 0.052);
+            addGeoText(34.5, 39.2, 'Turkey', 'country', reg.proj);
+            addGeoText(38.0, 35.0, 'Syria', 'country', reg.proj);
+            addGeoText(43.5, 33.0, 'Iraq', 'country', reg.proj);
+            addGeoText(51.0, 34.5, 'Iran', 'country', reg.proj);
+            addGeoText(44.8, 40.3, 'Armenia', 'country', reg.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(47.8, 40.4, 'Azerbaijan', 'country', reg.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(43.5, 42.1, 'Georgia', 'country', reg.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(36.8, 31.4, 'Jordan', 'country', reg.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(43.2, 37.3, 'KURDISTAN (STATELESS NATION)', 'region', reg.proj, MAP_Y + 0.42, { color: '#7f1d1d' });
           }
         }
 
@@ -1578,12 +1875,21 @@
             na.items.forEach(({ iso, unit }) => addCachedUnit(unit, 0.10, iso === '124' ? 0x86efac : 0xfde68a, MAP_Y, 0.45));
             const pL = na.proj([-123, 49]), pR = na.proj([-95, 49]);
             if (pL && pR) addBorderLine3D([pL, pR], 0.25 + 0.25*p, 0x16a34a, MAP_Y + 0.1, 0.06);
+            addGeoText(-104, 57, 'CANADA', 'country', na.proj);
+            addGeoText(-100, 39, 'USA', 'country', na.proj);
+            addGeoText(-109, 49, '49th Parallel (Antecedent)', 'tag', na.proj, MAP_Y + 0.42, { color: '#15803d', scale: 0.21 });
           }
           const sa = getRegionalCache('309_sa', 78, 25, 6.5, new Set(['356','586','050','524','064','144']), [[0.3,-2.6],[6.1,2.6]], 3.2, 0);
           if (sa) {
             sa.items.forEach(({ iso, unit }) => addCachedUnit(unit, 0.11, iso === '356' ? 0x93c5fd : (iso === '586' || iso === '050' ? 0xfbbf24 : 0xe2d5be), MAP_Y, 0.48));
             const rad = [[68.5,24.0],[71.0,27.0],[74.6,31.6],[74.8,32.7]].map(c => sa.proj(c)).filter(Boolean);
             if (rad.length > 1) addBorderLine3D(rad, 0.25 + 0.25*p, 0x1d4ed8, MAP_Y + 0.11, 0.06);
+            addGeoText(79, 21.5, 'INDIA', 'country', sa.proj);
+            addGeoText(68.5, 29.5, 'Pakistan', 'country', sa.proj, MAP_Y + 0.30, { scale: 0.20 });
+            addGeoText(90.4, 24.0, 'Bangladesh', 'country', sa.proj, MAP_Y + 0.30, { scale: 0.18 });
+            addGeoText(84.2, 28.4, 'Nepal', 'country', sa.proj, MAP_Y + 0.30, { scale: 0.18 });
+            addGeoText(80.8, 7.8, 'Sri Lanka', 'country', sa.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(72.5, 27.5, 'Radcliffe Line (Subsequent)', 'tag', sa.proj, MAP_Y + 0.42, { color: '#1d4ed8', scale: 0.20 });
           }
         } else {
           const af = getRegionalCache('309_af', 18, 4, 3.6, null, [[-6.1,-2.6],[-0.3,2.6]], -3.2, 0);
@@ -1593,6 +1899,13 @@
             addEllipseLoop(cx, cz, 1.4, 0.85, MAP_Y + 0.15, 0xf59e0b, 0.045);
             const cutL = af.proj([6, 8]), cutR = af.proj([34, 8]);
             if (cutL && cutR) addBorderLine3D([cutL, cutR], 0.35 * (0.4 + 0.6*p), 0xdc2626, MAP_Y + 0.1, 0.065);
+            addGeoText(18, 24, 'AFRICA (SUPERIMPOSED)', 'region', af.proj, MAP_Y + 0.42, { scale: 0.24 });
+            addGeoText(8, 10, 'Nigeria', 'country', af.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(19, 15, 'Chad', 'country', af.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(30, 15, 'Sudan', 'country', af.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(23, -3, 'DR Congo', 'country', af.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(39, 9, 'Ethiopia', 'country', af.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(20, 6.5, 'Colonial Cut', 'tag', af.proj, MAP_Y + 0.36, { color: '#b91c1c', scale: 0.20 });
           }
           const de = getRegionalCache('309_de', 10.4, 51.2, 22, new Set(['276']), [[0.4,-2.6],[6.0,2.6]], 3.2, 0);
           if (de) {
@@ -1600,6 +1913,10 @@
             const wall = [[10.8,53.9],[10.9,52.4],[10.2,51.2],[12.1,50.3]].map(c => de.proj(c)).filter(Boolean);
             for (let i = 0; i < wall.length - 1; i++) addBorderLine3D([wall[i], wall[i+1]], 0.14, 0x64748b, MAP_Y + 0.12, 0.05);
             addFlowTube([geoPt(8.5, 51.5, MAP_Y+0.22, de.proj), geoPt(13.4, 52.5, MAP_Y+0.22, de.proj)], 0x16a34a, 0.045, 5, 0.28);
+            addGeoText(10.4, 54.6, 'GERMANY (RELIC BORDER)', 'region', de.proj, MAP_Y + 0.42, { color: '#334155', scale: 0.24 });
+            addGeoText(8.2, 50.6, 'West Germany', 'state', de.proj, MAP_Y + 0.30, { scale: 0.19 });
+            addGeoText(12.8, 51.7, 'East Germany', 'state', de.proj, MAP_Y + 0.30, { scale: 0.19 });
+            addGeoText(13.4, 52.8, 'Berlin Wall (Relic)', 'tag', de.proj, MAP_Y + 0.36, { scale: 0.19 });
           }
         }
 
@@ -1621,6 +1938,17 @@
               const [wx, , wz] = geoPt(74.6, 31.6, MAP_Y + 0.32, reg.proj);
               addMapPin3D(wx, MAP_Y + 0.35, wz, 0x16a34a, 0.18);
             }
+            addGeoText(78.2, 27.2, 'INDIA', 'country', reg.proj, MAP_Y + 0.34, { color: '#14532d' });
+            addGeoText(69.2, 30.2, 'PAKISTAN', 'country', reg.proj, MAP_Y + 0.34, { color: '#92400e' });
+            addGeoText(65.5, 33.5, 'Afghanistan', 'country', reg.proj);
+            addGeoText(81.5, 33.5, 'China', 'country', reg.proj);
+            addGeoText(75.5, 30.8, 'Punjab', 'state', reg.proj);
+            addGeoText(74.2, 26.8, 'Rajasthan', 'state', reg.proj);
+            addGeoText(75.2, 33.8, 'J&K', 'state', reg.proj);
+            addGeoText(77.5, 34.1, 'Ladakh', 'state', reg.proj);
+            addGeoText(71.8, 25.0, 'Gujarat', 'state', reg.proj);
+            addGeoText(74.5, 31.9, 'Wagah–Attari', 'tag', reg.proj, MAP_Y + 0.44);
+            addGeoText(71.5, 28.5, 'RADCLIFFE LINE', 'region', reg.proj, MAP_Y + 0.42, { color: '#1d4ed8', scale: 0.24 });
           }
         } else {
           addMapPlate(13.4, 6.0, MAP_Y, 0xf3ead8, 0.11);
@@ -1634,6 +1962,10 @@
               const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.25 + 0.3*p, 8), makePolMat(0xdc2626));
               pil.position.set(px, MAP_Y + 0.12 + (0.25 + 0.3*p)/2, pz); modelGroup.add(pil);
             });
+            addDistrictLabels(mz, null, 0.185);
+            addMapText(-3.4, MAP_Y + 0.42, -2.0, 'MIZORAM (INDIA)', 'region', { color: '#15803d' });
+            addMapText(3.6, MAP_Y + 0.34, 0.0, 'Myanmar Border (Demarcated)', 'tag', { color: '#b91c1c' });
+            addMapText(-3.8, MAP_Y + 0.32, 0.4, 'Bangladesh', 'country');
           }
         }
 
@@ -1652,6 +1984,14 @@
               const bPts = [[-70,1],[-70,-4],[-71,-9],[-69,-12]].map(c => reg.proj(c)).filter(Boolean);
               if (bPts.length > 1) addBorderLine3D(bPts, 0.3, 0xdc2626, MAP_Y + 0.11, 0.06);
             }
+            addGeoText(-54, -9, 'BRAZIL', 'country', reg.proj);
+            addGeoText(-75, -9, 'Peru', 'country', reg.proj);
+            addGeoText(-73, 4, 'Colombia', 'country', reg.proj);
+            addGeoText(-66, 7, 'Venezuela', 'country', reg.proj);
+            addGeoText(-64, -16, 'Bolivia', 'country', reg.proj);
+            addGeoText(-78.5, -1.5, 'Ecuador', 'country', reg.proj, MAP_Y + 0.29, { scale: 0.19 });
+            addGeoText(-59, 5, 'Guyana', 'country', reg.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(-65, -4, p > 0.68 ? 'LINEAR BOUNDARY' : 'AMAZON FRONTIER ZONE', 'region', reg.proj, MAP_Y + 0.44, { color: p > 0.68 ? '#b91c1c' : '#b45309' });
           }
         } else {
           addMapPlate(13.4, 6.0, MAP_Y, 0xf3ead8, 0.11);
@@ -1664,6 +2004,10 @@
             const m = mz.items.find(d => d.district === 'Mamit');
             if (c) addFlowTube([[c.cx, MAP_Y+0.22, c.cz], [c.cx + 2.2, MAP_Y+0.22, c.cz]], 0xd97706, 0.048, 3, 0.28);
             if (m && a) addFlowTube([[m.cx - 0.8, MAP_Y+0.22, m.cz], [a.cx, MAP_Y+0.22, a.cz]], 0x1d4ed8, 0.048, 3, 0.28);
+            addDistrictLabels(mz, null, 0.18);
+            addMapText(3.6, MAP_Y + 0.42, -0.5, 'OUTWARD FRONTIER → (Myanmar)', 'tag', { color: '#b45309' });
+            addMapText(-3.5, MAP_Y + 0.42, -0.5, '← INWARD BOUNDARY (Core)', 'tag', { color: '#1d4ed8' });
+            addMapText(0.0, MAP_Y + 0.44, -2.25, 'MIZORAM (INDIA)', 'region', { color: '#1e293b' });
           }
         }
 
@@ -1687,6 +2031,9 @@
             const mesh = new THREE.Mesh(g, makePolMat(col, { transparent: true, opacity: op }));
             mesh.position.y = MAP_Y; modelGroup.add(mesh);
           };
+          addDistrictLabels(tn, ['Chennai','Vellore','Salem','Coimbatore','Tiruchirappalli','Madurai','Thanjavur','Thoothukkudi','Kanyakumari'], 0.17);
+          addMapText(-3.8, MAP_Y + 0.42, -2.15, 'TAMIL NADU (INDIA)', 'region', { color: '#14532d', scale: 0.25 });
+          const [cRefX, , cRefZ] = geoPt(79.8, 11.2, MAP_Y + 0.28, tn.proj);
           if (s === 0) {
             makeBand(0.0, 0.85, 0x0284c7, 0.12, 0.82);
             makeBand(0.85, 1.55, 0x38bdf8, 0.09, 0.72);
@@ -1697,12 +2044,19 @@
             addContourLoop(cPts.map(([x, z]) => [x + 4.1, z]), MAP_Y + 0.10, 0xf59e0b, 0.038, false);
             const [chX, , chZ] = geoPt(80.3, 13.0, MAP_Y + 0.2, tn.proj);
             addFlowTube([[chX, MAP_Y+0.2, chZ + 0.8], [chX + 5.2 * p, MAP_Y+0.2, chZ + 0.8]], 0xfef08a, 0.045, 5, 0.24, true);
+            addMapText(cRefX + 0.42, MAP_Y + 0.34, cRefZ - 0.6, '12 nm Terr. Sea', 'tag', { color: '#0369a1', scale: 0.185 });
+            addMapText(cRefX + 1.20, MAP_Y + 0.34, cRefZ + 0.3, '24 nm Contig.', 'tag', { color: '#0369a1', scale: 0.185 });
+            addMapText(cRefX + 2.85, MAP_Y + 0.38, cRefZ - 0.1, '200 nm EEZ', 'region', { color: '#1e3a8a', scale: 0.25 });
+            addMapText(cRefX + 4.95, MAP_Y + 0.34, cRefZ + 0.5, 'HIGH SEAS (Bay of Bengal)', 'water', { scale: 0.22 });
           } else {
             makeBand(0.0, 3.8, 0xd97706, 0.07, 0.75);
             makeBand(3.8, 3.8 + 1.9*p, 0xf59e0b, 0.05, 0.65);
             const [chX, , chZ] = geoPt(80.3, 11.2, MAP_Y + 0.22, tn.proj);
             addMapPin3D(chX + 2.4 + 1.8*p, MAP_Y + 0.25, chZ, 0xdc2626, 0.2);
             addFlowTube([[chX, MAP_Y+0.18, chZ], [chX + 3.8 + 1.9*p, MAP_Y+0.18, chZ]], 0xfef08a, 0.045, 5, 0.24, true);
+            addMapText(cRefX + 1.9, MAP_Y + 0.36, cRefZ - 0.5, 'Continental Shelf (200 nm)', 'tag', { color: '#92400e', scale: 0.21 });
+            addMapText(cRefX + 4.3, MAP_Y + 0.36, cRefZ + 0.6, 'Extended Shelf (350 nm)', 'tag', { color: '#b45309', scale: 0.21 });
+            addMapText(cRefX + 5.2, MAP_Y + 0.28, -1.7, 'Bay of Bengal', 'water');
           }
         }
 
@@ -1719,6 +2073,8 @@
               const h = isA ? (0.14 + 0.06*p) : (isSw ? 0.11 : 0.09);
               addCachedUnit(d.unit, h, col, MAP_Y, 0.5);
             });
+            addDistrictLabels(tn, ['Chennai','Vellore','Krishnagiri','Salem','Erode','Nilgiris','Coimbatore','Tiruppur','Dindigul','Tiruchirappalli','Cuddalore','Thanjavur','Madurai','Ramanathapuram','Tirunelveli','Kanyakumari'], 0.175);
+            addMapText(-3.4, MAP_Y + 0.42, -2.1, 'TAMIL NADU (ELECTORAL DISTRICTS)', 'region', { color: '#1e293b', scale: 0.26 });
           }
         } else {
           const mz = getIndiaDistrictsCache('mz_gerry', f => f.properties.st_nm === 'Mizoram', [[-4.8, -2.5], [4.8, 2.5]]);
@@ -1730,6 +2086,9 @@
             });
             const snake = ['Kolasib','Aizawl','Serchhip','Hnahthial'].map(name => mz.items.find(d => d.district === name)).filter(Boolean);
             if (snake.length > 1) addFlowTube(snake.map(d => [d.cx, MAP_Y + 0.25, d.cz]), 0xf59e0b, 0.065, 6, 0.24, false);
+            addDistrictLabels(mz, null, 0.185);
+            addMapText(-3.3, MAP_Y + 0.42, -2.0, 'MIZORAM (GERRYMANDERING)', 'region', { color: '#991b1b', scale: 0.25 });
+            addMapText(2.8, MAP_Y + 0.36, -0.4, 'Packed Corridor', 'tag', { color: '#b45309' });
           }
         }
 
@@ -1744,6 +2103,19 @@
             [[-1.7,48.1],[4.8,45.7],[5.4,43.3],[-0.6,44.8],[7.7,48.6]].forEach(([lon, lat]) => {
               addFlowTube([[px, MAP_Y+0.32, pz], geoPt(lon, lat, MAP_Y+0.2, fr.proj)], 0xdc2626, 0.042, 3, 0.28);
             });
+            addGeoText(2.35, 49.4, 'PARIS (Central Hub)', 'tag', fr.proj, MAP_Y + 0.44, { color: '#991b1b' });
+            addGeoText(1.8, 46.7, 'FRANCE (UNITARY)', 'region', fr.proj, MAP_Y + 0.38, { scale: 0.26 });
+            addGeoText(-2.4, 48.1, 'Brittany', 'state', fr.proj);
+            addGeoText(4.8, 45.7, 'Lyon', 'state', fr.proj);
+            addGeoText(5.4, 43.3, 'Marseille', 'state', fr.proj);
+            addGeoText(-0.6, 44.8, 'Bordeaux', 'state', fr.proj);
+            addGeoText(7.4, 48.6, 'Alsace', 'state', fr.proj);
+            addGeoText(-2.8, 42.3, 'Spain', 'country', fr.proj);
+            addGeoText(9.5, 49.0, 'Germany', 'country', fr.proj);
+            addGeoText(9.2, 44.8, 'Italy', 'country', fr.proj);
+            addGeoText(8.0, 46.8, 'Switzerland', 'country', fr.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(4.5, 50.6, 'Belgium', 'country', fr.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(-1.2, 51.3, 'UK', 'country', fr.proj);
           }
         } else {
           // Real Whole-India 36-State Federal Union Map from india (1).geojson
@@ -1757,6 +2129,9 @@
               const st = india.items.find(x => x.st_nm === name);
               if (st) addFlowTube([[st.cx, MAP_Y+0.2, st.cz], [dx, MAP_Y+0.4, dz]], 0x16a34a, 0.04, 4, 0.25);
             });
+            addIndiaStateLabels(india, false);
+            addMapText(dx + 0.55, MAP_Y + 0.52, dz - 0.15, 'New Delhi (Union)', 'tag', { color: '#991b1b', scale: 0.20 });
+            addMapText(-3.9, MAP_Y + 0.42, -1.9, 'FEDERAL UNION OF INDIA', 'region', { color: '#1d4ed8', scale: 0.26 });
           }
         }
 
@@ -1778,7 +2153,11 @@
                 const per = tn.items.find(d => d.district === name);
                 if (per) addFlowTube([[per.cx, MAP_Y+0.2, per.cz], [ch.cx, MAP_Y+0.28, ch.cz]], 0xb45309, 0.04, 3, 0.26);
               });
+              addMapText(ch.cx + 0.85, MAP_Y + 0.42, ch.cz, 'CHENNAI CORE', 'tag', { color: '#991b1b', scale: 0.21 });
             }
+            addDistrictLabels(tn, ['Vellore','Salem','Coimbatore','Nilgiris','Tiruchirappalli','Madurai','Thanjavur','Ramanathapuram','Tirunelveli','Kanyakumari'], 0.175);
+            addMapText(-3.4, MAP_Y + 0.42, -2.0, 'TAMIL NADU (CORE–PERIPHERY)', 'region', { scale: 0.25 });
+            addMapText(3.2, MAP_Y + 0.24, 0.6, 'Bay of Bengal', 'water');
           }
         } else {
           const fr = getRegionalCache('314_fr', 2.4, 46.6, 22, new Set(['250','724','276','380','056','756','826']));
@@ -1790,6 +2169,15 @@
             [[-3.2,48.2],[1.4,43.6],[6.2,43.4],[7.5,48.5]].forEach(([lon, lat]) => {
               addFlowTube([[px, MAP_Y+0.26, pz], geoPt(lon, lat, MAP_Y+0.2, fr.proj)], 0x16a34a, 0.042, 3, 0.25);
             });
+            addGeoText(2.35, 49.2, 'PARIS CORE (Île-de-France)', 'tag', fr.proj, MAP_Y + 0.44, { color: '#991b1b' });
+            addGeoText(2.2, 46.2, 'FRANCE (Semi-Periphery)', 'state', fr.proj, MAP_Y + 0.30, { scale: 0.20 });
+            addGeoText(-3.1, 48.2, 'Brittany (Periphery)', 'state', fr.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(1.4, 43.7, 'Occitanie', 'state', fr.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(6.2, 43.6, 'Provence', 'state', fr.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(9.5, 49.0, 'Germany', 'country', fr.proj);
+            addGeoText(-2.8, 42.3, 'Spain', 'country', fr.proj);
+            addGeoText(9.2, 44.8, 'Italy', 'country', fr.proj);
+            addGeoText(-1.2, 51.3, 'UK', 'country', fr.proj);
           }
         }
 
@@ -1801,6 +2189,11 @@
           );
           addFlowTube([geoPt(-74, 38, MAP_Y+0.08), geoPt(-5, 36, MAP_Y+0.08), geoPt(76, 8, MAP_Y+0.08)], 0x0284c7, 0.045, 6, 0.25);
           addFlowTube([geoPt(-95, 42, MAP_Y+0.2), geoPt(0, 62, MAP_Y + 1.55 + 0.5*p), geoPt(82, 56, MAP_Y+0.2)], 0x7c3aed, 0.058, 7, 0.3, true);
+          addWorldGeoLabels([
+            [82, 65, 'LAND POWER (EURASIA)', 'region', '#991b1b'],
+            [-40, 26, 'SEA POWER (OCEANIC)', 'region', '#0369a1'],
+            [0, 68, 'POLAR AIR CORRIDOR', 'region', '#6d28d9']
+          ]);
         } else {
           const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.25, 3.3, 0.12, 48), makePolMat(0xd4ebfa));
           disc.position.y = MAP_Y - 0.06; modelGroup.add(disc);
@@ -1819,6 +2212,17 @@
           addEllipseLoop(1.15, 0, rAir, rAir, MAP_Y + 0.2, 0xb91c1c, 0.045);
           addMapPin3D(0, MAP_Y + 0.4, 0, 0xf59e0b, 0.2);
           addFlowTube([geoPt(-98, 45, MAP_Y+0.26, POLAR_PROJ), [0, MAP_Y+0.68, 0], geoPt(90, 55, MAP_Y+0.26, POLAR_PROJ)], 0x7c3aed, 0.045, 5, 0.3, true);
+          addGeoText(-100, 42, 'USA', 'country', POLAR_PROJ);
+          addGeoText(-102, 58, 'Canada', 'country', POLAR_PROJ);
+          addGeoText(-42, 72, 'Greenland', 'country', POLAR_PROJ, MAP_Y + 0.28, { scale: 0.19 });
+          addGeoText(-2, 54, 'UK', 'country', POLAR_PROJ, MAP_Y + 0.28, { scale: 0.19 });
+          addGeoText(12, 62, 'Norway', 'country', POLAR_PROJ, MAP_Y + 0.28, { scale: 0.19 });
+          addGeoText(90, 62, 'Russia', 'country', POLAR_PROJ);
+          addGeoText(105, 36, 'China', 'country', POLAR_PROJ);
+          addGeoText(139, 36, 'Japan', 'country', POLAR_PROJ, MAP_Y + 0.28, { scale: 0.19 });
+          addMapText(0, MAP_Y + 0.56, 0.0, 'ARCTIC AREA OF DECISION', 'region', { color: '#b45309', scale: 0.25 });
+          addMapText(-2.1, MAP_Y + 0.38, 1.5, 'N. AMERICA AIR SPHERE', 'tag', { color: '#1d4ed8', scale: 0.20 });
+          addMapText(2.1, MAP_Y + 0.38, -1.5, 'EURASIAN AIR SPHERE', 'tag', { color: '#b91c1c', scale: 0.20 });
         }
 
       } else if (id === '317') {
@@ -1830,6 +2234,12 @@
             reg.items.forEach(({ iso, unit }) => addCachedUnit(unit, iso === '496' ? 0.17 : 0.11, cols[iso] ?? 0xe2e8f0, MAP_Y, 0.45));
             addFlowTube([geoPt(104, 58, MAP_Y+0.25, reg.proj), geoPt(104, 49, MAP_Y+0.25, reg.proj)], 0xdc2626, 0.052, 3, 0.28);
             addFlowTube([geoPt(104, 34, MAP_Y+0.25, reg.proj), geoPt(104, 43, MAP_Y+0.25, reg.proj)], 0x2563eb, 0.052, 3, 0.28);
+            addGeoText(104, 59.5, 'RUSSIA (Power A)', 'region', reg.proj, MAP_Y + 0.40, { color: '#991b1b', scale: 0.26 });
+            addGeoText(104, 46.8, 'MONGOLIA (BUFFER)', 'region', reg.proj, MAP_Y + 0.44, { color: '#15803d', scale: 0.26 });
+            addGeoText(104, 32.5, 'CHINA (Power B)', 'region', reg.proj, MAP_Y + 0.40, { color: '#1d4ed8', scale: 0.26 });
+            addGeoText(74, 48, 'Kazakhstan', 'country', reg.proj);
+            addGeoText(127.5, 40.2, 'N. Korea', 'country', reg.proj, MAP_Y + 0.28, { scale: 0.19 });
+            addGeoText(128.0, 36.2, 'S. Korea', 'country', reg.proj, MAP_Y + 0.28, { scale: 0.19 });
           }
         } else {
           const reg = getRegionalCache('317_him', 86.0, 27.8, 16.5, new Set(['356','524','064','156','050']));
@@ -1838,6 +2248,17 @@
             reg.items.forEach(({ iso, unit }) => addCachedUnit(unit, (iso === '524' || iso === '064') ? 0.18 : 0.11, cols[iso] ?? 0xe2e8f0, MAP_Y, 0.48));
             addFlowTube([geoPt(85, 31.5, MAP_Y+0.26, reg.proj), geoPt(84.5, 28.6, MAP_Y+0.26, reg.proj)], 0xdc2626, 0.05, 3, 0.28*(0.5+p));
             addFlowTube([geoPt(84.5, 24.5, MAP_Y+0.26, reg.proj), geoPt(84.5, 27.6, MAP_Y+0.26, reg.proj)], 0x2563eb, 0.05, 3, 0.28*(0.5+p));
+            addGeoText(86.5, 31.6, 'CHINA (Tibet)', 'region', reg.proj, MAP_Y + 0.40, { color: '#991b1b', scale: 0.26 });
+            addGeoText(84.2, 28.3, 'NEPAL (Buffer)', 'region', reg.proj, MAP_Y + 0.44, { color: '#15803d', scale: 0.23 });
+            addGeoText(90.4, 27.4, 'BHUTAN (Buffer)', 'region', reg.proj, MAP_Y + 0.44, { color: '#15803d', scale: 0.22 });
+            addGeoText(83.0, 23.6, 'INDIA', 'region', reg.proj, MAP_Y + 0.40, { color: '#1d4ed8', scale: 0.26 });
+            addGeoText(90.4, 24.3, 'Bangladesh', 'country', reg.proj);
+            addGeoText(80.6, 26.8, 'Uttar Pradesh', 'state', reg.proj);
+            addGeoText(85.8, 25.6, 'Bihar', 'state', reg.proj);
+            addGeoText(88.5, 27.6, 'Sikkim', 'state', reg.proj, MAP_Y + 0.30, { scale: 0.18 });
+            addGeoText(87.6, 23.8, 'West Bengal', 'state', reg.proj);
+            addGeoText(93.0, 26.3, 'Assam', 'state', reg.proj);
+            addGeoText(94.5, 28.2, 'Arunachal Pradesh', 'state', reg.proj, MAP_Y + 0.30, { scale: 0.18 });
           }
         }
 
@@ -1853,6 +2274,19 @@
             addEllipseLoop(cx, cz, 1.55, 1.05, MAP_Y + 0.21, 0xdc2626, 0.048);
             addFlowTube([[-5.6, MAP_Y+0.28, 0], [cx - 0.5, MAP_Y+0.28, cz]], 0x1d4ed8, 0.052, 4, 0.28);
             addFlowTube([[5.6, MAP_Y+0.28, 0], [cx + 0.5, MAP_Y+0.28, cz]], 0xb91c1c, 0.052, 4, 0.28);
+            addGeoText(35, 39, 'Turkey', 'country', reg.proj);
+            addGeoText(54, 33, 'Iran', 'country', reg.proj);
+            addGeoText(43.5, 33.2, 'Iraq', 'country', reg.proj);
+            addGeoText(38.5, 35.2, 'Syria', 'country', reg.proj);
+            addGeoText(45, 24, 'Saudi Arabia', 'country', reg.proj);
+            addGeoText(30, 27, 'Egypt', 'country', reg.proj);
+            addGeoText(36.8, 31.2, 'Jordan', 'country', reg.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(48, 16, 'Yemen', 'country', reg.proj);
+            addGeoText(56.5, 21.5, 'Oman', 'country', reg.proj);
+            addGeoText(54.3, 24.3, 'UAE', 'country', reg.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(51.5, 27.0, 'Persian Gulf', 'water', reg.proj, MAP_Y + 0.24, { scale: 0.18 });
+            addGeoText(38.0, 21.0, 'Red Sea', 'water', reg.proj, MAP_Y + 0.24, { scale: 0.19 });
+            addGeoText(42, 36.8, 'MIDDLE EAST SHATTERBELT', 'region', reg.proj, MAP_Y + 0.44);
           }
         } else {
           const bkSet = new Set(['300','100','688','642','070','191','008','807','499','705','792','348','380']);
@@ -1863,6 +2297,20 @@
             addEllipseLoop(bx, bz, 1.45, 1.05, MAP_Y + 0.21, 0xdc2626, 0.048);
             addFlowTube([[-5.5, MAP_Y+0.28, -1.0], [bx, MAP_Y+0.28, bz]], 0x1d4ed8, 0.048, 4, 0.28);
             addFlowTube([[5.5, MAP_Y+0.28, -1.2], [bx, MAP_Y+0.28, bz]], 0xb91c1c, 0.048, 4, 0.28);
+            addGeoText(22.5, 39.2, 'Greece', 'country', reg.proj);
+            addGeoText(25.2, 42.7, 'Bulgaria', 'country', reg.proj);
+            addGeoText(25.0, 45.8, 'Romania', 'country', reg.proj);
+            addGeoText(20.8, 44.2, 'Serbia', 'country', reg.proj);
+            addGeoText(17.8, 44.0, 'Bosnia', 'country', reg.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(16.0, 45.4, 'Croatia', 'country', reg.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(20.0, 41.2, 'Albania', 'country', reg.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(21.7, 41.6, 'N. Mac.', 'country', reg.proj, MAP_Y + 0.28, { scale: 0.17 });
+            addGeoText(19.5, 47.0, 'Hungary', 'country', reg.proj);
+            addGeoText(13.5, 42.8, 'Italy', 'country', reg.proj);
+            addGeoText(29.0, 40.5, 'Turkey', 'country', reg.proj);
+            addGeoText(16.5, 41.8, 'Adriatic Sea', 'water', reg.proj, MAP_Y + 0.24, { scale: 0.19 });
+            addGeoText(25.0, 38.5, 'Aegean Sea', 'water', reg.proj, MAP_Y + 0.24, { scale: 0.19 });
+            addGeoText(21.5, 44.9, 'BALKANS SHATTERBELT', 'region', reg.proj, MAP_Y + 0.44);
           }
         }
 
@@ -1878,6 +2326,13 @@
               addBorderLine3D([dmzL, dmzR], 0.22 + 0.3 * p, 0xf59e0b, MAP_Y + 0.14, 0.065);
               addMapPin3D((dmzL[0]+dmzR[0])/2, MAP_Y + 0.48, (dmzL[1]+dmzR[1])/2, 0xdc2626, 0.17);
             }
+            addGeoText(127.0, 40.2, 'NORTH KOREA', 'region', reg.proj, MAP_Y + 0.40, { color: '#991b1b', scale: 0.25 });
+            addGeoText(127.8, 36.2, 'SOUTH KOREA', 'region', reg.proj, MAP_Y + 0.40, { color: '#1d4ed8', scale: 0.25 });
+            addGeoText(127.3, 38.2, '38th Parallel DMZ', 'tag', reg.proj, MAP_Y + 0.50, { color: '#b45309' });
+            addGeoText(120.8, 39.2, 'China', 'country', reg.proj);
+            addGeoText(133.2, 35.4, 'Japan', 'country', reg.proj);
+            addGeoText(123.5, 36.5, 'Yellow Sea', 'water', reg.proj);
+            addGeoText(131.5, 38.8, 'East Sea / Sea of Japan', 'water', reg.proj, MAP_Y + 0.24, { scale: 0.20 });
           }
         } else {
           addMapPlate(13.4, 6.0, MAP_Y, 0xf3ead8, 0.11);
@@ -1893,7 +2348,10 @@
               addEllipseLoop(aiz.cx, aiz.cz, 0.95, 0.85, MAP_Y + 0.2, 0x15803d, 0.045);
               addEllipseLoop(aiz.cx, aiz.cz, 0.48, 0.42, MAP_Y + 0.23, 0xd97706, 0.042);
               addMapPin3D(aiz.cx, MAP_Y + 0.35, aiz.cz, 0xdc2626, 0.16);
+              addMapText(aiz.cx + 1.45, MAP_Y + 0.42, aiz.cz - 0.65, 'Aizawl District → Ward → Core', 'tag', { color: '#15803d', scale: 0.20 });
             }
+            addDistrictLabels(mz, ['Kolasib','Mamit','Champhai','Serchhip','Lunglei','Lawngtlai','Saiha'], 0.18);
+            addMapText(-3.4, MAP_Y + 0.42, -2.1, 'MIZORAM (NESTED SCALES)', 'region', { color: '#1d4ed8', scale: 0.25 });
           }
         }
 
@@ -1910,6 +2368,15 @@
               geoPt(95.5, 6.0, MAP_Y+0.08, reg.proj), geoPt(99.5, 3.8, MAP_Y+0.08, reg.proj),
               geoPt(101.3, 2.5, MAP_Y+0.08, reg.proj), geoPt(103.8, 1.2, MAP_Y+0.08, reg.proj), geoPt(107.0, 2.8, MAP_Y+0.08, reg.proj)
             ], 0x0284c7, 0.052, 8, 0.25 * (0.4 + p), true);
+            addGeoText(102.2, 4.4, 'MALAYSIA', 'country', reg.proj);
+            addGeoText(113.5, 2.2, 'Borneo (Malaysia/Indonesia)', 'state', reg.proj, MAP_Y + 0.28, { scale: 0.18 });
+            addGeoText(100.4, -0.5, 'INDONESIA (Sumatra)', 'country', reg.proj);
+            addGeoText(100.3, 8.2, 'Thailand', 'country', reg.proj);
+            addGeoText(103.9, 1.35, 'Singapore', 'tag', reg.proj, MAP_Y + 0.34, { scale: 0.19 });
+            addGeoText(100.8, 3.0, 'STRAIT OF MALACCA', 'region', reg.proj, MAP_Y + 0.44, { color: '#b91c1c', scale: 0.25 });
+            addGeoText(95.0, 6.2, 'Andaman Sea', 'water', reg.proj);
+            addGeoText(107.5, 4.5, 'South China Sea', 'water', reg.proj);
+            addGeoText(95.0, -2.5, 'Indian Ocean', 'water', reg.proj);
           }
         } else {
           const reg = getRegionalCache('320_ll', 86.5, 24.5, 16.5, new Set(['524','064','356','050','156']));
@@ -1919,6 +2386,16 @@
             const [px, , pz] = geoPt(88.3, 22.0, MAP_Y + 0.28, reg.proj);
             addMapPin3D(px, MAP_Y + 0.3, pz, 0xdc2626, 0.18);
             addFlowTube([geoPt(85.3, 27.7, MAP_Y+0.24, reg.proj), geoPt(87.0, 24.8, MAP_Y+0.2, reg.proj), geoPt(88.3, 22.0, MAP_Y+0.16, reg.proj), geoPt(89.2, 18.2, MAP_Y+0.09, reg.proj)], 0x1d4ed8, 0.05, 6, 0.25*(0.5+p), true);
+            addGeoText(84.2, 28.3, 'NEPAL (Landlocked)', 'region', reg.proj, MAP_Y + 0.44, { color: '#b45309', scale: 0.23 });
+            addGeoText(90.4, 27.4, 'BHUTAN (Landlocked)', 'region', reg.proj, MAP_Y + 0.44, { color: '#b45309', scale: 0.22 });
+            addGeoText(82.0, 22.8, 'INDIA (Littoral Transit)', 'country', reg.proj, MAP_Y + 0.34, { color: '#14532d' });
+            addGeoText(90.4, 24.1, 'Bangladesh', 'country', reg.proj);
+            addGeoText(87.5, 30.2, 'China (Tibet)', 'country', reg.proj);
+            addGeoText(85.6, 25.6, 'Bihar', 'state', reg.proj);
+            addGeoText(87.4, 23.6, 'West Bengal', 'state', reg.proj);
+            addGeoText(84.8, 20.8, 'Odisha', 'state', reg.proj);
+            addGeoText(88.3, 22.3, 'Kolkata Port', 'tag', reg.proj, MAP_Y + 0.42, { color: '#b91c1c' });
+            addGeoText(88.5, 19.2, 'Bay of Bengal', 'water', reg.proj);
           }
         }
       }
@@ -2022,11 +2499,19 @@
       while (g.children.length) {
         const c = g.children[0];
         g.remove(c);
-        if (c.geometry) c.geometry.dispose();
+        if (c.geometry && !c.isSprite) c.geometry.dispose();
         if (c.material) {
           if (Array.isArray(c.material)) c.material.forEach(m => m.dispose());
           else c.material.dispose();
         }
+      }
+    }
+
+    function clearMapText() {
+      while (mapTextGroup.children.length) {
+        const c = mapTextGroup.children[0];
+        mapTextGroup.remove(c);
+        if (c.material) c.material.dispose();
       }
     }
 
@@ -2162,6 +2647,7 @@
       const topic = TOPICS[currentTopicIdx];
       clearGroup(modelGroup);
       clearGroup(processActorsGroup);
+      clearMapText();
       buildPolScene(topic, currentSubIdx, sliderVal);
       applyWireframe();
     }
