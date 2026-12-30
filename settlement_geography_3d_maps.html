@@ -933,17 +933,32 @@
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
     container.insertBefore(renderer.domElement, container.firstChild);
 
-    // Lighting
-    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
-    const sunLight = new THREE.DirectionalLight(0xfff7e6, 0.92);
-    sunLight.position.set(12, 18, 14);
+    // Studio Isometric Diorama Lighting (warm sun + sky/earth hemisphere + cool rim)
+    scene.add(new THREE.HemisphereLight(0xfffdf5, 0x8b6f4e, 0.72));
+    const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.12);
+    sunLight.position.set(11, 19, 13);
     sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 48;
+    sunLight.shadow.camera.left = -10.5;
+    sunLight.shadow.camera.right = 10.5;
+    sunLight.shadow.camera.top = 9.5;
+    sunLight.shadow.camera.bottom = -9.5;
+    sunLight.shadow.bias = -0.0006;
     scene.add(sunLight);
-    const fillLight = new THREE.DirectionalLight(0x90caf9, 0.42);
-    fillLight.position.set(-12, 8, -10);
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.42);
+    fillLight.position.set(-13, 9, -11);
     scene.add(fillLight);
+    const rimLight = new THREE.DirectionalLight(0xfde68a, 0.25);
+    rimLight.position.set(0, 6, -15);
+    scene.add(rimLight);
 
     // Ground grid (subtle warm grid matching Unit 1 & 2)
     const gridHelper = new THREE.GridHelper(24, 24, 0xcabca6, 0xe3d8c6);
@@ -972,44 +987,578 @@
 
     
     // =========================================================================
-    // 17 DEDICATED ANIMATED 3D SETTLEMENT GEOGRAPHY BUILDERS (34 VIEWS)
+    // 17 DETAILED ISOMETRIC LOW-POLY DIORAMA 3D BUILDERS (34 VIEWS · 216-232)
     // =========================================================================
-    function makeSettleMat(color, opts={}) {
-      return new THREE.MeshStandardMaterial({
-        color, roughness: opts.roughness ?? 0.52, metalness: opts.metalness ?? 0.08,
-        transparent: !!opts.transparent, opacity: opts.opacity ?? 1, side: opts.double ? THREE.DoubleSide : THREE.FrontSide
+    const SETTLE_MAT_CACHE = new Map();
+    const SETTLE_GEO_CACHE = new Map();
+    const SHARED_GEO_SET = new Set();
+
+    function getGeo(key, factory) {
+      if (!SETTLE_GEO_CACHE.has(key)) { const g = factory(); SETTLE_GEO_CACHE.set(key, g); SHARED_GEO_SET.add(g); }
+      return SETTLE_GEO_CACHE.get(key);
+    }
+
+    function makeSettleMat(color, opts = {}) {
+      const key = `${color}|${opts.roughness ?? 0.62}|${opts.metalness ?? 0.06}|${!!opts.transparent}|${opts.opacity ?? 1}|${!!opts.double}|${opts.flat !== false}|${opts.emissive ?? 0}`;
+      if (SETTLE_MAT_CACHE.has(key)) return SETTLE_MAT_CACHE.get(key);
+      const mat = new THREE.MeshStandardMaterial({
+        color,
+        roughness: opts.roughness ?? 0.62,
+        metalness: opts.metalness ?? 0.06,
+        transparent: !!opts.transparent,
+        opacity: opts.opacity ?? 1,
+        flatShading: opts.flat !== false,
+        emissive: opts.emissive ?? 0x000000,
+        emissiveIntensity: opts.emissive ? (opts.emissiveIntensity ?? 0.45) : 0,
+        side: opts.double ? THREE.DoubleSide : THREE.FrontSide
+      });
+      mat.userData.shared = true;
+      SETTLE_MAT_CACHE.set(key, mat);
+      return mat;
+    }
+
+    function makeMesh(geom, mat, cast = true, recv = true) {
+      const m = new THREE.Mesh(geom, mat);
+      m.castShadow = cast;
+      m.receiveShadow = recv;
+      return m;
+    }
+
+    // Shared gabled-roof prism geometry (unit width=1, height=1, depth=1 along Z)
+    function getGablePrismGeo() {
+      return getGeo('gablePrism', () => {
+        const sh = new THREE.Shape();
+        sh.moveTo(-0.5, 0);
+        sh.lineTo(0.5, 0);
+        sh.lineTo(0, 1);
+        sh.closePath();
+        const g = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false });
+        g.translate(0, 0, -0.5);
+        g.computeVertexNormals();
+        return g;
       });
     }
 
-    function addBaseSlab(w=13, h=0.6, d=6.2, y=-2.3, col=0xd9ead3) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), makeSettleMat(col, { roughness: 0.85 }));
-      m.position.y = y; modelGroup.add(m); return m;
-    }
-
-    function addHouse(x, y, z, s=1, wallCol=0xfef3c7, roofCol=0xb45309) {
+    // Layered Cut-Away Isometric Diorama Plinth (soil strata + stone rim + lush grass top)
+    function addBaseSlab(w = 13.4, h = 0.72, d = 6.2, y = -2.36, topCol = 0x8fb359, opts = {}) {
       const g = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.55*s, 0.42*s, 0.45*s), makeSettleMat(wallCol));
-      body.position.y = 0.21*s; g.add(body);
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.44*s, 0.34*s, 4), makeSettleMat(roofCol));
-      roof.position.y = 0.58*s; roof.rotation.y = Math.PI / 4; g.add(roof);
-      g.position.set(x, y, z); modelGroup.add(g); return g;
+      const topY = y + h / 2;
+      const soilCol = opts.soilCol ?? 0x5c4033;
+      const subCol  = opts.subCol  ?? 0x85634b;
+      const soilH = h * 0.56, subH = h * 0.24, grassH = h * 0.20;
+
+      const mSoil = makeMesh(new THREE.BoxGeometry(w, soilH, d), makeSettleMat(soilCol, { roughness: 0.92 }), false, true);
+      mSoil.position.y = y - h / 2 + soilH / 2;
+      g.add(mSoil);
+
+      const mSub = makeMesh(new THREE.BoxGeometry(w + 0.04, subH, d + 0.04), makeSettleMat(subCol, { roughness: 0.88 }), false, true);
+      mSub.position.y = y - h / 2 + soilH + subH / 2;
+      g.add(mSub);
+
+      const mTop = makeMesh(new THREE.BoxGeometry(w + 0.08, grassH, d + 0.08), makeSettleMat(topCol, { roughness: 0.82 }), false, true);
+      mTop.position.y = topY - grassH / 2;
+      g.add(mTop);
+
+      // Decorative faceted edge rocks along the diorama cut rim
+      if (opts.edgeRocks !== false) {
+        const rockGeo = getGeo('rimRock', () => new THREE.DodecahedronGeometry(0.22, 0));
+        const rMat1 = makeSettleMat(0x78716c, { roughness: 0.88 });
+        const rMat2 = makeSettleMat(0xa8a29e, { roughness: 0.88 });
+        const step = 2.6;
+        for (let x = -w / 2 + 0.9; x <= w / 2 - 0.9; x += step) {
+          const r1 = makeMesh(rockGeo, (Math.abs(Math.round(x)) % 2 === 0) ? rMat1 : rMat2, true, true);
+          r1.scale.set(1.2, 0.55, 0.75);
+          r1.position.set(x, topY - 0.14, d / 2 + 0.02);
+          r1.rotation.set(0.3, x * 0.7, 0.2);
+          g.add(r1);
+        }
+      }
+      modelGroup.add(g);
+      return g;
     }
 
-    function addTower(x, y, z, w, h, d, col=0x2563eb) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), makeSettleMat(col, { roughness: 0.35, metalness: 0.22 }));
-      m.position.set(x, y + h/2, z); modelGroup.add(m); return m;
+    // Faceted Low-Poly Craggy Mountain / Cliff Cluster (inspired by rural diorama reference)
+    function addRockCliff(x, y, z, radius = 1.6, height = 2.1, opts = {}) {
+      const g = new THREE.Group();
+      const baseCol = opts.rockCol ?? 0x736c66;
+      const liteCol = opts.liteCol ?? 0x9c9288;
+      const capCol  = opts.capCol  ?? 0x9bc45d;
+      const mDark = makeSettleMat(baseCol, { roughness: 0.88 });
+      const mLite = makeSettleMat(liteCol, { roughness: 0.85 });
+      const mCap  = makeSettleMat(capCol,  { roughness: 0.82 });
+
+      // Central faceted crag
+      const mainGeo = getGeo('crag6', () => new THREE.CylinderGeometry(0.58, 1.0, 1.0, 6));
+      const main = makeMesh(mainGeo, mDark, true, true);
+      main.scale.set(radius, height, radius * 0.92);
+      main.position.y = height / 2;
+      g.add(main);
+
+      // Stepped shoulder buttresses
+      const subOffsets = [
+        [-0.55, 0.45, 0.35, 0.58, 0.68],
+        [ 0.58, 0.35, 0.28, 0.52, 0.56],
+        [ 0.12, 0.52,-0.52, 0.62, 0.74],
+        [-0.42, 0.24,-0.45, 0.46, 0.44]
+      ];
+      subOffsets.forEach(([ox, oy, oz, sr, sh], idx) => {
+        const blk = makeMesh(mainGeo, idx % 2 === 0 ? mLite : mDark, true, true);
+        blk.scale.set(radius * sr, height * sh, radius * sr * 0.9);
+        blk.position.set(ox * radius, (height * sh) / 2, oz * radius);
+        blk.rotation.y = idx * 0.9;
+        g.add(blk);
+      });
+
+      // Grassy plateau crown + optional summit pines
+      if (opts.grassCap !== false) {
+        const cap = makeMesh(getGeo('cap6', () => new THREE.CylinderGeometry(0.55, 0.64, 0.16, 6)), mCap, true, true);
+        cap.scale.set(radius, 1, radius * 0.92);
+        cap.position.y = height + 0.04;
+        g.add(cap);
+      }
+
+      g.position.set(x, y, z);
+      modelGroup.add(g);
+      return g;
     }
 
-    function addTree(x, y, z, s=1) {
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06*s, 0.08*s, 0.32*s, 6), makeSettleMat(0x78350f));
-      trunk.position.set(x, y + 0.16*s, z); modelGroup.add(trunk);
-      const crown = new THREE.Mesh(new THREE.ConeGeometry(0.26*s, 0.56*s, 7), makeSettleMat(0x15803d));
-      crown.position.set(x, y + 0.52*s, z); modelGroup.add(crown);
+    // Layered Evergreen Pine Tree (3-4 stacked flat-shaded tiers, grading dark->sunlit)
+    function addPineTree(x, y, z, s = 1.0) {
+      const g = new THREE.Group();
+      const trunk = makeMesh(getGeo('pTrunk', () => new THREE.CylinderGeometry(0.05, 0.085, 0.36, 6)), makeSettleMat(0x5c3a21), true, true);
+      trunk.position.y = 0.18;
+      g.add(trunk);
+      const tiers = [
+        [0.34, 0.44, 0.40, 0x264e36],
+        [0.27, 0.40, 0.64, 0x356943],
+        [0.20, 0.36, 0.86, 0x4e8c4a],
+        [0.12, 0.28, 1.06, 0x7ab855]
+      ];
+      tiers.forEach(([r, h, ty, col], idx) => {
+        const c = makeMesh(getGeo(`pTier${idx}`, () => new THREE.ConeGeometry(r, h, 7)), makeSettleMat(col, { roughness: 0.78 }), true, true);
+        c.position.y = ty;
+        c.rotation.y = idx * 0.55;
+        g.add(c);
+      });
+      g.scale.setScalar(s);
+      g.position.set(x, y, z);
+      modelGroup.add(g);
+      return g;
     }
 
-    function addFlowTube(pts, color=0x2563eb, radius=0.08, count=6, speed=0.25) {
+    // Faceted Low-Poly Deciduous Tree (inspired by urban diorama reference)
+    function addDeciduousTree(x, y, z, s = 1.0, col = 0x6ea832) {
+      const g = new THREE.Group();
+      const trunk = makeMesh(getGeo('dTrunk', () => new THREE.CylinderGeometry(0.045, 0.075, 0.38, 6)), makeSettleMat(0x6b4423), true, true);
+      trunk.position.y = 0.19;
+      g.add(trunk);
+      const crown = makeMesh(getGeo('dCrown', () => new THREE.DodecahedronGeometry(0.30, 0)), makeSettleMat(col, { roughness: 0.75 }), true, true);
+      crown.scale.set(0.92, 1.28, 0.92);
+      crown.position.y = 0.62;
+      crown.rotation.y = (x + z) * 0.9;
+      g.add(crown);
+      g.scale.setScalar(s);
+      g.position.set(x, y, z);
+      modelGroup.add(g);
+      return g;
+    }
+
+    // Detailed Rural Gabled Cottage (foundation, porch, timber walls, gabled roof overhang, chimney, glowing windows, door)
+    function addCottage(x, y, z, opts = {}) {
+      const s = opts.s ?? 1.0;
+      const wallCol = opts.wallCol ?? 0xf3e5d0;
+      const roofCol = opts.roofCol ?? 0xd94e2a;
+      const trimCol = opts.trimCol ?? 0x4b3621;
+      const g = new THREE.Group();
+
+      // Stone foundation plinth
+      const found = makeMesh(getGeo('cFound', () => new THREE.BoxGeometry(0.86, 0.12, 0.76)), makeSettleMat(0x78716c), true, true);
+      found.position.y = 0.06;
+      g.add(found);
+
+      // Main house walls
+      const body = makeMesh(getGeo('cBody', () => new THREE.BoxGeometry(0.76, 0.46, 0.62)), makeSettleMat(wallCol, { roughness: 0.72 }), true, true);
+      body.position.y = 0.35;
+      g.add(body);
+
+      // Gable end wall triangle
+      const gableFill = makeMesh(getGablePrismGeo(), makeSettleMat(wallCol, { roughness: 0.72 }), true, true);
+      gableFill.scale.set(0.74, 0.34, 0.60);
+      gableFill.position.y = 0.58;
+      g.add(gableFill);
+
+      // Overhanging pitched roof slabs (2 crisp angled planes + ridge beam)
+      const roofMat = makeSettleMat(roofCol, { roughness: 0.58 });
+      const slopeLen = 0.54, slopeAng = 0.74;
+      const rL = makeMesh(getGeo('cRoofP', () => new THREE.BoxGeometry(slopeLen, 0.065, 0.74)), roofMat, true, true);
+      rL.position.set(-0.21, 0.75, 0); rL.rotation.z = slopeAng; g.add(rL);
+      const rR = makeMesh(getGeo('cRoofP', () => new THREE.BoxGeometry(slopeLen, 0.065, 0.74)), roofMat, true, true);
+      rR.position.set( 0.21, 0.75, 0); rR.rotation.z = -slopeAng; g.add(rR);
+      const ridge = makeMesh(getGeo('cRidge', () => new THREE.BoxGeometry(0.08, 0.07, 0.76)), makeSettleMat(trimCol), true, true);
+      ridge.position.set(0, 0.94, 0); g.add(ridge);
+
+      // Chimney + optional rising smoke
+      const chim = makeMesh(getGeo('cChim', () => new THREE.BoxGeometry(0.11, 0.28, 0.11)), makeSettleMat(0x9ca3af), true, true);
+      chim.position.set(0.16, 0.92, -0.14); g.add(chim);
+
+      // Front door & glowing warm windows
+      const door = makeMesh(getGeo('cDoor', () => new THREE.BoxGeometry(0.15, 0.28, 0.04)), makeSettleMat(trimCol), false, true);
+      door.position.set(-0.14, 0.26, 0.31); g.add(door);
+
+      const winMat = makeSettleMat(0xfffbeb, { emissive: 0xfbbf24, emissiveIntensity: 0.55, roughness: 0.2 });
+      const winGeo = getGeo('cWin', () => new THREE.BoxGeometry(0.14, 0.14, 0.04));
+      [[0.15, 0.36, 0.31], [-0.15, 0.36, -0.31], [0.15, 0.36, -0.31]].forEach(([wx, wy, wz]) => {
+        const w = makeMesh(winGeo, winMat, false, false);
+        w.position.set(wx, wy, wz); g.add(w);
+      });
+
+      // Wooden front porch deck & fence rail
+      if (opts.porch !== false) {
+        const deck = makeMesh(getGeo('cDeck', () => new THREE.BoxGeometry(0.76, 0.06, 0.20)), makeSettleMat(0x8d5b34), true, true);
+        deck.position.set(0, 0.12, 0.39); g.add(deck);
+        const rail = makeMesh(getGeo('cRail', () => new THREE.BoxGeometry(0.74, 0.04, 0.03)), makeSettleMat(trimCol), true, false);
+        rail.position.set(0, 0.24, 0.47); g.add(rail);
+      }
+
+      if (opts.smoke) {
+        for (let i = 0; i < 2; i++) {
+          const puff = new THREE.Mesh(
+            getGeo('smoke', () => new THREE.DodecahedronGeometry(0.085, 0)),
+            makeSettleMat(0xf8fafc, { transparent: true, opacity: 0.65 })
+          );
+          puff.userData = { smokeOrigin: new THREE.Vector3(x + 0.16 * s, y + 1.08 * s, z - 0.14 * s), phase: i * 0.5, scale: s };
+          processActorsGroup.add(puff);
+        }
+      }
+
+      g.scale.setScalar(s);
+      g.rotation.y = opts.rotY ?? 0;
+      g.position.set(x, y, z);
+      modelGroup.add(g);
+      return g;
+    }
+
+    // Legacy compatibility wrapper for concise calls
+    function addHouse(x, y, z, s = 1, wallCol = 0xfef3c7, roofCol = 0xd94e2a, rotY = 0) {
+      return addCottage(x, y, z, { s, wallCol, roofCol, rotY, porch: s >= 0.65 });
+    }
+
+    // Detailed Urban Corner Shop with Striped Awning & Dormers (inspired by urban diorama reference)
+    function addShopBuilding(x, y, z, opts = {}) {
+      const s = opts.s ?? 1.0;
+      const wallCol = opts.wallCol ?? 0xf59e0b;
+      const roofCol = opts.roofCol ?? 0x2563eb;
+      const g = new THREE.Group();
+
+      const plinth = makeMesh(new THREE.BoxGeometry(1.32, 0.10, 1.08), makeSettleMat(0xd6d3d1), true, true);
+      plinth.position.y = 0.05; g.add(plinth);
+
+      const body = makeMesh(new THREE.BoxGeometry(1.18, 0.72, 0.92), makeSettleMat(wallCol, { roughness: 0.62 }), true, true);
+      body.position.y = 0.46; g.add(body);
+
+      // Pitched mansard / gabled roof
+      const gable = makeMesh(getGablePrismGeo(), makeSettleMat(roofCol, { roughness: 0.55 }), true, true);
+      gable.scale.set(1.24, 0.38, 0.98);
+      gable.position.y = 0.82; g.add(gable);
+
+      // Striped storefront awning slats
+      const awningCols = [0xffffff, roofCol];
+      for (let i = 0; i < 6; i++) {
+        const slat = makeMesh(new THREE.BoxGeometry(0.18, 0.04, 0.28), makeSettleMat(awningCols[i % 2]), true, true);
+        slat.position.set(-0.45 + i * 0.18, 0.44, 0.55);
+        slat.rotation.x = 0.35;
+        g.add(slat);
+      }
+
+      // Signboard
+      const sign = makeMesh(new THREE.BoxGeometry(0.76, 0.16, 0.05), makeSettleMat(0x9a3412), true, false);
+      sign.position.set(0, 0.76, 0.48); g.add(sign);
+
+      // Shop windows
+      const winMat = makeSettleMat(0xbae6fd, { roughness: 0.2, metalness: 0.25 });
+      [-0.34, 0.0, 0.34].forEach(wx => {
+        const w = makeMesh(new THREE.BoxGeometry(0.22, 0.24, 0.04), winMat, false, false);
+        w.position.set(wx, 0.28, 0.465); g.add(w);
+        const w2 = makeMesh(new THREE.BoxGeometry(0.18, 0.18, 0.04), winMat, false, false);
+        w2.position.set(wx, 0.60, 0.465); g.add(w2);
+      });
+
+      g.scale.setScalar(s);
+      g.rotation.y = opts.rotY ?? 0;
+      g.position.set(x, y, z);
+      modelGroup.add(g);
+      return g;
+    }
+
+    // Detailed Multi-Storey Urban Apartment / Office Tower (cornices, windows, balconies, rooftop HVAC/dish)
+    function addTower(x, y, z, w = 1.0, h = 2.0, d = 1.0, col = 0x2563eb, opts = {}) {
+      const g = new THREE.Group();
+      const style = opts.style || (h > 2.2 ? 'glass' : 'midrise');
+      const baseH = Math.min(0.32, h * 0.22);
+
+      // Ground lobby plinth
+      const base = makeMesh(new THREE.BoxGeometry(w * 1.04, baseH, d * 1.04), makeSettleMat(0xe2e8f0, { roughness: 0.55 }), true, true);
+      base.position.y = baseH / 2; g.add(base);
+
+      // Main shaft
+      const shaftH = Math.max(0.25, h - baseH);
+      const wallCol = style === 'glass' ? 0xf8fafc : col;
+      const shaft = makeMesh(new THREE.BoxGeometry(w, shaftH, d), makeSettleMat(wallCol, { roughness: style === 'glass' ? 0.38 : 0.62 }), true, true);
+      shaft.position.y = baseH + shaftH / 2; g.add(shaft);
+
+      // Facade details: glass curtain strips OR horizontal window + balcony tiers
+      if (style === 'glass') {
+        const glassMat = makeSettleMat(col, { roughness: 0.18, metalness: 0.32 });
+        const cols = Math.max(2, Math.min(4, Math.round(w * 3)));
+        for (let i = 0; i < cols; i++) {
+          const ox = -w * 0.36 + (i / Math.max(1, cols - 1)) * w * 0.72;
+          const stripF = makeMesh(new THREE.BoxGeometry(w * 0.15, shaftH * 0.88, d + 0.03), glassMat, false, false);
+          stripF.position.set(ox, baseH + shaftH / 2, 0); g.add(stripF);
+        }
+        const stripS = makeMesh(new THREE.BoxGeometry(w + 0.03, shaftH * 0.88, d * 0.62), glassMat, false, false);
+        stripS.position.set(0, baseH + shaftH / 2, 0); g.add(stripS);
+      } else {
+        const floors = Math.max(1, Math.min(5, Math.floor(shaftH / 0.38)));
+        const winMat = makeSettleMat(0x1e3a5f, { roughness: 0.22, metalness: 0.25 });
+        const cornMat = makeSettleMat(0xfef3c7, { roughness: 0.65 });
+        const balcMat = makeSettleMat(0x9a3412, { roughness: 0.7 });
+        for (let f = 0; f < floors; f++) {
+          const fy = baseH + (f + 0.5) * (shaftH / floors);
+          const band = makeMesh(new THREE.BoxGeometry(w + 0.03, 0.14, d + 0.03), winMat, false, false);
+          band.position.y = fy; g.add(band);
+          if (f > 0) {
+            const corn = makeMesh(new THREE.BoxGeometry(w + 0.07, 0.045, d + 0.07), cornMat, true, true);
+            corn.position.y = fy - (shaftH / floors) * 0.45; g.add(corn);
+          }
+          if (opts.balconies && f < floors) {
+            const b = makeMesh(new THREE.BoxGeometry(w * 0.36, 0.09, 0.12), balcMat, true, false);
+            b.position.set(w * 0.22, fy - 0.06, d / 2 + 0.06); g.add(b);
+          }
+        }
+      }
+
+      // Rooftop parapet rim + penthouse/HVAC
+      const rim = makeMesh(new THREE.BoxGeometry(w * 1.05, 0.08, d * 1.05), makeSettleMat(0xf1f5f9), true, true);
+      rim.position.y = h + 0.04; g.add(rim);
+      const hvac = makeMesh(new THREE.BoxGeometry(w * 0.42, 0.14, d * 0.42), makeSettleMat(style === 'glass' ? col : 0xd6d3d1), true, true);
+      hvac.position.set(-w * 0.12, h + 0.14, -d * 0.1); g.add(hvac);
+      if (style === 'glass' && h > 2.4) {
+        const spire = makeMesh(new THREE.CylinderGeometry(0.02, 0.04, 0.45, 6), makeSettleMat(0x94a3b8), true, false);
+        spire.position.set(0, h + 0.38, 0); g.add(spire);
+      }
+
+      g.position.set(x, y, z);
+      modelGroup.add(g);
+      return g;
+    }
+
+    // Classical Colonnaded Civic Hall / Temple (inspired by the green-roofed temple in urban diorama reference)
+    function addCivicTemple(x, y, z, s = 1.0, roofCol = 0x15803d, rotY = 0) {
+      const g = new THREE.Group();
+      const stoneMat = makeSettleMat(0xf1f5f9, { roughness: 0.65 });
+      const s1 = makeMesh(new THREE.BoxGeometry(1.38, 0.10, 1.18), stoneMat, true, true); s1.position.y = 0.05; g.add(s1);
+      const s2 = makeMesh(new THREE.BoxGeometry(1.24, 0.10, 1.04), stoneMat, true, true); s2.position.y = 0.15; g.add(s2);
+
+      const cella = makeMesh(new THREE.BoxGeometry(0.96, 0.62, 0.72), makeSettleMat(0xe2e8f0), true, true);
+      cella.position.set(0, 0.51, -0.08); g.add(cella);
+
+      const colGeo = getGeo('civCol', () => new THREE.CylinderGeometry(0.045, 0.055, 0.62, 8));
+      [-0.44, -0.15, 0.15, 0.44].forEach(cx => {
+        const col = makeMesh(colGeo, stoneMat, true, true);
+        col.position.set(cx, 0.51, 0.40); g.add(col);
+      });
+
+      const entab = makeMesh(new THREE.BoxGeometry(1.26, 0.10, 1.06), stoneMat, true, true);
+      entab.position.y = 0.87; g.add(entab);
+
+      const roof = makeMesh(getGablePrismGeo(), makeSettleMat(roofCol, { roughness: 0.52 }), true, true);
+      roof.scale.set(1.32, 0.38, 1.10);
+      roof.position.y = 0.92; g.add(roof);
+
+      g.scale.setScalar(s);
+      g.rotation.y = rotY;
+      g.position.set(x, y, z);
+      modelGroup.add(g);
+      return g;
+    }
+
+    // Detailed Asphalt Road with Sidewalk Curbs, Dashed Centerline, Crosswalks & Streetlamps
+    function addRoadSegment(x1, z1, x2, z2, y, w = 0.82, opts = {}) {
+      const len = Math.hypot(x2 - x1, z2 - z1);
+      if (len < 0.05) return null;
+      const g = new THREE.Group();
+      const ang = -Math.atan2(z2 - z1, x2 - x1);
+
+      if (opts.sidewalk !== false) {
+        const sw = makeMesh(new THREE.BoxGeometry(len, 0.07, w + 0.34), makeSettleMat(0xd6d3d1, { roughness: 0.8 }), false, true);
+        sw.position.y = 0.035; g.add(sw);
+      }
+      const asph = makeMesh(new THREE.BoxGeometry(len, 0.09, w), makeSettleMat(0x3b4252, { roughness: 0.85 }), false, true);
+      asph.position.y = 0.045; g.add(asph);
+
+      // Crisp white dashed centerline
+      const dashMat = makeSettleMat(0xf8fafc, { roughness: 0.4 });
+      const dashGeo = getGeo('roadDash', () => new THREE.BoxGeometry(0.32, 0.015, 0.055));
+      for (let d = -len / 2 + 0.45; d <= len / 2 - 0.45; d += 0.72) {
+        const dash = makeMesh(dashGeo, dashMat, false, false);
+        dash.position.set(d, 0.098, 0); g.add(dash);
+      }
+
+      // Zebra crosswalk at ends if requested
+      if (opts.crosswalk) {
+        for (let k = -2; k <= 2; k++) {
+          const bar = makeMesh(new THREE.BoxGeometry(0.24, 0.016, 0.07), dashMat, false, false);
+          bar.position.set(len / 2 - 0.32, 0.099, k * (w * 0.18)); g.add(bar);
+        }
+      }
+
+      // Miniature streetlamps
+      if (opts.lamps) {
+        const poleGeo = getGeo('lampPole', () => new THREE.CylinderGeometry(0.02, 0.028, 0.52, 6));
+        const poleMat = makeSettleMat(0x334155);
+        const bulbGeo = getGeo('lampBulb', () => new THREE.SphereGeometry(0.055, 6, 6));
+        const bulbMat = makeSettleMat(0xfef9c3, { emissive: 0xfde047, emissiveIntensity: 0.9 });
+        for (let d = -len / 2 + 1.1; d <= len / 2 - 1.1; d += 2.6) {
+          const pole = makeMesh(poleGeo, poleMat, true, false);
+          pole.position.set(d, 0.30, w / 2 + 0.11); g.add(pole);
+          const bulb = makeMesh(bulbGeo, bulbMat, false, false);
+          bulb.position.set(d, 0.56, w / 2 + 0.11); g.add(bulb);
+        }
+      }
+
+      g.position.set((x1 + x2) / 2, y, (z1 + z2) / 2);
+      g.rotation.y = ang;
+      modelGroup.add(g);
+      return g;
+    }
+
+    // Cute Low-Poly Car (static or animated along a flowCurve)
+    function makeCarGroup(col = 0xef4444, s = 1.0) {
+      const g = new THREE.Group();
+      const body = makeMesh(getGeo('carB', () => new THREE.BoxGeometry(0.22, 0.11, 0.42)), makeSettleMat(col, { roughness: 0.35 }), true, true);
+      body.position.y = 0.095; g.add(body);
+      const cabin = makeMesh(getGeo('carC', () => new THREE.BoxGeometry(0.19, 0.09, 0.22)), makeSettleMat(0xbae6fd, { roughness: 0.2 }), true, false);
+      cabin.position.set(0, 0.185, -0.02); g.add(cabin);
+      const whGeo = getGeo('carW', () => new THREE.CylinderGeometry(0.045, 0.045, 0.24, 8));
+      const whMat = makeSettleMat(0x1e293b);
+      [-0.12, 0.12].forEach(wz => {
+        const w = makeMesh(whGeo, whMat, false, false);
+        w.rotation.z = Math.PI / 2; w.position.set(0, 0.045, wz); g.add(w);
+      });
+      g.scale.setScalar(s);
+      return g;
+    }
+
+    function addMovingTraffic(pts, count = 4, speed = 0.22, colors = [0xef4444, 0xf59e0b, 0x3b82f6, 0xf8fafc], scale = 0.92) {
       const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, radius, 8, false), makeSettleMat(color, { transparent: true, opacity: 0.65 }));
+      for (let i = 0; i < count; i++) {
+        const car = makeCarGroup(colors[i % colors.length], scale);
+        car.userData = { flowCurve: curve, offset: i / count, speed, orient: true };
+        processActorsGroup.add(car);
+      }
+      return curve;
+    }
+
+    // Octagonal Plaza Fountain with Animated Sparkling Droplets (inspired by urban diorama reference)
+    function addFountainPlaza(x, y, z, r = 0.82) {
+      const g = new THREE.Group();
+      const apron = makeMesh(new THREE.CylinderGeometry(r * 1.35, r * 1.38, 0.06, 8), makeSettleMat(0xe7e5e4), false, true);
+      apron.position.y = 0.03; g.add(apron);
+      const rim = makeMesh(new THREE.CylinderGeometry(r, r * 1.05, 0.16, 8), makeSettleMat(0xcbd5e1), true, true);
+      rim.position.y = 0.11; g.add(rim);
+      const water = makeMesh(new THREE.CylinderGeometry(r * 0.84, r * 0.84, 0.13, 8), makeSettleMat(0x38bdf8, { roughness: 0.15, transparent: true, opacity: 0.88 }), false, true);
+      water.position.y = 0.13; g.add(water);
+      const ped = makeMesh(new THREE.CylinderGeometry(0.10, 0.14, 0.34, 8), makeSettleMat(0xf1f5f9), true, true);
+      ped.position.y = 0.25; g.add(ped);
+      g.position.set(x, y, z);
+      modelGroup.add(g);
+
+      const spray = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), makeSettleMat(0xe0f2fe, { transparent: true, opacity: 0.85 }));
+      spray.position.set(x, y + 0.50, z);
+      spray.userData = { pulse: true, spinY: 2.2 };
+      processActorsGroup.add(spray);
+      return g;
+    }
+
+    // Furrowed Agricultural Crop Field Patch
+    function addCropField(x, y, z, w = 2.0, d = 1.6, col1 = 0xa3c948, col2 = 0x84a938, rotY = 0) {
+      const g = new THREE.Group();
+      const pad = makeMesh(new THREE.BoxGeometry(w, 0.06, d), makeSettleMat(col2, { roughness: 0.9 }), false, true);
+      pad.position.y = 0.03; g.add(pad);
+      const strips = Math.max(3, Math.floor(d / 0.28));
+      const m1 = makeSettleMat(col1, { roughness: 0.85 });
+      for (let i = 0; i < strips; i++) {
+        const f = makeMesh(new THREE.BoxGeometry(w * 0.94, 0.045, (d / strips) * 0.52), m1, false, true);
+        f.position.set(0, 0.075, -d / 2 + (i + 0.5) * (d / strips)); g.add(f);
+      }
+      g.rotation.y = rotY;
+      g.position.set(x, y, z);
+      modelGroup.add(g);
+      return g;
+    }
+
+    // Stylized River Ribbon + Rocky Banks + Animated Foam Streaks
+    function addRiverRibbon(pts, y, w = 0.72, foamCount = 9, speed = 0.20) {
+      const vecs = pts.map(p => new THREE.Vector3(p[0], y, p[2]));
+      const curve = new THREE.CatmullRomCurve3(vecs);
+      const waterTube = makeMesh(
+        new THREE.TubeGeometry(curve, 44, w * 0.48, 8, false),
+        makeSettleMat(0x2aa8d6, { roughness: 0.16, metalness: 0.12, transparent: true, opacity: 0.92 }),
+        false, true
+      );
+      waterTube.scale.y = 0.22;
+      waterTube.position.y = y * (1 - 0.22) + 0.04;
+      modelGroup.add(waterTube);
+
+      // Rocky stones along banks
+      const rockGeo = getGeo('bankRock', () => new THREE.DodecahedronGeometry(0.14, 0));
+      const rockMat = makeSettleMat(0x8c857e, { roughness: 0.88 });
+      for (let i = 0; i <= 14; i++) {
+        const u = i / 14;
+        const pt = curve.getPointAt(u);
+        const tan = curve.getTangentAt(u);
+        const nx = -tan.z, nz = tan.x;
+        const side = (i % 2 === 0 ? 1 : -1) * (w * 0.54);
+        const rk = makeMesh(rockGeo, rockMat, true, true);
+        rk.scale.set(1.1, 0.55, 0.95);
+        rk.position.set(pt.x + nx * side, y + 0.04, pt.z + nz * side);
+        rk.rotation.y = i * 1.1;
+        modelGroup.add(rk);
+      }
+
+      // Animated white foam streaks
+      const foamGeo = getGeo('foamS', () => new THREE.BoxGeometry(0.09, 0.03, 0.28));
+      const foamMat = makeSettleMat(0xf0f9ff, { transparent: true, opacity: 0.88 });
+      for (let i = 0; i < foamCount; i++) {
+        const f = makeMesh(foamGeo, foamMat, false, false);
+        f.userData = { flowCurve: curve, offset: i / foamCount, speed, orient: true, yLift: 0.07 };
+        processActorsGroup.add(f);
+      }
+      return curve;
+    }
+
+    // Cascading Waterfall (like image_736510.jpg)
+    function addWaterfall(x, yTop, yBot, z, w = 0.42) {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(x, yTop, z - 0.35),
+        new THREE.Vector3(x, (yTop + yBot) * 0.55, z + 0.08),
+        new THREE.Vector3(x, yBot + 0.08, z + 0.36)
+      ]);
+      const sheet = makeMesh(new THREE.TubeGeometry(curve, 16, w * 0.35, 6, false), makeSettleMat(0xe0f2fe, { transparent: true, opacity: 0.88, roughness: 0.2 }), false, false);
+      modelGroup.add(sheet);
+      for (let i = 0; i < 4; i++) {
+        const drop = new THREE.Mesh(getGeo('wfDrop', () => new THREE.DodecahedronGeometry(0.11, 0)), makeSettleMat(0xffffff, { transparent: true, opacity: 0.85 }));
+        drop.userData = { flowCurve: curve, offset: i / 4, speed: 0.55 };
+        processActorsGroup.add(drop);
+      }
+    }
+
+    function addFlowTube(pts, color = 0x2563eb, radius = 0.07, count = 6, speed = 0.24) {
+      const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 36, radius, 8, false),
+        makeSettleMat(color, { transparent: true, opacity: 0.62, roughness: 0.3 })
+      );
       modelGroup.add(tube);
       for (let i = 0; i < count; i++) {
         const bead = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.75, 10, 10), new THREE.MeshBasicMaterial({ color }));
@@ -1019,23 +1568,32 @@
       return curve;
     }
 
-    function add3DCurve(fnY, xMin, xMax, color=0x2563eb, zPos=0, radius=0.11) {
+    function add3DCurve(fnY, xMin, xMax, color = 0x2563eb, zPos = 0, radius = 0.10) {
       const pts = [];
       for (let i = 0; i <= 40; i++) {
         const u = i / 40;
         pts.push(new THREE.Vector3(xMin + u * (xMax - xMin), fnY(u), zPos));
       }
       const curve = new THREE.CatmullRomCurve3(pts);
-      modelGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 44, radius, 8, false), makeSettleMat(color)));
+      modelGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 44, radius, 8, false), makeSettleMat(color, { roughness: 0.3 })));
       const bead = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.85, 12, 12), new THREE.MeshBasicMaterial({ color }));
       bead.userData = { flowCurve: curve, offset: 0, speed: 0.24 };
       processActorsGroup.add(bead);
     }
 
-    function addHexRing(cx, y, cz, r, col=0xf59e0b, h=0.12) {
-      const ring = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 6, 1, true), makeSettleMat(col, { double: true, transparent: true, opacity: 0.85 }));
-      ring.position.set(cx, y + h/2, cz); modelGroup.add(ring);
+    function addHexPad(cx, y, cz, r, topCol = 0xd9f99d, rimCol = 0xf59e0b, h = 0.18) {
+      const g = new THREE.Group();
+      const pad = makeMesh(new THREE.CylinderGeometry(r * 0.96, r * 0.98, h, 6), makeSettleMat(topCol, { roughness: 0.8 }), false, true);
+      pad.position.y = h / 2; g.add(pad);
+      const ring = makeMesh(new THREE.CylinderGeometry(r, r, h + 0.05, 6, 1, true), makeSettleMat(rimCol, { double: true, transparent: true, opacity: 0.88 }), false, false);
+      ring.position.y = (h + 0.05) / 2; g.add(ring);
+      g.position.set(cx, y, cz);
+      modelGroup.add(g);
+      return g;
     }
+
+    // Legacy tree alias for convenience
+    function addTree(x, y, z, s = 1) { return addPineTree(x, y, z, s); }
 
     function buildSettleScene(topic, sub, val) {
       const p = Math.max(0.08, Math.min(1, val / 100));
@@ -1044,457 +1602,751 @@
       const gY = -2.0;
 
       if (id === '216') {
-        addBaseSlab(13.6, 0.6, 6.2, -2.3, 0xd9ead3);
+        addBaseSlab(13.8, 0.72, 6.4, -2.36, 0x8fb359);
         if (s === 0) {
-          // 5 Classic Rural Patterns on 5 mini-pads
-          const pads = [[-4.8, 0xfef3c7], [-2.4, 0xdbeafe], [0, 0xdcfce7], [2.4, 0xf3e8ff], [4.8, 0xffe4e6]];
-          pads.forEach(([px, c]) => {
-            const pad = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.14, 4.4), makeSettleMat(c));
-            pad.position.set(px, gY + 0.07, 0); modelGroup.add(pad);
+          // 5 Detailed Diorama Vignettes: Compact, Linear, Dispersed, Circular, Rectangular
+          const pads = [
+            [-5.0, 0xdfd3b3], [-2.5, 0x9ec967], [0.0, 0x86b355], [2.5, 0xa8cf6d], [5.0, 0xd6d3d1]
+          ];
+          pads.forEach(([px, col]) => {
+            const pMesh = makeMesh(new THREE.BoxGeometry(2.25, 0.16, 4.9), makeSettleMat(col, { roughness: 0.82 }), false, true);
+            pMesh.position.set(px, gY + 0.08, 0); modelGroup.add(pMesh);
           });
-          // Compact
-          [[-5.2,-0.3],[-4.8,0.1],[-4.4,-0.2],[-4.9,-0.6],[-4.5,0.4]].forEach(([x,z]) => addHouse(x, gY+0.14, z, 0.72));
-          // Linear
-          const riv = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.16, 4.2), makeSettleMat(0x0284c7));
-          riv.position.set(-2.4, gY+0.08, 0); modelGroup.add(riv);
-          for (let i = -3; i <= 3; i++) addHouse(-2.85, gY+0.14, i*0.52*p, 0.62, 0xfef3c7, 0x2563eb);
-          // Dispersed
-          [[-0.7,-1.5],[0.6,-1.1],[-0.5,1.3],[0.7,1.4]].forEach(([x,z]) => addHouse(x, gY+0.14, z, 0.68, 0xfef3c7, 0x16a34a));
-          // Circular
-          const pond = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.15, 16), makeSettleMat(0x0ea5e9));
-          pond.position.set(2.4, gY+0.12, 0); modelGroup.add(pond);
+          // 1. Compact Cluster around stone well
+          const w1 = makeMesh(new THREE.CylinderGeometry(0.26, 0.28, 0.16, 10), makeSettleMat(0x0284c7), true, true);
+          w1.position.set(-5.0, gY + 0.22, 0); modelGroup.add(w1);
+          [[-5.45,-0.55,0.4],[-4.55,-0.55,-0.5],[-5.55,0.45,1.2],[-4.5,0.5,-1.1],[-5.0,-1.1,0],[-5.0,1.05,3.1]].forEach(([x,z,ry],i) => {
+            if (i < Math.max(3, Math.round(6*p))) addCottage(x, gY+0.16, z, { s: 0.62, rotY: ry, roofCol: i%2===0?0xd94e2a:0xb45309, porch: false });
+          });
+          addPineTree(-5.7, gY+0.16, -1.7, 0.72); addDeciduousTree(-4.3, gY+0.16, 1.7, 0.75);
+
+          // 2. Linear Ribbon along turquoise river + road
+          addRiverRibbon([[-2.5, gY+0.16, -2.3], [-2.25, gY+0.16, 0], [-2.6, gY+0.16, 2.3]], gY+0.16, 0.42, 5, 0.24);
+          for (let i = -2; i <= 2; i++) {
+            addCottage(-3.08, gY+0.16, i * 0.78 * (0.65 + 0.35*p), { s: 0.56, rotY: Math.PI/2, roofCol: 0x2563eb, porch: false });
+          }
+          addCropField(-1.82, gY+0.16, 0, 0.65, 3.8, 0xc4d966, 0x9bb84a);
+
+          // 3. Dispersed Highland Farmsteads on faceted rocky knolls
+          addRockCliff(-0.45, gY+0.16, -1.25, 0.65, 0.75);
+          addRockCliff( 0.48, gY+0.16,  1.05, 0.60, 0.65);
+          addCottage(-0.45, gY+0.92, -1.25, { s: 0.54, roofCol: 0x16a34a, porch: false });
+          addCottage( 0.48, gY+0.82,  1.05, { s: 0.54, roofCol: 0xd94e2a, porch: false });
+          addCottage(-0.52, gY+0.16,  1.35, { s: 0.52, roofCol: 0xb45309, porch: false });
+          addPineTree(0.55, gY+0.16, -1.5, 0.75); addPineTree(0.0, gY+0.16, 0.1, 0.72);
+
+          // 4. Circular Village around octagonal water pond
+          addFountainPlaza(2.5, gY+0.16, 0, 0.46);
           for (let i = 0; i < 6; i++) {
             const a = i * Math.PI / 3;
-            addHouse(2.4 + 0.78*Math.cos(a), gY+0.14, 0.78*Math.sin(a), 0.56, 0xfef3c7, 0x9333ea);
+            addCottage(2.5 + 0.85*Math.cos(a), gY+0.16, 0.85*Math.sin(a), { s: 0.50, rotY: -a + Math.PI/2, roofCol: 0x9333ea, porch: false });
           }
-          // Rectangular
-          for (let ix = -1; ix <= 1; ix++) for (let iz = -1; iz <= 1; iz++)
-            addHouse(4.8 + ix*0.58, gY+0.14, iz*0.95, 0.56, 0xfef3c7, 0xe11d48);
-          addFlowTube([[-5.0, 0.4, 0], [0, 0.8, 0], [5.0, 0.4, 0]], 0xf59e0b, 0.07, 8, 0.24);
+          addDeciduousTree(1.8, gY+0.16, -1.8, 0.7); addDeciduousTree(3.2, gY+0.16, 1.8, 0.7);
+
+          // 5. Rectangular Grid-Iron Plan with 90° asphalt streets
+          addRoadSegment(3.95, 0, 6.05, 0, gY+0.16, 0.36, { sidewalk: false });
+          addRoadSegment(5.0, -2.2, 5.0, 2.2, gY+0.16, 0.36, { sidewalk: false });
+          [[4.45,-1.05],[5.55,-1.05],[4.45,1.05],[5.55,1.05]].forEach(([hx,hz], idx) => {
+            addShopBuilding(hx, gY+0.16, hz, { s: 0.52, wallCol: idx%2===0?0xfef3c7:0xfdba74, roofCol: idx%2===0?0x2563eb:0xe11d48 });
+          });
         } else {
-          // Nearest-Neighbour Rn Continuum (0.0 -> 1.0 -> 2.15)
-          const bar = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.18, 0.45), makeSettleMat(0x334155));
-          bar.position.set(0, gY + 0.12, 2.0); modelGroup.add(bar);
-          const marker = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 14), makeSettleMat(0xef4444));
-          marker.position.set(-5.2 + 10.4*p, gY + 0.5, 2.0); marker.userData = { pulse: true }; processActorsGroup.add(marker);
-          // 3 Rn comparison pads
-          [[-4.2, 0xef4444], [0, 0xf59e0b], [4.2, 0x22c55e]].forEach(([cx, col], idx) => {
-            const pad = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.16, 3.2), makeSettleMat(0xf8fafc));
-            pad.position.set(cx, gY + 0.08, -0.5); modelGroup.add(pad);
+          // Nearest-Neighbour Spacing (Rn = 0.0 -> 1.0 -> 2.15) with Detailed Miniature Villages
+          const scaleBar = makeMesh(new THREE.BoxGeometry(11.6, 0.18, 0.44), makeSettleMat(0x334155), true, true);
+          scaleBar.position.set(0, gY + 0.12, 2.2); modelGroup.add(scaleBar);
+          const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.32), makeSettleMat(0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.3 }));
+          marker.position.set(-5.2 + 10.4*p, gY + 0.55, 2.2); marker.userData = { pulse: true, spinY: 1.5 }; processActorsGroup.add(marker);
+
+          [[-4.3, 0xef4444, 0xfef2f2], [0, 0xf59e0b, 0xfffbeb], [4.3, 0x16a34a, 0xf0fdf4]].forEach(([cx, roofCol, padCol], idx) => {
+            const pad = makeMesh(new THREE.BoxGeometry(3.6, 0.18, 3.6), makeSettleMat(padCol), false, true);
+            pad.position.set(cx, gY + 0.09, -0.55); modelGroup.add(pad);
             for (let i = 0; i < 9; i++) {
               let dx, dz;
-              if (idx === 0) { dx = (i%3 - 1)*0.34; dz = (Math.floor(i/3)-1)*0.34; }
-              else if (idx === 1) { dx = Math.sin(i*2.3)*1.15; dz = Math.cos(i*1.9)*1.05; }
-              else { dx = (i%3 - 1)*1.05; dz = (Math.floor(i/3)-1)*0.95; }
-              const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.6 + idx*0.2, 10), makeSettleMat(col));
-              pin.position.set(cx + dx, gY + 0.48, -0.5 + dz); modelGroup.add(pin);
+              if (idx === 0) { dx = (i%3 - 1)*0.42; dz = (Math.floor(i/3)-1)*0.42; }
+              else if (idx === 1) { dx = Math.sin(i*2.3)*1.25; dz = Math.cos(i*1.9)*1.15; }
+              else { dx = (i%3 - 1)*1.12; dz = (Math.floor(i/3)-1)*1.05; }
+              addCottage(cx + dx, gY + 0.18, -0.55 + dz, { s: 0.46, roofCol, porch: false });
             }
+            addPineTree(cx - 1.5, gY+0.18, -2.0, 0.65); addDeciduousTree(cx + 1.5, gY+0.18, 0.9, 0.65);
           });
         }
+
       } else if (id === '217') {
-        addBaseSlab(13.4, 0.6, 6.2, -2.3, 0xbbf7d0);
+        addBaseSlab(13.6, 0.72, 6.4, -2.36, 0x91b856);
         if (s === 0) {
-          // Winding River + Raised Natural Levees + Long-Lot Perpendicular Fields
-          const pts = [[-6.2, gY+0.08, 0.8], [-3.0, gY+0.08, -0.7], [0.5, gY+0.08, 0.6], [3.5, gY+0.08, -0.5], [6.2, gY+0.08, 0.4]];
-          const curve = addFlowTube(pts, 0x0284c7, 0.42, 10, 0.22);
-          const nHouses = Math.max(4, Math.round(12 * p));
+          // River Levee & Valley Ribbon Diorama (directly inspired by rural mountain-stream reference)
+          addRockCliff(-4.8, gY, -2.1, 1.5, 2.4);
+          addRockCliff( 4.6, gY, -2.0, 1.6, 2.6);
+          addWaterfall(4.2, gY + 2.3, gY + 0.12, -1.0, 0.44);
+          const pts = [[-6.4, gY+0.06, 0.9], [-3.1, gY+0.06, -0.45], [0.4, gY+0.06, 0.55], [3.5, gY+0.06, -0.35], [6.4, gY+0.06, 0.35]];
+          const curve = addRiverRibbon(pts, gY+0.06, 0.88, 10, 0.22);
+          const nHouses = Math.max(4, Math.round(10 * p));
           for (let i = 0; i < nHouses; i++) {
-            const u = 0.08 + (i / Math.max(1, nHouses - 1)) * 0.84;
+            const u = 0.09 + (i / Math.max(1, nHouses - 1)) * 0.82;
             const pt = curve.getPointAt(u);
-            addHouse(pt.x, gY + 0.06, pt.z - 0.92, 0.72, 0xfef3c7, 0xd97706);
-            addHouse(pt.x, gY + 0.06, pt.z + 0.92, 0.72, 0xfef3c7, 0xb45309);
-            const lot = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 1.5), makeSettleMat(i%2===0?0x86efac:0x4ade80));
-            lot.position.set(pt.x, gY + 0.03, pt.z - 2.0); modelGroup.add(lot);
+            addCottage(pt.x, gY+0.04, pt.z - 1.05, { s: 0.72, wallCol: i%2===0?0xf3e5d0:0xd6c7b2, roofCol: i%2===0?0xd94e2a:0xb45309, smoke: i%3===0 });
+            addCottage(pt.x + 0.15, gY+0.04, pt.z + 1.05, { s: 0.68, rotY: Math.PI, wallCol: 0xfef3c7, roofCol: 0xc2410c });
+            addCropField(pt.x, gY+0.02, pt.z + 2.15, 0.88, 1.15, i%2===0?0xb7d65c:0xeab308, 0x8fb347);
           }
+          [[-5.8,-0.8],[-3.8,-1.8],[-1.2,-2.2],[1.6,-2.1],[5.7,-0.9],[-5.6,2.1],[5.6,2.0]].forEach(([tx,tz]) => addPineTree(tx, gY, tz, 1.05));
         } else {
-          // Straight Highway & Canal Ribbon Extension
-          const hwy = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.14, 0.85), makeSettleMat(0x334155));
-          hwy.position.set(0, gY + 0.07, 0); modelGroup.add(hwy);
-          const n = Math.max(3, Math.round(11 * p));
+          // Highway & Canal Corridor Ribbon with Moving Traffic & Striped-Awning Shops
+          addRoadSegment(-6.4, -0.25, 6.4, -0.25, gY, 0.92, { lamps: true, crosswalk: true });
+          addRiverRibbon([[-6.4, gY+0.04, 0.95], [0, gY+0.04, 0.95], [6.4, gY+0.04, 0.95]], gY+0.04, 0.62, 8, 0.26);
+          addMovingTraffic([[-6.2, gY+0.09, -0.45], [6.2, gY+0.09, -0.45]], 4, 0.22);
+          addMovingTraffic([[6.2, gY+0.09, -0.05], [-6.2, gY+0.09, -0.05]], 4, 0.25, [0x2563eb, 0xf59e0b, 0x16a34a, 0xef4444]);
+          const n = Math.max(3, Math.round(8 * p));
           for (let i = 0; i < n; i++) {
             const x = -5.4 + i * (10.8 / Math.max(1, n - 1));
-            addHouse(x, gY + 0.06, -0.95, 0.78, 0xe0f2fe, 0x2563eb);
-            addHouse(x, gY + 0.06, 0.95, 0.78, 0xfef3c7, 0xd97706);
+            if (i % 2 === 0) addShopBuilding(x, gY, -1.48, { s: 0.78, wallCol: 0xfdba74, roofCol: 0x2563eb });
+            else addCottage(x, gY, -1.45, { s: 0.78, wallCol: 0xfef3c7, roofCol: 0xd94e2a, smoke: i===1 });
+            addCottage(x, gY, 1.92, { s: 0.72, rotY: Math.PI, wallCol: 0xe0f2fe, roofCol: 0x0284c7 });
           }
-          addFlowTube([[-6.0, gY+0.25, 0.15], [6.0, gY+0.25, 0.15]], 0xf59e0b, 0.07, 8, 0.34);
-          addFlowTube([[6.0, gY+0.25, -0.15], [-6.0, gY+0.25, -0.15]], 0xef4444, 0.07, 8, 0.34);
+          [-5.9, -2.0, 2.0, 5.9].forEach(tx => addDeciduousTree(tx, gY, -2.4, 0.95));
         }
+
       } else if (id === '218') {
-        addBaseSlab(13.2, 0.6, 6.2, -2.3, 0x86efac);
+        addBaseSlab(13.6, 0.72, 6.4, -2.36, 0x8fb359);
         if (s === 0) {
-          // Dense Compact Core + Central Tank + Open Surrounding Fields
-          const core = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.4, 0.16, 24), makeSettleMat(0xfde68a));
+          // Dense Compact Village Core + Stone Well + Open Cultivated Fields + Commons
+          const core = makeMesh(new THREE.CylinderGeometry(2.55, 2.68, 0.16, 16), makeSettleMat(0xdfd3b3, { roughness: 0.85 }), false, true);
           core.position.set(0, gY + 0.08, 0); modelGroup.add(core);
-          const well = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.24, 18), makeSettleMat(0x0284c7));
-          well.position.set(0, gY + 0.16, 0); modelGroup.add(well);
+          addFountainPlaza(0, gY + 0.16, 0, 0.52);
           const rings = Math.max(1, Math.round(2 * p + 0.4));
           for (let r = 1; r <= rings; r++) {
-            const cnt = r * 8;
+            const cnt = r === 1 ? 7 : 12;
             for (let i = 0; i < cnt; i++) {
-              const a = (i / cnt) * Math.PI * 2;
-              addHouse(Math.cos(a)*(0.55 + r*0.62), gY+0.16, Math.sin(a)*(0.55 + r*0.62), 0.74);
+              const a = (i / cnt) * Math.PI * 2 + r * 0.25;
+              const rad = r === 1 ? 1.15 : 2.05;
+              addCottage(Math.cos(a)*rad, gY+0.16, Math.sin(a)*rad, {
+                s: 0.64, rotY: -a + Math.PI/2,
+                wallCol: (i+r)%2===0 ? 0xf3e5d0 : 0xfde68a,
+                roofCol: (i+r)%3===0 ? 0xb45309 : 0xd94e2a,
+                porch: false, smoke: r===1 && i%3===0
+              });
             }
           }
-          [[-4.8,-1.8],[4.8,-1.8],[-4.8,1.8],[4.8,1.8]].forEach(([x,z]) => addTree(x, gY, z, 1.1));
-          const pulse = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.07, 8, 32), makeSettleMat(0xb45309));
-          pulse.rotation.x = Math.PI/2; pulse.position.set(0, gY + 0.25, 0); pulse.userData = { pulse: true }; processActorsGroup.add(pulse);
+          // Open fertile crop fields on left & right
+          addCropField(-4.8, gY, -1.3, 2.8, 2.1, 0xeab308, 0xca8a04);
+          addCropField(-4.8, gY,  1.3, 2.8, 2.1, 0xa3c948, 0x7da332);
+          addCropField( 4.8, gY, -1.3, 2.8, 2.1, 0xb7d65c, 0x8fb347);
+          addCropField( 4.8, gY,  1.3, 2.8, 2.1, 0xd9f99d, 0xa3c948);
+          [[-6.1,-2.3],[-5.4,-2.4],[5.8,-2.2],[6.1,2.2],[-6.0,2.3],[3.1,-2.3],[-3.1,2.3]].forEach(([tx,tz],i) =>
+            i%2===0 ? addPineTree(tx, gY, tz, 1.0) : addDeciduousTree(tx, gY, tz, 0.95)
+          );
         } else {
-          // Wet-Point (Arid Oasis) vs Dry-Point (Flood Mound) Side-by-Side
-          const arid = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.18, 5.2), makeSettleMat(0xfde68a));
-          arid.position.set(-3.3, gY + 0.09, 0); modelGroup.add(arid);
-          const oasis = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.22, 16), makeSettleMat(0x0ea5e9));
-          oasis.position.set(-3.3, gY + 0.18, 0); modelGroup.add(oasis);
+          // Wet-Point Arid Oasis (Left) vs Dry-Point Flood Mound (Right)
+          const arid = makeMesh(new THREE.BoxGeometry(6.0, 0.18, 5.4), makeSettleMat(0xe9c98b, { roughness: 0.9 }), false, true);
+          arid.position.set(-3.4, gY + 0.09, 0); modelGroup.add(arid);
+          const oasis = makeMesh(new THREE.CylinderGeometry(0.82, 0.86, 0.22, 14), makeSettleMat(0x0ea5e9, { roughness: 0.15 }), false, true);
+          oasis.position.set(-3.4, gY + 0.16, 0); modelGroup.add(oasis);
           for (let i = 0; i < 8; i++) {
             const a = i * Math.PI / 4;
-            addHouse(-3.3 + 1.15*Math.cos(a), gY+0.18, 1.15*Math.sin(a), 0.65, 0xfef3c7, 0xd97706);
+            addCottage(-3.4 + 1.48*Math.cos(a), gY+0.18, 1.48*Math.sin(a), { s: 0.62, rotY: -a+Math.PI/2, wallCol: 0xfef3c7, roofCol: 0xc2410c, porch: false });
           }
-          const flood = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.18, 5.2), makeSettleMat(0x38bdf8, { transparent: true, opacity: 0.75 }));
-          flood.position.set(3.3, gY + 0.09, 0); modelGroup.add(flood);
-          const mound = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.0, 0.85*p + 0.25, 18), makeSettleMat(0xa8a29e));
-          mound.position.set(3.3, gY + 0.5*p + 0.2, 0); modelGroup.add(mound);
-          [[-0.5,-0.3],[0.5,-0.3],[0,0.45],[-0.4,0.45],[0.45,0.4]].forEach(([dx,dz]) =>
-            addHouse(3.3 + dx, gY + 0.85*p + 0.32, dz, 0.62, 0xfef3c7, 0x991b1b)
+          [[-4.7,-1.4],[-2.1,1.5],[-2.3,-1.6]].forEach(([tx,tz]) => addDeciduousTree(tx, gY+0.18, tz, 0.85, 0x4d7c0f));
+
+          const flood = makeMesh(new THREE.BoxGeometry(6.0, 0.16, 5.4), makeSettleMat(0x2aa8d6, { transparent: true, opacity: 0.85, roughness: 0.15 }), false, true);
+          flood.position.set(3.4, gY + 0.08, 0); modelGroup.add(flood);
+          const mH = 0.72 * p + 0.42;
+          addRockCliff(3.4, gY + 0.08, 0, 2.05, mH, { capCol: 0x9bc45d });
+          const wallRing = makeMesh(new THREE.CylinderGeometry(1.22, 1.25, 0.24, 10, 1, true), makeSettleMat(0x78716c, { double: true }), true, true);
+          wallRing.position.set(3.4, gY + mH + 0.28, 0); modelGroup.add(wallRing);
+          [[-0.45,-0.35],[0.45,-0.35],[0,0.42],[-0.5,0.38],[0.48,0.36]].forEach(([dx,dz],i) =>
+            addCottage(3.4 + dx, gY + mH + 0.18, dz, { s: 0.56, roofCol: i===2?0x991b1b:0xd94e2a, porch: false })
           );
         }
+
       } else if (id === '219') {
-        addBaseSlab(13.4, 0.6, 6.2, -2.3, 0x4ade80);
+        addBaseSlab(13.6, 0.76, 6.4, -2.38, 0x86b355);
         if (s === 0) {
-          // Dissected Highland Hills + Isolated Farmsteads
-          const hills = [[-4.4, -1.2, 1.7], [-1.0, 1.1, 2.1], [2.4, -1.0, 1.8], [4.8, 1.0, 1.5], [-2.8, 1.4, 1.2]];
-          hills.forEach(([hx, hz, hh]) => {
-            const cone = new THREE.Mesh(new THREE.ConeGeometry(1.9, hh*(0.55+0.45*p), 7), makeSettleMat(0x65a30d));
-            cone.position.set(hx, gY + (hh*(0.55+0.45*p))/2, hz); modelGroup.add(cone);
-            addHouse(hx, gY + hh*(0.55+0.45*p) - 0.1, hz, 0.72, 0xfef3c7, 0xb45309);
-            addTree(hx + 0.9, gY + 0.15, hz + 0.6, 0.9);
+          // Dispersed Highland Farmsteads (directly channeling image_736510.jpg!)
+          const peaks = [
+            [-4.6, -1.2, 1.55, 1.75],
+            [-0.4, -1.4, 1.95, 2.55],
+            [ 3.8, -1.1, 1.70, 2.05],
+            [-2.5,  1.4, 1.35, 1.15],
+            [ 4.6,  1.3, 1.30, 1.25]
+          ];
+          peaks.forEach(([hx, hz, hr, hh], idx) => {
+            const scH = hh * (0.55 + 0.45 * p);
+            addRockCliff(hx, gY, hz, hr, scH, { rockCol: idx%2===0?0x736c66:0x857c74 });
+            addCottage(hx, gY + scH + 0.10, hz, { s: 0.68, rotY: idx * 0.9, wallCol: 0xf3e5d0, roofCol: idx%2===0?0xd94e2a:0xb45309, smoke: idx<2 });
           });
-          addFlowTube([[-4.4, gY+1.4, -1.2], [-1.0, gY+1.8, 1.1], [2.4, gY+1.5, -1.0]], 0x94a3b8, 0.06, 5, 0.18);
+          addWaterfall(-0.1, gY + 2.55*(0.55+0.45*p), gY + 0.08, -0.35, 0.36);
+          addRiverRibbon([[-6.2, gY+0.05, 0.3], [-1.0, gY+0.05, 0.2], [1.8, gY+0.05, 0.65], [6.2, gY+0.05, 0.1]], gY+0.05, 0.58, 8, 0.24);
+          [[-5.9,1.8],[-3.8,0.1],[-1.4,1.9],[1.4,-1.8],[2.1,1.9],[5.9,-0.2],[0.8,1.8],[-5.7,-2.2]].forEach(([tx,tz],i) =>
+            addPineTree(tx, gY, tz, 0.9 + (i%3)*0.18)
+          );
         } else {
-          // Enclosed Large Pioneer / Pastoral Homesteads with Fences
-          const spread = 0.65 + 0.35 * p;
-          [[-3.8,-1.5],[0,-1.5],[3.8,-1.5],[-3.8,1.5],[0,1.5],[3.8,1.5]].forEach(([x, z]) => {
-            const fence = new THREE.Mesh(new THREE.BoxGeometry(3.2*spread, 0.08, 2.4*spread), makeSettleMat(0xd9f99d));
-            fence.position.set(x*spread, gY+0.04, z*spread); modelGroup.add(fence);
-            addHouse(x*spread, gY+0.08, z*spread, 0.78, 0xfef3c7, 0xd97706);
-            addTree(x*spread + 0.7, gY+0.08, z*spread - 0.5, 0.85);
+          // Enclosed Extensive Pioneer / Pastoral Homesteads
+          const sp = 0.72 + 0.28 * p;
+          [[-4.1,-1.5],[0,-1.5],[4.1,-1.5],[-4.1,1.5],[0,1.5],[4.1,1.5]].forEach(([x, z], idx) => {
+            const fx = x * sp, fz = z * sp;
+            addCropField(fx, gY, fz, 3.1*sp, 2.2*sp, idx%2===0?0xb7d65c:0xeab308, 0x88b04b);
+            addCottage(fx - 0.35, gY + 0.06, fz, { s: 0.72, wallCol: 0xfef3c7, roofCol: 0xc2410c, smoke: idx===1 });
+            // Barn beside farmhouse
+            addCottage(fx + 0.52, gY + 0.06, fz - 0.25, { s: 0.58, rotY: Math.PI/2, wallCol: 0xb91c1c, roofCol: 0x57534e, porch: false });
+            addDeciduousTree(fx + 0.85, gY + 0.06, fz + 0.55, 0.85);
           });
         }
+
       } else if (id === '220') {
-        addBaseSlab(13.2, 0.6, 6.2, -2.3, 0xbbf7d0);
+        addBaseSlab(13.4, 0.72, 6.4, -2.36, 0x8fb359);
         if (s === 0) {
-          // Star-Like Converging Radial Spokes + Houses
-          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.75, 16), makeSettleMat(0xef4444));
-          hub.position.set(0, gY + 0.38, 0); modelGroup.add(hub);
+          // Star-Like Radial Settlement with Civic Hub, 6 Spokes & Moving Vehicles
+          addFountainPlaza(0, gY, 0, 0.68);
+          addCivicTemple(0, gY + 0.08, -0.05, 0.75, 0xd94e2a);
           for (let i = 0; i < 6; i++) {
             const a = i * Math.PI / 3;
             const len = 2.6 + 2.8 * p;
-            const road = new THREE.Mesh(new THREE.BoxGeometry(len, 0.12, 0.42), makeSettleMat(0x475569));
-            road.position.set(Math.cos(a)*len/2, gY+0.06, Math.sin(a)*len/2);
-            road.rotation.y = -a; modelGroup.add(road);
+            addRoadSegment(0.75*Math.cos(a), 0.75*Math.sin(a), len*Math.cos(a), len*Math.sin(a), gY, 0.50, { sidewalk: false, lamps: i%2===0 });
             for (let k = 1; k <= 3; k++) {
-              const d = 1.0 + k * (len - 1.1) / 3.2;
-              addHouse(Math.cos(a)*d - Math.sin(a)*0.55, gY+0.06, Math.sin(a)*d + Math.cos(a)*0.55, 0.64);
-              addHouse(Math.cos(a)*d + Math.sin(a)*0.55, gY+0.06, Math.sin(a)*d - Math.cos(a)*0.55, 0.64);
+              const d = 1.35 + k * (len - 1.55) / 3.1;
+              addCottage(Math.cos(a)*d - Math.sin(a)*0.62, gY, Math.sin(a)*d + Math.cos(a)*0.62, { s: 0.58, rotY: -a, roofCol: k===1?0x2563eb:0xd94e2a, porch: false });
+              addCottage(Math.cos(a)*d + Math.sin(a)*0.62, gY, Math.sin(a)*d - Math.cos(a)*0.62, { s: 0.58, rotY: -a + Math.PI, roofCol: 0xb45309, porch: false });
             }
-            addFlowTube([[Math.cos(a)*len, gY+0.25, Math.sin(a)*len], [0, gY+0.55, 0]], 0xf59e0b, 0.06, 3, 0.25);
+            const wa = a + Math.PI / 6;
+            addDeciduousTree(3.1*Math.cos(wa), gY, 2.3*Math.sin(wa), 0.9);
+            addPineTree(4.3*Math.cos(wa), gY, 2.6*Math.sin(wa), 0.85);
+            addMovingTraffic([[len*Math.cos(a), gY+0.09, len*Math.sin(a)], [0.9*Math.cos(a), gY+0.09, 0.9*Math.sin(a)]], 1, 0.24, [i%2===0?0xef4444:0x3b82f6], 0.78);
           }
         } else {
-          // Central Plaza / Shrine Accessibility Dome + Concentric Rings
-          const shrine = new THREE.Mesh(new THREE.ConeGeometry(0.85, 2.0, 8), makeSettleMat(0xd97706));
-          shrine.position.set(0, gY + 1.0, 0); modelGroup.add(shrine);
-          [1.6, 2.9, 4.2].forEach((r, idx) => {
-            const ring = new THREE.Mesh(new THREE.TorusGeometry(r*(0.65+0.35*p), 0.08, 8, 32), makeSettleMat(idx===0?0xef4444:0x2563eb));
-            ring.rotation.x = Math.PI/2; ring.position.set(0, gY + 0.14, 0); modelGroup.add(ring);
+          // Central Plaza / Shrine Accessibility Focus
+          addFountainPlaza(0, gY, 0, 1.35);
+          addCivicTemple(0, gY + 0.14, 0, 1.05, 0x15803d);
+          [1.95, 3.25].forEach((r, idx) => {
+            const ring = makeMesh(new THREE.TorusGeometry(r*(0.72+0.28*p), 0.06, 8, 36), makeSettleMat(idx===0?0xef4444:0x2563eb), false, false);
+            ring.rotation.x = Math.PI/2; ring.position.set(0, gY + 0.08, 0); modelGroup.add(ring);
           });
           for (let i = 0; i < 8; i++) {
             const a = i * Math.PI / 4;
-            addHouse(2.3*Math.cos(a), gY+0.06, 2.3*Math.sin(a), 0.72, 0xfef3c7, 0x7c3aed);
+            addShopBuilding(2.45*Math.cos(a), gY, 2.15*Math.sin(a), { s: 0.68, rotY: -a - Math.PI/2, wallCol: i%2===0?0xfdba74:0xfef3c7, roofCol: i%2===0?0x2563eb:0xd94e2a });
+            addDeciduousTree(3.9*Math.cos(a+0.2), gY, 2.55*Math.sin(a+0.2), 0.9);
           }
-          const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), makeSettleMat(0xf59e0b));
-          beacon.position.set(0, gY + 2.25, 0); beacon.userData = { pulse: true }; processActorsGroup.add(beacon);
         }
+
       } else if (id === '221') {
-        addBaseSlab(13.2, 0.6, 6.2, -2.3, 0xd9ead3);
+        addBaseSlab(13.6, 0.72, 6.4, -2.36, 0x91b856);
         if (s === 0) {
-          // Chessboard / Grid-Iron 90° Streets & Uniform Blocks
-          for (let ix = -2; ix <= 2; ix++) {
-            const st = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 5.4), makeSettleMat(0x334155));
-            st.position.set(ix*2.2, gY+0.06, 0); modelGroup.add(st);
-          }
-          for (let iz = -1; iz <= 1; iz++) {
-            const st = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.12, 0.34), makeSettleMat(0x334155));
-            st.position.set(0, gY+0.06, iz*2.0); modelGroup.add(st);
-          }
+          // Chessboard / Grid-Iron 90° Urban-Rural Plan (channeling image_7365c6.jpg!)
+          [-3.4, 0, 3.4].forEach(rx => addRoadSegment(rx, -2.75, rx, 2.75, gY, 0.78, { lamps: true, crosswalk: true }));
+          [-1.35, 1.35].forEach(rz => addRoadSegment(-6.1, rz, 6.1, rz, gY, 0.78, { lamps: false, crosswalk: true }));
+          addMovingTraffic([[-5.9, gY+0.09, -1.52], [5.9, gY+0.09, -1.52]], 3, 0.22);
+          addMovingTraffic([[5.9, gY+0.09, 1.52], [-5.9, gY+0.09, 1.52]], 3, 0.24, [0x2563eb, 0xf59e0b, 0xef4444]);
           const cols = Math.max(2, Math.round(4 * p));
-          for (let ix = -2; ix < -2 + cols; ix++) {
-            for (let iz = -1; iz <= 0; iz++) {
-              const bx = ix*2.2 + 1.1, bz = iz*2.0 + 1.0;
-              addHouse(bx - 0.45, gY+0.08, bz - 0.35, 0.68, 0xfef3c7, 0xd97706);
-              addHouse(bx + 0.45, gY+0.08, bz + 0.35, 0.68, 0xfef3c7, 0xb45309);
+          const xBlocks = [-5.0, -1.7, 1.7, 5.0];
+          for (let i = 0; i < cols; i++) {
+            const bx = xBlocks[i];
+            if (i === 1) {
+              addShopBuilding(bx, gY, 0, { s: 0.92, wallCol: 0xf59e0b, roofCol: 0x2563eb });
+              addFountainPlaza(bx, gY, -2.15, 0.45);
+              addCivicTemple(bx, gY, 2.25, 0.68, 0x15803d, Math.PI);
+            } else {
+              addCottage(bx - 0.55, gY, -0.15, { s: 0.72, wallCol: 0xfef3c7, roofCol: 0xd94e2a });
+              addCottage(bx + 0.55, gY,  0.15, { s: 0.72, rotY: Math.PI, wallCol: 0xe0f2fe, roofCol: 0x2563eb });
+              addDeciduousTree(bx - 0.6, gY, -2.2, 0.82);
+              addDeciduousTree(bx + 0.6, gY,  2.2, 0.82);
             }
           }
-          addFlowTube([[-5.6, gY+0.25, 0], [5.6, gY+0.25, 0]], 0xf59e0b, 0.06, 6, 0.28);
         } else {
-          // Planned Canal Colony Chak Grid (IGNP style)
-          const canal = new THREE.Mesh(new THREE.BoxGeometry(12.4, 0.22, 0.8), makeSettleMat(0x0284c7));
-          canal.position.set(0, gY+0.11, 0); modelGroup.add(canal);
-          addFlowTube([[-6.0, gY+0.28, 0], [6.0, gY+0.28, 0]], 0x38bdf8, 0.09, 10, 0.3);
+          // Planned Indira Gandhi Canal Colony Chak Grid
+          addRiverRibbon([[-6.4, gY+0.05, 0], [0, gY+0.05, 0], [6.4, gY+0.05, 0]], gY+0.05, 0.95, 10, 0.28);
+          addRoadSegment(-6.2, -1.0, 6.2, -1.0, gY, 0.48, { sidewalk: false });
           for (let i = -2; i <= 2; i++) {
-            const chak = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 1.8), makeSettleMat(0xfef08a));
-            chak.position.set(i*2.35, gY+0.05, -1.65); modelGroup.add(chak);
-            addHouse(i*2.35 - 0.4, gY+0.1, -1.65, 0.62, 0xffffff, 0x2563eb);
-            addHouse(i*2.35 + 0.4, gY+0.1, -1.65, 0.62, 0xffffff, 0x2563eb);
-            const farm = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 1.8*p + 0.4), makeSettleMat(0x22c55e));
-            farm.position.set(i*2.35, gY+0.05, 1.65); modelGroup.add(farm);
+            const cx = i * 2.42;
+            const chak = makeMesh(new THREE.BoxGeometry(2.05, 0.08, 1.55), makeSettleMat(0xfef3c7), false, true);
+            chak.position.set(cx, gY+0.04, -2.05); modelGroup.add(chak);
+            addCottage(cx - 0.48, gY+0.08, -2.05, { s: 0.62, roofCol: 0x2563eb, porch: false });
+            addCottage(cx + 0.48, gY+0.08, -2.05, { s: 0.62, roofCol: 0xd94e2a, porch: false });
+            addCropField(cx, gY, 1.75, 2.05, 1.85*p + 0.45, i%2===0?0x84cc16:0xeab308, 0x65a30d);
+            // Canal bridge
+            const br = makeMesh(new THREE.BoxGeometry(0.45, 0.14, 1.15), makeSettleMat(0x94a3b8), true, true);
+            br.position.set(cx, gY+0.12, 0); modelGroup.add(br);
           }
         }
+
       } else if (id === '222') {
-        addBaseSlab(13.4, 0.6, 6.4, -2.3, 0x15803d);
+        addBaseSlab(13.6, 0.72, 6.6, -2.36, 0x3b6e35);
         if (s === 0) {
-          // Nucleated Core + Concentric Intensive Gardens / Cereals / Pasture
-          const r3 = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.0, 0.12, 32), makeSettleMat(0xeab308));
-          r3.position.set(0, gY+0.06, 0); modelGroup.add(r3);
-          const r2 = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.18, 32), makeSettleMat(0x22c55e));
-          r2.position.set(0, gY+0.09, 0); modelGroup.add(r2);
-          const r1 = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.25, 24), makeSettleMat(0xfde68a));
+          // Nucleated Village Core + Concentric Intensive Gardens / Cereals / Pasture & Wood
+          const r3 = makeMesh(new THREE.CylinderGeometry(3.15, 3.22, 0.10, 28), makeSettleMat(0xdcb43c, { roughness: 0.85 }), false, true);
+          r3.position.set(0, gY+0.05, 0); modelGroup.add(r3);
+          const r2 = makeMesh(new THREE.CylinderGeometry(2.15, 2.22, 0.16, 28), makeSettleMat(0x65a30d, { roughness: 0.82 }), false, true);
+          r2.position.set(0, gY+0.08, 0); modelGroup.add(r2);
+          const r1 = makeMesh(new THREE.CylinderGeometry(1.28, 1.34, 0.24, 20), makeSettleMat(0xe5d3b3, { roughness: 0.85 }), false, true);
           r1.position.set(0, gY+0.12, 0); modelGroup.add(r1);
-          const cnt = Math.max(4, Math.round(9 * p));
+
+          addCivicTemple(0, gY + 0.24, 0, 0.62, 0xb91c1c);
+          const cnt = Math.max(4, Math.round(8 * p));
           for (let i = 0; i < cnt; i++) {
             const a = (i / cnt) * Math.PI * 2;
-            addHouse(0.68*Math.cos(a), gY+0.25, 0.68*Math.sin(a), 0.6);
+            addCottage(0.84*Math.cos(a), gY+0.24, 0.84*Math.sin(a), { s: 0.50, rotY: -a+Math.PI/2, porch: false, smoke: i===0 });
           }
-          addHouse(0, gY+0.25, 0, 0.85, 0xffffff, 0xef4444);
-          for (let i = 0; i < 10; i++) {
-            const a = i * Math.PI / 5;
-            addTree(4.6*Math.cos(a), gY+0.06, 2.6*Math.sin(a), 0.95);
+          for (let i = 0; i < 8; i++) {
+            const a = i * Math.PI / 4;
+            addDeciduousTree(1.75*Math.cos(a), gY+0.16, 1.75*Math.sin(a), 0.58, 0x4d7c0f);
+          }
+          for (let i = 0; i < 14; i++) {
+            const a = (i / 14) * Math.PI * 2;
+            addPineTree(4.7*Math.cos(a), gY+0.04, 2.75*Math.sin(a), 0.92);
           }
         } else {
-          // Von Thünen Distance-Decay Intensity Profile
-          add3DCurve((u) => 2.1 - 3.6 * Math.pow(u, 0.75), -5.4, -5.4 + 10.8*p, 0x16a34a, 0.3);
-          [[-3.8, 2.6, 0x22c55e], [-0.8, 1.7, 0xeab308], [2.4, 1.0, 0x15803d], [4.8, 0.5, 0x78716c]].forEach(([x, h, col]) => {
-            addTower(x, gY+0.05, -1.0, 1.8, h*p + 0.2, 1.6, col);
-          });
+          // Von Thünen Distance-Decay Intensity Transect
+          addCottage(-5.1, gY, -0.9, { s: 0.82, roofCol: 0xb91c1c, smoke: true });
+          addCottage(-4.3, gY, -0.5, { s: 0.68, roofCol: 0xd94e2a });
+          addCropField(-2.4, gY, -0.9, 2.1, 2.6, 0x22c55e, 0x16a34a);
+          addCropField( 0.5, gY, -0.9, 2.5, 2.6, 0xeab308, 0xca8a04);
+          addCropField( 3.6, gY, -0.9, 2.4, 2.6, 0x4d7c0f, 0x3f6212);
+          [2.9, 4.1, 4.9, 5.4].forEach((tx,i) => addPineTree(tx, gY+0.08, -1.6 + (i%2)*1.3, 0.95));
+          add3DCurve((u) => 2.1 - 3.6 * Math.pow(u, 0.75), -5.2, -5.2 + 10.4*p, 0x16a34a, 1.15);
         }
+
       } else if (id === '223') {
-        addBaseSlab(13.4, 0.6, 6.2, -2.3, 0x93c5fd);
+        addBaseSlab(13.6, 0.72, 6.4, -2.36, s === 0 ? 0x7ab050 : 0x2aa8d6);
         if (s === 0) {
-          // Physical Site: Defensive Hill / Dry-Point Terrace above River Meander
-          const hill = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.8, 1.5*p + 0.5, 16), makeSettleMat(0x78716c));
-          hill.position.set(-2.2, gY + (1.5*p + 0.5)/2, 0); modelGroup.add(hill);
-          addTower(-2.2, gY + 1.5*p + 0.5, 0, 1.1, 0.95, 1.1, 0xb45309);
-          addHouse(-2.9, gY + 1.5*p + 0.5, 0.6, 0.65);
-          addHouse(-1.5, gY + 1.5*p + 0.5, -0.5, 0.65);
-          const plain = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.25, 5.2), makeSettleMat(0x4ade80));
-          plain.position.set(3.2, gY + 0.12, 0); modelGroup.add(plain);
-          addFlowTube([[0.4, gY+0.25, -2.8], [1.1, gY+0.25, 0], [0.2, gY+0.25, 2.8]], 0x0284c7, 0.32, 8, 0.24);
+          // Physical Site: Defensive Hilltop Dry-Point Fort + Spring Waterfall + Bridged River + Floodplain
+          const hHill = 1.65 * p + 0.65;
+          addRockCliff(-2.6, gY, 0, 2.3, hHill);
+          addCivicTemple(-2.6, gY + hHill + 0.10, -0.1, 0.88, 0xb45309);
+          addCottage(-3.4, gY + hHill + 0.10,  0.55, { s: 0.58, roofCol: 0xd94e2a, porch: false });
+          addCottage(-1.8, gY + hHill + 0.10,  0.50, { s: 0.58, roofCol: 0xd94e2a, porch: false });
+          addWaterfall(-0.75, gY + hHill, gY + 0.08, 0.2, 0.40);
+          addRiverRibbon([[0.35, gY+0.06, -2.9], [0.85, gY+0.06, 0], [0.15, gY+0.06, 2.9]], gY+0.06, 1.05, 10, 0.25);
+          // Arched stone river bridge
+          const br = makeMesh(new THREE.BoxGeometry(1.7, 0.16, 0.55), makeSettleMat(0xcbd5e1), true, true);
+          br.position.set(0.75, gY + 0.26, 0.55); modelGroup.add(br);
+          addRoadSegment(1.5, 0.55, 5.8, 0.55, gY, 0.52, { sidewalk: false });
+          addCropField(3.8, gY, -1.35, 3.6, 2.2, 0xb7d65c, 0x8fb347);
+          [[-5.3,-1.8],[-5.0,1.6],[5.2,1.9],[2.4,1.9]].forEach(([tx,tz]) => addPineTree(tx, gY, tz, 1.0));
         } else {
-          // Relative Situation: Strategic Nodal Port & 4 Trade Corridors
-          const port = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.3, 0.5, 20), makeSettleMat(0xef4444));
-          port.position.set(0, gY + 0.25, 0); modelGroup.add(port);
-          addTower(0, gY+0.5, 0, 0.85, 1.8*p + 0.5, 0.85, 0x2563eb);
-          [[-5.2,-2.2,0x22c55e],[5.2,-2.2,0x0284c7],[-5.2,2.2,0xf59e0b],[5.2,2.2,0x9333ea]].forEach(([x,z,col]) => {
-            const node = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 1.2), makeSettleMat(col));
-            node.position.set(x, gY+0.35, z); modelGroup.add(node);
-            addFlowTube([[x, gY+0.5, z], [0, gY+0.7, 0]], col, 0.08, 5, 0.26);
+          // Relative Situation: Strategic Nodal Harbor City & 4 Multimodal Trade Corridors
+          const isl = makeMesh(new THREE.CylinderGeometry(1.85, 2.05, 0.34, 10), makeSettleMat(0xd6d3d1), true, true);
+          isl.position.set(0, gY + 0.17, 0); modelGroup.add(isl);
+          addTower(-0.35, gY+0.34, -0.25, 0.72, 2.1*p + 0.6, 0.72, 0x0ea5e9, { style: 'glass' });
+          addTower( 0.45, gY+0.34,  0.25, 0.68, 1.5*p + 0.5, 0.68, 0xf59e0b, { balconies: true });
+          addCivicTemple(0.35, gY+0.34, -0.55, 0.55, 0x15803d);
+
+          [[-5.0,-2.1,0x22c55e],[5.0,-2.1,0x0284c7],[-5.0,2.1,0xf59e0b],[5.0,2.1,0x9333ea]].forEach(([nx,nz,col],i) => {
+            const pIsl = makeMesh(new THREE.CylinderGeometry(1.15, 1.25, 0.26, 8), makeSettleMat(0x91b856), true, true);
+            pIsl.position.set(nx, gY + 0.13, nz); modelGroup.add(pIsl);
+            addShopBuilding(nx, gY+0.26, nz, { s: 0.62, wallCol: 0xfef3c7, roofCol: col });
+            addFlowTube([[nx, gY+0.42, nz], [0, gY+0.68, 0]], col, 0.075, 5, 0.26);
           });
         }
+
       } else if (id === '224') {
-        addBaseSlab(13.2, 0.6, 6.2, -2.3, 0xe2e8f0);
+        addBaseSlab(13.4, 0.72, 6.2, -2.36, 0x8fb359);
         if (s === 0) {
-          // Conzenian Tripartite Exploded Layers: Town Plan -> Building Fabric -> Land Use
-          const gap = 0.75 + 0.85 * p;
-          const l1 = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.16, 4.2), makeSettleMat(0x475569));
-          l1.position.set(0, gY + 0.15, 0); modelGroup.add(l1);
-          const l2 = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.16, 4.2), makeSettleMat(0xf59e0b, { transparent: true, opacity: 0.72 }));
-          l2.position.set(0, gY + 0.15 + gap, 0); modelGroup.add(l2);
-          for (let i = -3; i <= 3; i++) addTower(i*1.05, gY + 0.23 + gap, 0, 0.65, 0.7 + (3-Math.abs(i))*0.35, 0.8, 0x2563eb);
-          const l3 = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.16, 4.2), makeSettleMat(0x22c55e, { transparent: true, opacity: 0.55 }));
-          l3.position.set(0, gY + 0.15 + gap*2.2, 0); modelGroup.add(l3);
+          // Conzenian Tripartite Exploded Layers: Town Plan -> Detailed Building Fabric -> Land Use Overlay
+          const gap = 0.75 + 0.92 * p;
+          // Layer 1: Street & Plot Skeleton
+          const l1 = makeMesh(new THREE.BoxGeometry(9.4, 0.16, 4.6), makeSettleMat(0x3b4252), false, true);
+          l1.position.set(0, gY + 0.12, 0); modelGroup.add(l1);
+          addRoadSegment(-4.5, 0, 4.5, 0, gY+0.15, 0.65, { sidewalk: false });
+          addRoadSegment(0, -2.1, 0, 2.1, gY+0.15, 0.65, { sidewalk: false });
+
+          // Layer 2: Detailed 3D Building Fabric
+          const l2 = makeMesh(new THREE.BoxGeometry(9.4, 0.14, 4.6), makeSettleMat(0xe7e5e4, { transparent: true, opacity: 0.92 }), true, true);
+          l2.position.set(0, gY + 0.16 + gap, 0); modelGroup.add(l2);
+          addTower(-2.6, gY+0.23+gap, -0.9, 0.9, 1.35, 0.85, 0xf59e0b, { balconies: true });
+          addTower( 0.0, gY+0.23+gap, -0.8, 0.95, 2.05, 0.95, 0x0ea5e9, { style: 'glass' });
+          addShopBuilding( 2.4, gY+0.23+gap, -0.9, { s: 0.82, wallCol: 0xfdba74, roofCol: 0x2563eb });
+          addCivicTemple(-2.4, gY+0.23+gap,  1.0, 0.76, 0x15803d);
+          addCottage( 2.4, gY+0.23+gap,  1.0, { s: 0.82, roofCol: 0xd94e2a });
+
+          // Layer 3: Translucent Land-Use Pattern
+          const l3 = makeMesh(new THREE.BoxGeometry(9.4, 0.12, 4.6), makeSettleMat(0x22c55e, { transparent: true, opacity: 0.38 }), false, false);
+          l3.position.set(0, gY + 0.2 + gap * 2.25, 0); modelGroup.add(l3);
         } else {
-          // High Street + Narrow Burgage Plots + CBD Fabric
-          const st = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.14, 0.9), makeSettleMat(0x334155));
-          st.position.set(0, gY+0.07, -1.6); modelGroup.add(st);
-          for (let i = -4; i <= 4; i++) {
-            const plot = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 3.4), makeSettleMat(i%2===0?0xfef3c7:0xfde68a));
-            plot.position.set(i*1.25, gY+0.04, 0.6); modelGroup.add(plot);
-            addTower(i*1.25, gY+0.08, -0.7, 0.92, (1.2 + (4-Math.abs(i))*0.32)*p + 0.3, 0.95, Math.abs(i)<2?0x2563eb:0xd97706);
-          }
-          addFlowTube([[-5.8, gY+0.25, -1.6], [5.8, gY+0.25, -1.6]], 0xef4444, 0.07, 8, 0.3);
-        }
-      } else if (id === '225') {
-        addBaseSlab(13.6, 0.6, 6.0, -2.3, 0xe7dec8);
-        if (s === 0) {
-          // Smooth Rural -> Rurban -> Suburban -> Urban Core Transition
-          [[-4.8, 0x16a34a], [-1.6, 0xeab308], [1.6, 0x2563eb], [4.8, 0x7c3aed]].forEach(([x, col]) => {
-            const z = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.14, 5.0), makeSettleMat(col, { transparent: true, opacity: 0.35 }));
-            z.position.set(x, gY+0.07, 0); modelGroup.add(z);
+          // Full Urban Morphological High Street + Burgage Plots (directly channeling image_7365c6.jpg!)
+          addRoadSegment(-6.2, -1.65, 6.2, -1.65, gY, 0.92, { lamps: true, crosswalk: true });
+          addRoadSegment( 0.0, -2.75, 0.0,  2.75, gY, 0.82, { lamps: true, crosswalk: true });
+          addMovingTraffic([[-6.0, gY+0.09, -1.85], [6.0, gY+0.09, -1.85]], 4, 0.24);
+          addMovingTraffic([[ 6.0, gY+0.09, -1.45], [-6.0, gY+0.09, -1.45]], 4, 0.26, [0x2563eb, 0xef4444, 0xf59e0b, 0xf8fafc]);
+
+          // Burgage plots + stepped buildings
+          [-4.8, -3.4, -2.0, 2.0, 3.4, 4.8].forEach((bx, idx) => {
+            const plot = makeMesh(new THREE.BoxGeometry(1.18, 0.08, 3.1), makeSettleMat(idx%2===0?0xe7e5e4:0xf5f5f4), false, true);
+            plot.position.set(bx, gY + 0.04, 0.75); modelGroup.add(plot);
+            if (Math.abs(bx) < 2.5) {
+              addTower(bx, gY+0.08, -0.25, 0.98, (2.2 + 0.8*p), 0.95, 0x0ea5e9, { style: 'glass' });
+              addShopBuilding(bx, gY+0.08, 1.45, { s: 0.78, wallCol: 0xf59e0b, roofCol: 0x2563eb });
+            } else if (Math.abs(bx) < 4.0) {
+              addTower(bx, gY+0.08, -0.25, 0.95, (1.4 + 0.6*p), 0.92, 0xfdba74, { balconies: true });
+              addCottage(bx, gY+0.08, 1.55, { s: 0.68, roofCol: 0xd94e2a });
+            } else {
+              addCivicTemple(bx, gY+0.08, 0.2, 0.82, 0x15803d);
+              addDeciduousTree(bx, gY+0.08, 1.85, 0.88);
+            }
           });
-          addTree(-5.4, gY+0.14, -1.0, 1.1); addHouse(-4.4, gY+0.14, 0.4, 0.72, 0xfef3c7, 0x16a34a);
-          addHouse(-2.1, gY+0.14, -0.8, 0.78); addHouse(-1.1, gY+0.14, 0.8, 0.82);
-          addTower(1.1, gY+0.14, -0.7, 0.85, 1.4*p+0.5, 0.85, 0x2563eb);
-          addTower(2.2, gY+0.14, 0.7, 0.9, 1.8*p+0.5, 0.9, 0x3b82f6);
-          addTower(4.4, gY+0.14, -0.5, 1.0, 3.2*p+0.7, 1.0, 0x7c3aed);
-          addTower(5.3, gY+0.14, 0.8, 0.95, 2.7*p+0.6, 0.95, 0x6366f1);
-          addFlowTube([[-5.4, gY+0.6, 2.0], [5.4, gY+2.6*p+0.8, 2.0]], 0xef4444, 0.08, 8, 0.26);
-        } else {
-          // Crossing Density vs Agrarian Share Gradient Curves
-          add3DCurve((u) => -1.8 + 3.8 * Math.pow(u, 1.5), -5.4, -5.4 + 10.8*p, 0x7c3aed, 0.5);
-          add3DCurve((u) => 1.9 - 3.6 * Math.pow(u, 1.2), -5.4, -5.4 + 10.8*p, 0x16a34a, -0.5);
+          addFountainPlaza(4.8, gY, -2.35, 0.46);
+          addDeciduousTree(-4.8, gY, -2.4, 0.9);
         }
-      } else if (id === '226') {
-        addBaseSlab(13.2, 0.6, 5.6, -2.3, 0xe7dec8);
+
+      } else if (id === '225') {
+        addBaseSlab(13.8, 0.72, 6.2, -2.36, 0x91b856);
         if (s === 0) {
-          // Zipf's Rank-Size Towers (P1, P1/2, P1/3 ... P1/8) + Hyperbola
+          // Seamless Rural -> Rurban -> Suburban -> Urban Core Diorama Panorama
+          addRoadSegment(-6.3, 1.45, 6.3, 1.45, gY, 0.76, { lamps: true, crosswalk: true });
+          addMovingTraffic([[-6.1, gY+0.09, 1.28], [6.1, gY+0.09, 1.28]], 5, 0.22);
+
+          // Zone 1: Deep Rural
+          addCropField(-5.2, gY, -1.1, 2.4, 2.9, 0xa3c948, 0x7da332);
+          addCottage(-5.0, gY+0.06, -0.4, { s: 0.76, roofCol: 0xb45309, smoke: true });
+          addPineTree(-6.0, gY, -2.1, 1.05); addPineTree(-4.2, gY, -2.0, 0.92);
+
+          // Zone 2: Rurban / Desakota
+          addCropField(-2.0, gY, -1.7, 2.4, 1.5, 0xeab308, 0xca8a04);
+          addShopBuilding(-2.3, gY, 0.15, { s: 0.76, wallCol: 0xfdba74, roofCol: 0x2563eb });
+          addCottage(-1.1, gY, 0.10, { s: 0.70, roofCol: 0xd94e2a });
+          addDeciduousTree(-3.2, gY, 0.2, 0.88);
+
+          // Zone 3: Suburban
+          const subPad = makeMesh(new THREE.BoxGeometry(2.8, 0.10, 3.3), makeSettleMat(0xd6d3d1), false, true);
+          subPad.position.set(1.5, gY+0.05, -0.8); modelGroup.add(subPad);
+          addTower(0.85, gY+0.10, -1.3, 0.92, 1.45*p + 0.55, 0.92, 0xfdba74, { balconies: true });
+          addTower(2.15, gY+0.10, -0.2, 0.92, 1.75*p + 0.55, 0.92, 0xfef3c7, { balconies: true });
+          addCivicTemple(2.15, gY+0.10, -1.65, 0.65, 0x15803d);
+
+          // Zone 4: Metropolitan Urban Core
+          const cbdPad = makeMesh(new THREE.BoxGeometry(3.1, 0.12, 3.6), makeSettleMat(0xcbd5e1), false, true);
+          cbdPad.position.set(4.8, gY+0.06, -0.8); modelGroup.add(cbdPad);
+          addTower(4.2, gY+0.12, -1.35, 1.05, 3.25*p + 0.75, 1.05, 0x0ea5e9, { style: 'glass' });
+          addTower(5.45, gY+0.12, -0.35, 0.98, 2.75*p + 0.65, 0.98, 0x7c3aed, { style: 'glass' });
+          addTower(4.3, gY+0.12,  0.25, 0.85, 2.1*p + 0.55, 0.85, 0x2563eb, { style: 'glass' });
+          addDeciduousTree(5.6, gY+0.12, -1.9, 0.82);
+        } else {
+          // Socioeconomic & Density Crossing Curves over Miniature Landscape Strips
+          addCottage(-5.0, gY, -1.4, { s: 0.72, roofCol: 0x16a34a });
+          addShopBuilding(-1.7, gY, -1.4, { s: 0.72, wallCol: 0xfdba74, roofCol: 0xf59e0b });
+          addTower(1.8, gY, -1.4, 0.85, 1.6, 0.85, 0x2563eb, { balconies: true });
+          addTower(4.9, gY, -1.4, 1.0, 2.8, 1.0, 0x7c3aed, { style: 'glass' });
+          add3DCurve((u) => -1.7 + 3.8 * Math.pow(u, 1.45), -5.4, -5.4 + 10.8*p, 0x7c3aed, 0.9);
+          add3DCurve((u) =>  1.9 - 3.6 * Math.pow(u, 1.15), -5.4, -5.4 + 10.8*p, 0x16a34a, -0.1);
+        }
+
+      } else if (id === '226') {
+        addBaseSlab(13.6, 0.72, 5.8, -2.36, 0x91b856);
+        if (s === 0) {
+          // Zipf's Rank-Size Architectural Skylines (Ranks 1..8) + Hyperbola
+          addRoadSegment(-6.1, 1.65, 6.1, 1.65, gY, 0.62, { lamps: true });
+          addMovingTraffic([[-5.9, gY+0.09, 1.52], [5.9, gY+0.09, 1.52]], 4, 0.22);
           for (let n = 1; n <= 8; n++) {
-            const h = (3.9 / n) * (0.35 + 0.65*p) + 0.18;
-            addTower(-5.2 + (n-1)*1.48, gY+0.05, 0, 1.05, h, 1.2, n===1?0xef4444:0x2563eb);
+            const x = -5.3 + (n - 1) * 1.50;
+            const h = (3.85 / n) * (0.38 + 0.62 * p) + 0.22;
+            const plinth = makeMesh(new THREE.BoxGeometry(1.22, 0.10, 2.2), makeSettleMat(0xd6d3d1), false, true);
+            plinth.position.set(x, gY + 0.05, -0.35); modelGroup.add(plinth);
+            if (n <= 2) {
+              addTower(x, gY+0.10, -0.45, 0.92, h, 0.92, n===1?0xef4444:0x0ea5e9, { style: 'glass' });
+              addTower(x + 0.26, gY+0.10, 0.25, 0.48, h*0.58, 0.48, 0xfdba74, { balconies: true });
+            } else if (n <= 5) {
+              addTower(x, gY+0.10, -0.35, 0.85, h, 0.85, 0x2563eb, { balconies: true });
+            } else {
+              addShopBuilding(x, gY+0.10, -0.35, { s: 0.68, wallCol: 0xfef3c7, roofCol: 0x2563eb });
+            }
           }
-          add3DCurve((u) => gY + 0.25 + (3.9 / (1 + u*7)) * (0.35 + 0.65*p), -5.2, -5.2 + 10.36*p, 0x22c55e, 1.0, 0.09);
+          add3DCurve((u) => gY + 0.35 + (3.85 / (1 + u * 7)) * (0.38 + 0.62 * p), -5.3, -5.3 + 10.5*p, 0x16a34a, 0.95, 0.09);
         } else {
           // Log-Log Linear Rank-Size Line vs Concave Primate Deviation
-          add3DCurve((u) => 2.1 - 3.8 * u, -5.2, -5.2 + 10.4*p, 0x2563eb, 0.4, 0.12);
-          add3DCurve((u) => 2.1 - 3.8 * Math.pow(u, 0.45), -5.2, -5.2 + 10.4*p, 0xef4444, -0.5, 0.09);
+          for (let n = 1; n <= 6; n++) {
+            const x = -5.0 + (n - 1) * 2.0;
+            addTower(x, gY, -1.4, 0.68, Math.max(0.45, 2.6 - (n-1)*0.44), 0.68, 0x2563eb, { style: n<=2?'glass':'midrise' });
+          }
+          add3DCurve((u) => 2.1 - 3.8 * u, -5.2, -5.2 + 10.4*p, 0x2563eb, 0.85, 0.11);
+          add3DCurve((u) => 2.1 - 3.8 * Math.pow(u, 0.45), -5.2, -5.2 + 10.4*p, 0xef4444, 0.05, 0.09);
         }
+
       } else if (id === '227') {
-        addBaseSlab(13.2, 0.6, 5.8, -2.3, 0xe7dec8);
+        addBaseSlab(13.6, 0.72, 6.2, -2.36, 0x91b856);
         if (s === 0) {
-          // Primate City Tower (P1 >> 2x P2) towering over stunted secondary cities
-          addTower(-4.0, gY+0.05, 0, 1.9, 3.2*p + 1.2, 1.9, 0xef4444);
-          [0.72, 0.56, 0.44, 0.36, 0.28].forEach((h, i) => {
-            addTower(-0.8 + i*1.55, gY+0.05, 0, 1.0, h, 1.1, 0x64748b);
+          // Primate City Metropolis Block (Left) Towering Over Stunted Secondary Towns (Right)
+          const pPad = makeMesh(new THREE.BoxGeometry(3.8, 0.14, 4.4), makeSettleMat(0xcbd5e1), false, true);
+          pPad.position.set(-4.1, gY + 0.07, 0); modelGroup.add(pPad);
+          const pH = 3.2 * p + 1.15;
+          addTower(-4.1, gY+0.14, -0.35, 1.35, pH, 1.35, 0xef4444, { style: 'glass' });
+          addTower(-5.15, gY+0.14, 0.65, 0.85, pH*0.72, 0.85, 0x0ea5e9, { style: 'glass' });
+          addTower(-3.05, gY+0.14, 0.75, 0.85, pH*0.64, 0.85, 0xf59e0b, { balconies: true });
+          addCivicTemple(-4.1, gY+0.14, 1.35, 0.72, 0x15803d);
+
+          const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.38), makeSettleMat(0xf59e0b, { emissive: 0xf59e0b, emissiveIntensity: 0.4 }));
+          crown.position.set(-4.1, gY + pH + 0.75, -0.35); crown.userData = { spinY: 1.5, pulse: true }; processActorsGroup.add(crown);
+
+          addRoadSegment(-2.1, 1.65, 5.8, 1.65, gY, 0.56, { sidewalk: false });
+          [0.78, 0.64, 0.54, 0.48, 0.42].forEach((sc, i) => {
+            const sx = -0.8 + i * 1.55;
+            const pad = makeMesh(new THREE.BoxGeometry(1.15, 0.08, 1.6), makeSettleMat(0xe7e5e4), false, true);
+            pad.position.set(sx, gY + 0.04, -0.2); modelGroup.add(pad);
+            addCottage(sx, gY + 0.08, -0.2, { s: sc + 0.22, wallCol: 0xe2e8f0, roofCol: 0x64748b, porch: false });
+            addDeciduousTree(sx + 0.35, gY+0.08, -0.85, 0.55);
           });
-          const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), makeSettleMat(0xf59e0b));
-          crown.position.set(-4.0, gY + 3.2*p + 1.7, 0); crown.userData = { spinY: 1.5, pulse: true }; processActorsGroup.add(crown);
         } else {
-          // Core-Periphery Talent & Capital Inflow into Primate Capital
-          addTower(0, gY+0.05, 0, 1.8, 3.0*p + 1.0, 1.8, 0xef4444);
+          // Core-Periphery Primate Capital Drain
+          const hub = makeMesh(new THREE.CylinderGeometry(1.75, 1.9, 0.22, 12), makeSettleMat(0xcbd5e1), true, true);
+          hub.position.set(0, gY + 0.11, 0); modelGroup.add(hub);
+          const pH = 2.9 * p + 1.05;
+          addTower(0, gY+0.22, 0, 1.15, pH, 1.15, 0xef4444, { style: 'glass' });
+          addTower(-0.9, gY+0.22, 0.45, 0.65, pH*0.62, 0.65, 0x0ea5e9, { style: 'glass' });
+          addCivicTemple(0.85, gY+0.22, 0.45, 0.62, 0x15803d);
+
           for (let i = 0; i < 6; i++) {
             const a = i * Math.PI / 3;
-            const px = 4.5*Math.cos(a), pz = 2.4*Math.sin(a);
-            addTower(px, gY+0.05, pz, 0.7, 0.55, 0.7, 0x64748b);
-            addFlowTube([[px, gY+0.6, pz], [0, gY + 1.5*p + 0.8, 0]], 0xf59e0b, 0.07, 4, 0.28);
+            const px = 4.65 * Math.cos(a), pz = 2.35 * Math.sin(a);
+            addCottage(px, gY, pz, { s: 0.68, wallCol: 0xfef3c7, roofCol: 0x64748b, porch: false });
+            addFlowTube([[px, gY + 0.6, pz], [0, gY + pH * 0.55, 0]], 0xf59e0b, 0.068, 4, 0.28);
           }
         }
+
       } else if (id === '228') {
-        addBaseSlab(13.6, 0.6, 6.4, -2.3, 0xfef9c3);
+        addBaseSlab(13.8, 0.72, 6.6, -2.36, 0x91b856);
         if (s === 0) {
-          // Christaller K=3 Nested Hexagonal Central Place Hierarchy
-          addHexRing(0, gY+0.04, 0, 2.8, 0xef4444, 0.16);
-          addTower(0, gY+0.05, 0, 0.9, 2.4*p + 0.6, 0.9, 0xef4444);
+          // Christaller K=3 Nested Hexagonal Central Place Diorama
+          addHexPad(0, gY, 0, 2.75, 0xfef9c3, 0xef4444, 0.16);
+          addTower(0, gY+0.16, 0, 0.92, 2.4*p + 0.7, 0.92, 0xef4444, { style: 'glass' });
+          addCivicTemple(0.85, gY+0.16, 0.4, 0.56, 0x15803d);
+          addFountainPlaza(-0.85, gY+0.16, 0.4, 0.36);
+
           for (let i = 0; i < 6; i++) {
             const a = i * Math.PI / 3;
-            const vx = 2.8*Math.cos(a), vz = 2.8*Math.sin(a);
-            addHexRing(vx, gY+0.04, vz, 1.35, 0x2563eb, 0.1);
-            addTower(vx, gY+0.05, vz, 0.55, 1.1*p + 0.35, 0.55, 0x2563eb);
-            addFlowTube([[vx, gY+0.6, vz], [0, gY+1.1, 0]], 0xf59e0b, 0.06, 3, 0.24);
+            const vx = 2.75 * Math.cos(a), vz = 2.75 * Math.sin(a);
+            addHexPad(vx, gY, vz, 1.32, 0xe0f2fe, 0x2563eb, 0.12);
+            addTower(vx, gY+0.12, vz, 0.56, 1.05*p + 0.42, 0.56, 0x2563eb, { balconies: true });
+            addCottage(vx + 0.48*Math.cos(a), gY+0.12, vz + 0.48*Math.sin(a), { s: 0.44, roofCol: 0xd94e2a, porch: false });
+            addFlowTube([[vx, gY+0.55, vz], [0, gY+1.15, 0]], 0xf59e0b, 0.058, 3, 0.24);
           }
         } else {
-          // Side-by-Side K=3 (Marketing), K=4 (Transport), K=7 (Administrative) Hexagons
-          [[-4.3, 3, 0x22c55e], [0, 4, 0x2563eb], [4.3, 7, 0x9333ea]].forEach(([cx, k, col]) => {
-            addHexRing(cx, gY+0.05, 0, 1.85, col, 0.15);
-            addTower(cx, gY+0.05, 0, 0.65, 1.7*p + 0.4, 0.65, 0xef4444);
+          // Side-by-Side K=3 (Marketing), K=4 (Transport Highways), K=7 (Administrative Nested)
+          [[-4.4, 3, 0x16a34a, 0xdcfce7], [0, 4, 0x2563eb, 0xe0f2fe], [4.4, 7, 0x9333ea, 0xf3e8ff]].forEach(([cx, k, col, padCol]) => {
+            addHexPad(cx, gY, 0, 1.92, padCol, col, 0.16);
+            addTower(cx, gY+0.16, 0, 0.68, 1.75*p + 0.5, 0.68, 0xef4444, { style: 'glass' });
             for (let i = 0; i < 6; i++) {
-              const a = i * Math.PI / 3 + (k===4 ? Math.PI/6 : 0);
-              const rad = k === 3 ? 1.85 : (k === 4 ? 1.6 : 0.95);
-              addTower(cx + rad*Math.cos(a), gY+0.05, rad*Math.sin(a), 0.36, 0.72, 0.36, col);
+              const a = i * Math.PI / 3 + (k === 4 ? Math.PI / 6 : 0);
+              const rad = k === 3 ? 1.88 : (k === 4 ? 1.62 : 1.02);
+              const tx = cx + rad * Math.cos(a), tz = rad * Math.sin(a);
+              addCottage(tx, gY+0.16, tz, { s: 0.46, roofCol: col, porch: false });
+              if (k === 4 && i < 3) {
+                addRoadSegment(cx - rad*Math.cos(a), -rad*Math.sin(a), tx, tz, gY+0.14, 0.24, { sidewalk: false });
+              }
             }
           });
         }
+
       } else if (id === '229') {
-        addBaseSlab(13.2, 0.6, 5.8, -2.3, 0xe7dec8);
+        addBaseSlab(13.4, 0.72, 6.2, -2.36, 0x8fb359);
         if (s === 0) {
-          // 6-Tier Stepped Settlement Hierarchy Pyramid (Hamlet -> Megacity)
+          // 6-Tier Stepped Architectural Hierarchy Ziggurat (Hamlet -> Megacity)
           const tiers = [
-            [9.6, 0x16a34a], [8.0, 0x22c55e], [6.4, 0x0284c7], [4.8, 0x2563eb], [3.2, 0xf59e0b], [1.6, 0xef4444]
+            [10.8, 0x65a30d, 'hamlet'],
+            [ 9.0, 0x84cc16, 'village'],
+            [ 7.2, 0x0284c7, 'town'],
+            [ 5.4, 0x2563eb, 'city'],
+            [ 3.6, 0xf59e0b, 'metro'],
+            [ 1.9, 0xef4444, 'mega']
           ];
-          tiers.forEach(([w, col], i) => {
-            const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.52, 2.2), makeSettleMat(col));
-            m.position.set(0, gY + 0.3 + i*0.58*(0.55+0.45*p), 0); modelGroup.add(m);
+          const stepH = 0.56 * (0.58 + 0.42 * p);
+          tiers.forEach(([w, col, kind], i) => {
+            const ty = gY + i * stepH;
+            const slab = makeMesh(new THREE.BoxGeometry(w, stepH * 0.88, 2.55), makeSettleMat(col, { roughness: 0.65 }), true, true);
+            slab.position.set(0, ty + stepH * 0.44, 0); modelGroup.add(slab);
+            const topY = ty + stepH * 0.88;
+            if (kind === 'hamlet') {
+              addCottage(-w/2 + 0.55, topY, 0.7, { s: 0.45, porch: false });
+              addPineTree(w/2 - 0.55, topY, 0.7, 0.55);
+            } else if (kind === 'village') {
+              addCottage(-w/2 + 0.55, topY, 0.7, { s: 0.48, roofCol: 0xd94e2a, porch: false });
+              addCottage( w/2 - 0.55, topY, 0.7, { s: 0.48, roofCol: 0xb45309, porch: false });
+            } else if (kind === 'town') {
+              addShopBuilding(-w/2 + 0.65, topY, 0.65, { s: 0.45, roofCol: 0x2563eb });
+              addShopBuilding( w/2 - 0.65, topY, 0.65, { s: 0.45, roofCol: 0xd94e2a });
+            } else if (kind === 'city') {
+              addTower(-w/2 + 0.55, topY, 0.6, 0.46, 0.75, 0.46, 0xfdba74);
+              addTower( w/2 - 0.55, topY, 0.6, 0.46, 0.75, 0.46, 0x0ea5e9);
+            } else if (kind === 'metro') {
+              addTower(-w/2 + 0.55, topY, 0.55, 0.52, 0.95, 0.52, 0x0ea5e9, { style: 'glass' });
+              addTower( w/2 - 0.55, topY, 0.55, 0.52, 0.95, 0.52, 0x2563eb, { style: 'glass' });
+            } else {
+              addTower(0, topY, 0, 0.75, 1.35, 0.75, 0xef4444, { style: 'glass' });
+              const apex = new THREE.Mesh(new THREE.OctahedronGeometry(0.28), makeSettleMat(0xf59e0b, { emissive: 0xf59e0b, emissiveIntensity: 0.5 }));
+              apex.position.set(0, topY + 1.75, 0); apex.userData = { pulse: true, spinY: 1.8 }; processActorsGroup.add(apex);
+            }
           });
-          const apex = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), makeSettleMat(0xf59e0b));
-          apex.position.set(0, gY + 0.5 + 6*0.58*(0.55+0.45*p), 0); apex.userData = { pulse: true }; processActorsGroup.add(apex);
         } else {
-          // Inverse Settlement Count vs Functional Complexity Curves
-          add3DCurve((u) => -1.8 + 3.8 * Math.pow(u, 1.3), -5.2, -5.2 + 10.4*p, 0xef4444, 0.5);
-          add3DCurve((u) => 2.0 - 3.7 * Math.pow(u, 0.7), -5.2, -5.2 + 10.4*p, 0x16a34a, -0.5);
+          // Inverse Frequency vs Functional Complexity over Ranked Miniature Settlements
+          addCottage(-4.8, gY, -1.4, { s: 0.58, roofCol: 0x16a34a });
+          addShopBuilding(-1.8, gY, -1.4, { s: 0.68, roofCol: 0x0284c7 });
+          addTower(1.4, gY, -1.4, 0.82, 1.55, 0.82, 0xf59e0b, { balconies: true });
+          addTower(4.6, gY, -1.4, 1.05, 2.75, 1.05, 0xef4444, { style: 'glass' });
+          add3DCurve((u) => -1.7 + 3.8 * Math.pow(u, 1.3), -5.2, -5.2 + 10.4*p, 0xef4444, 0.85);
+          add3DCurve((u) =>  2.0 - 3.7 * Math.pow(u, 0.7), -5.2, -5.2 + 10.4*p, 0x16a34a, -0.05);
         }
+
       } else if (id === '230') {
-        addBaseSlab(13.4, 0.6, 6.2, -2.3, 0x22c55e);
+        addBaseSlab(13.6, 0.72, 6.4, -2.36, 0x5c9c3d);
         if (s === 0) {
-          // Concentric Urban Core -> Inner Urban Fringe -> Outer Rural Fringe -> Green Belt
-          const rOut = 2.4 + 1.1*p;
-          const outer = new THREE.Mesh(new THREE.CylinderGeometry(rOut, rOut, 0.12, 28), makeSettleMat(0xf59e0b));
-          outer.position.set(0, gY+0.06, 0); modelGroup.add(outer);
-          const inner = new THREE.Mesh(new THREE.CylinderGeometry(rOut*0.68, rOut*0.68, 0.18, 28), makeSettleMat(0xef4444));
-          inner.position.set(0, gY+0.09, 0); modelGroup.add(inner);
-          const core = new THREE.Mesh(new THREE.CylinderGeometry(rOut*0.36, rOut*0.36, 0.24, 24), makeSettleMat(0x2563eb));
-          core.position.set(0, gY+0.12, 0); modelGroup.add(core);
-          addTower(0, gY+0.24, 0, 0.85, 2.5, 0.85, 0x1d4ed8);
+          // Pryor's Concentric Urban Core -> Inner Urban Fringe -> Outer Rural Fringe -> Green Belt
+          const rOut = 2.4 + 1.05 * p;
+          const outer = makeMesh(new THREE.CylinderGeometry(rOut, rOut + 0.08, 0.10, 24), makeSettleMat(0xfde68a), false, true);
+          outer.position.set(0, gY+0.05, 0); modelGroup.add(outer);
+          const inner = makeMesh(new THREE.CylinderGeometry(rOut*0.66, rOut*0.70, 0.16, 24), makeSettleMat(0xfecaca), false, true);
+          inner.position.set(0, gY+0.08, 0); modelGroup.add(inner);
+          const core = makeMesh(new THREE.CylinderGeometry(rOut*0.35, rOut*0.38, 0.22, 20), makeSettleMat(0xcbd5e1), false, true);
+          core.position.set(0, gY+0.11, 0); modelGroup.add(core);
+
+          // Urban CBD Core
+          addTower(0, gY+0.22, 0, 0.92, 2.65, 0.92, 0x0ea5e9, { style: 'glass' });
+          addTower(-0.55, gY+0.22, 0.45, 0.56, 1.8, 0.56, 0x2563eb, { style: 'glass' });
+
+          // Inner Urban Fringe: Apartments, Shopping Plazas, Warehouses
           for (let i = 0; i < 6; i++) {
             const a = i * Math.PI / 3;
-            addTower(rOut*0.52*Math.cos(a), gY+0.18, rOut*0.52*Math.sin(a), 0.5, 1.0, 0.5, 0xdc2626);
-            addHouse(rOut*0.86*Math.cos(a+0.3), gY+0.12, rOut*0.86*Math.sin(a+0.3), 0.65);
+            const ix = rOut * 0.52 * Math.cos(a), iz = rOut * 0.52 * Math.sin(a);
+            if (i % 2 === 0) addTower(ix, gY+0.16, iz, 0.54, 1.05, 0.54, 0xfdba74, { balconies: true });
+            else addShopBuilding(ix, gY+0.16, iz, { s: 0.54, rotY: -a, roofCol: 0xef4444 });
+            // Outer Rural Fringe: Cottages, Brick Kilns, Crop Plots
+            const ox = rOut * 0.85 * Math.cos(a + 0.35), oz = rOut * 0.85 * Math.sin(a + 0.35);
+            addCottage(ox, gY+0.10, oz, { s: 0.54, roofCol: 0xb45309, porch: false, smoke: i%2===0 });
+          }
+          // Statutory Green Belt Forest Ring
+          for (let i = 0; i < 14; i++) {
+            const a = (i / 14) * Math.PI * 2;
+            const gx = 5.1 * Math.cos(a), gz = 2.7 * Math.sin(a);
+            i%2===0 ? addPineTree(gx, gY, gz, 0.95) : addDeciduousTree(gx, gY, gz, 0.92);
           }
         } else {
-          // Land-Value Gradient & Speculative Conversion Wave
-          add3DCurve((u) => 2.1 - 3.8 * Math.pow(u, 0.65), -5.4, -5.4 + 10.8*p, 0xef4444, 0.4);
-          const fringeZone = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.2, 2.2), makeSettleMat(0xf59e0b, { transparent: true, opacity: 0.3 }));
-          fringeZone.position.set(0, gY + 1.65, 0); modelGroup.add(fringeZone);
+          // Fringe Land-Value Conflict & Speculation Transect
+          addTower(-4.8, gY, -1.1, 1.1, 2.7, 1.1, 0x2563eb, { style: 'glass' });
+          addShopBuilding(-1.9, gY, -1.1, { s: 0.85, roofCol: 0xef4444 });
+          addCottage(0.8, gY, -1.1, { s: 0.78, roofCol: 0xd97706, smoke: true });
+          addCropField(4.2, gY, -1.1, 2.6, 2.4, 0x65a30d, 0x4d7c0f);
+          addPineTree(5.2, gY, -1.9, 1.0); addDeciduousTree(3.6, gY, -2.0, 0.9);
+          add3DCurve((u) => 2.1 - 3.7 * Math.pow(u, 0.65), -5.4, -5.4 + 10.8*p, 0xef4444, 0.9);
+          const conflict = makeMesh(new THREE.BoxGeometry(3.9, 3.0, 2.4), makeSettleMat(0xf59e0b, { transparent: true, opacity: 0.24 }), false, false);
+          conflict.position.set(0, gY + 1.55, -0.2); modelGroup.add(conflict);
         }
+
       } else if (id === '231') {
-        addBaseSlab(13.6, 0.6, 6.2, -2.3, 0x86efac);
+        addBaseSlab(13.8, 0.72, 6.4, -2.36, 0x8fb359);
         if (s === 0) {
-          // Historic Core + Ribbon Highway Sprawl + Discontinuous Leapfrog Clusters
-          addTower(-4.8, gY+0.05, 0, 1.4, 2.6, 1.4, 0x2563eb);
-          addTower(-3.8, gY+0.05, 0.8, 0.9, 1.7, 0.9, 0x3b82f6);
-          // Ribbon along highway
-          const hwy = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.12, 0.5), makeSettleMat(0x334155));
-          hwy.position.set(0.8, gY+0.06, -1.6); modelGroup.add(hwy);
-          for (let i = 0; i < Math.max(3, Math.round(7*p)); i++) {
-            addHouse(-2.2 + i*1.15, gY+0.06, -2.25, 0.62, 0xfef3c7, 0xef4444);
-            addHouse(-2.2 + i*1.15, gY+0.06, -0.95, 0.62, 0xfef3c7, 0xef4444);
+          // Low-Density, Ribbon & Leapfrog Urban Sprawl Diorama
+          const cPad = makeMesh(new THREE.BoxGeometry(3.2, 0.14, 4.4), makeSettleMat(0xcbd5e1), false, true);
+          cPad.position.set(-4.8, gY + 0.07, 0); modelGroup.add(cPad);
+          addTower(-5.2, gY+0.14, -0.6, 1.15, 2.75, 1.15, 0x0ea5e9, { style: 'glass' });
+          addTower(-4.1, gY+0.14,  0.55, 0.90, 1.95, 0.90, 0x2563eb, { balconies: true });
+          addCivicTemple(-5.2, gY+0.14, 1.25, 0.68, 0x15803d);
+
+          // Arterial Highway + Ribbon Sprawl
+          addRoadSegment(-3.2, -1.55, 6.1, -1.55, gY, 0.82, { lamps: true, crosswalk: true });
+          addMovingTraffic([[-3.1, gY+0.09, -1.72], [6.0, gY+0.09, -1.72]], 4, 0.26);
+          addMovingTraffic([[ 6.0, gY+0.09, -1.38], [-3.1, gY+0.09, -1.38]], 4, 0.28, [0xef4444, 0xf59e0b, 0x3b82f6, 0xf8fafc]);
+          const nRib = Math.max(3, Math.round(7 * p));
+          for (let i = 0; i < nRib; i++) {
+            const rx = -2.2 + i * 1.28;
+            addShopBuilding(rx, gY, -2.42, { s: 0.60, wallCol: 0xfdba74, roofCol: 0xef4444 });
+            addCottage(rx, gY, -0.68, { s: 0.56, rotY: Math.PI, roofCol: 0xd94e2a, porch: false });
           }
-          // Leapfrog isolated townships
-          [[1.6, 1.4], [4.6, 1.5]].forEach(([lx, lz]) => {
-            const pad = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 1.6), makeSettleMat(0xe9d5ff));
-            pad.position.set(lx, gY+0.05, lz); modelGroup.add(pad);
-            addHouse(lx-0.4, gY+0.1, lz-0.3, 0.6, 0xffffff, 0x9333ea);
-            addHouse(lx+0.4, gY+0.1, lz+0.3, 0.6, 0xffffff, 0x9333ea);
+
+          // Leapfrog Discontinuous Subdivisions Skipping Vacant Farmland
+          addCropField(-0.8, gY, 1.5, 2.6, 2.2, 0xb7d65c, 0x8fb347);
+          [[1.9, 1.45], [5.0, 1.55]].forEach(([lx, lz]) => {
+            const lp = makeMesh(new THREE.BoxGeometry(2.15, 0.10, 2.05), makeSettleMat(0xe9d5ff), false, true);
+            lp.position.set(lx, gY+0.05, lz); modelGroup.add(lp);
+            addCottage(lx - 0.52, gY+0.10, lz - 0.42, { s: 0.58, roofCol: 0x9333ea, porch: false });
+            addCottage(lx + 0.52, gY+0.10, lz + 0.42, { s: 0.58, rotY: Math.PI, roofCol: 0x7c3aed, porch: false });
+            addDeciduousTree(lx + 0.52, gY+0.10, lz - 0.48, 0.68);
           });
-          addFlowTube([[-4.2, gY+0.3, -1.6], [5.4, gY+0.3, -1.6]], 0xef4444, 0.07, 8, 0.32);
         } else {
-          // Car Sprawl (Left) vs Compact Transit-Oriented Development (Right)
-          const spPad = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.12, 5.2), makeSettleMat(0xfde68a));
-          spPad.position.set(-3.3, gY+0.06, 0); modelGroup.add(spPad);
-          [[-5.2,-1.6],[-3.4,-0.8],[-1.6,-1.7],[-4.6,1.2],[-2.4,1.4],[-1.4,0.3]].forEach(([x,z]) => addHouse(x, gY+0.12, z, 0.65, 0xfef3c7, 0xef4444));
-          const todPad = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.12, 5.2), makeSettleMat(0x22c55e));
-          todPad.position.set(3.3, gY+0.06, 0); modelGroup.add(todPad);
-          addFlowTube([[1.0, gY+0.25, 0], [5.6, gY+0.25, 0]], 0x0284c7, 0.1, 8, 0.32);
-          [1.8, 3.3, 4.8].forEach((tx) => addTower(tx, gY+0.12, 0, 0.85, 2.2*p + 0.6, 0.85, 0x2563eb));
-        }
-      } else if (id === '232') {
-        addBaseSlab(13.6, 0.6, 6.2, -2.3, 0xe7dec8);
-        if (s === 0) {
-          // 4-Criteria Pillars: House Types, Spacing, Shape, Function
-          [[-4.5, 0xd97706], [-1.5, 0x2563eb], [1.5, 0x9333ea], [4.5, 0x16a34a]].forEach(([x, col], idx) => {
-            const h = (1.6 + idx*0.35) * (0.5 + 0.5*p);
-            addTower(x, gY+0.05, 0, 2.0, h, 2.2, col);
-            addHouse(x, gY+0.05 + h, 0, 0.82, 0xfef3c7, col);
+          // Car Sprawl (Left) vs Compact Transit-Oriented Development TOD (Right)
+          const spPad = makeMesh(new THREE.BoxGeometry(6.0, 0.12, 5.4), makeSettleMat(0xe5d3b3), false, true);
+          spPad.position.set(-3.4, gY + 0.06, 0); modelGroup.add(spPad);
+          addRoadSegment(-6.1, 0, -0.7, 0, gY+0.12, 0.56, { sidewalk: false });
+          addMovingTraffic([[-5.9, gY+0.21, -0.12], [-0.9, gY+0.21, -0.12]], 3, 0.25);
+          [[-5.3,-1.65],[-3.4,-1.25],[-1.5,-1.75],[-4.8,1.35],[-2.8,1.55],[-1.4,0.95]].forEach(([x,z],i) =>
+            addCottage(x, gY+0.12, z, { s: 0.64, roofCol: 0xef4444, rotY: i*0.6 })
+          );
+
+          const todPad = makeMesh(new THREE.BoxGeometry(6.0, 0.12, 5.4), makeSettleMat(0x65a30d), false, true);
+          todPad.position.set(3.4, gY + 0.06, 0); modelGroup.add(todPad);
+          // Elevated Transit Corridor + 3 Dense Walkable Nodes + Saved Green Belt
+          const rail = makeMesh(new THREE.BoxGeometry(5.2, 0.14, 0.36), makeSettleMat(0x0284c7), true, true);
+          rail.position.set(3.4, gY + 0.48, 0); modelGroup.add(rail);
+          addFlowTube([[1.0, gY+0.62, 0], [5.8, gY+0.62, 0]], 0x38bdf8, 0.09, 6, 0.32);
+          [1.6, 3.4, 5.2].forEach((tx, idx) => {
+            addTower(tx, gY+0.12, -0.75, 0.85, (2.2*p + 0.65) * (idx===1?1.15:0.88), 0.85, idx===1?0x0ea5e9:0x2563eb, { style: 'glass' });
+            addShopBuilding(tx, gY+0.12, 0.78, { s: 0.62, rotY: Math.PI, roofCol: 0x16a34a });
           });
-          addFlowTube([[-4.5, gY+2.6, 1.3], [4.5, gY+3.2, 1.3]], 0xf59e0b, 0.08, 8, 0.24);
+          [[1.2,-2.1],[3.4,-2.2],[5.6,-2.1],[1.2,2.1],[3.4,2.2],[5.6,2.1]].forEach(([tx,tz],i) =>
+            i%2===0 ? addPineTree(tx, gY+0.12, tz, 0.88) : addDeciduousTree(tx, gY+0.12, tz, 0.88)
+          );
+        }
+
+      } else if (id === '232') {
+        addBaseSlab(13.8, 0.72, 6.4, -2.36, 0x8fb359);
+        if (s === 0) {
+          // 4-Criteria Classification Diorama Pedestals (House Types, Spacing, Shape, Function)
+          const xs = [-4.8, -1.6, 1.6, 4.8];
+          const cols = [0xd97706, 0x2563eb, 0x9333ea, 0x16a34a];
+          xs.forEach((cx, idx) => {
+            const h = (0.75 + idx * 0.18) * (0.55 + 0.45 * p);
+            const ped = makeMesh(new THREE.BoxGeometry(2.65, h, 3.6), makeSettleMat(0xe7e5e4), true, true);
+            ped.position.set(cx, gY + h / 2, 0); modelGroup.add(ped);
+            const topCap = makeMesh(new THREE.BoxGeometry(2.72, 0.12, 3.68), makeSettleMat(cols[idx]), false, true);
+            topCap.position.set(cx, gY + h + 0.06, 0); modelGroup.add(topCap);
+            const ty = gY + h + 0.12;
+            if (idx === 0) {
+              // Climate-adapted vernacular house types (stilt, flat arid, alpine gabled)
+              const stilt = makeMesh(new THREE.CylinderGeometry(0.05, 0.05, 0.35, 6), makeSettleMat(0x78350f), true, false);
+              stilt.position.set(cx - 0.65, ty + 0.17, 0.4); modelGroup.add(stilt);
+              addCottage(cx - 0.65, ty + 0.25, 0.4, { s: 0.62, wallCol: 0xdeb887, roofCol: 0x65a30d, porch: false });
+              addCottage(cx + 0.60, ty, -0.4, { s: 0.72, wallCol: 0xfef3c7, roofCol: 0xd94e2a, smoke: true });
+            } else if (idx === 1) {
+              // Spacing mini-cluster
+              [[-0.45,-0.4],[0.45,-0.4],[0,0.45]].forEach(([dx,dz]) => addCottage(cx+dx, ty, dz, { s: 0.56, roofCol: 0x2563eb, porch: false }));
+            } else if (idx === 2) {
+              // Geometric Shape: Circular pond + crossroads
+              addFountainPlaza(cx, ty, 0, 0.45);
+              for (let k = 0; k < 4; k++) {
+                const a = k * Math.PI / 2;
+                addCottage(cx + 0.85*Math.cos(a), ty, 0.85*Math.sin(a), { s: 0.46, rotY: -a, roofCol: 0x9333ea, porch: false });
+              }
+            } else {
+              // Function: Farming + Mining Cliff + Forest
+              addRockCliff(cx + 0.55, ty, -0.65, 0.65, 0.95);
+              addCropField(cx - 0.55, ty, 0.65, 1.15, 1.25, 0x84cc16, 0x65a30d);
+              addCottage(cx - 0.55, ty, -0.65, { s: 0.56, roofCol: 0x16a34a, porch: false });
+              addPineTree(cx + 0.65, ty, 0.85, 0.75);
+            }
+          });
         } else {
           // Indian 4-Fold Rural Typology (Clustered, Semi-Clustered, Hamleted, Dispersed)
-          const xs = [-4.8, -1.6, 1.6, 4.8];
+          const xs = [-4.9, -1.65, 1.65, 4.9];
           xs.forEach((cx, idx) => {
-            const pad = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.14, 4.4), makeSettleMat(idx%2===0?0xdcfce7:0xfef9c3));
-            pad.position.set(cx, gY+0.07, 0); modelGroup.add(pad);
+            const pad = makeMesh(new THREE.BoxGeometry(2.85, 0.16, 4.8), makeSettleMat(idx===3?0x7ea64d:(idx%2===0?0xdcfce7:0xfef9c3)), false, true);
+            pad.position.set(cx, gY + 0.08, 0); modelGroup.add(pad);
             if (idx === 0) {
-              [[-0.4,-0.3],[0.4,-0.3],[0,0.3],[-0.4,0.4],[0.4,0.4]].forEach(([dx,dz])=>addHouse(cx+dx, gY+0.14, dz, 0.6));
+              // Clustered (Ganga Plain)
+              [[-0.48,-0.45],[0.48,-0.45],[0,0.12],[-0.5,0.68],[0.5,0.68]].forEach(([dx,dz]) =>
+                addCottage(cx+dx, gY+0.16, dz, { s: 0.56, roofCol: 0xd94e2a, porch: false })
+              );
+              addCropField(cx, gY+0.16, -1.65, 2.3, 1.1, 0xeab308, 0xca8a04);
             } else if (idx === 1) {
-              [[-0.3,-0.4],[0.3,-0.4],[0,0.1],[0.8,1.2]].forEach(([dx,dz])=>addHouse(cx+dx, gY+0.14, dz, 0.6, 0xfef3c7, 0x2563eb));
+              // Semi-Clustered (Gujarat / Rajasthan)
+              [[-0.45,-0.75],[0.35,-0.75],[-0.05,-0.15]].forEach(([dx,dz]) =>
+                addCottage(cx+dx, gY+0.16, dz, { s: 0.56, roofCol: 0x2563eb, porch: false })
+              );
+              addCottage(cx + 0.78, gY+0.16, 1.45, { s: 0.52, roofCol: 0x64748b, porch: false });
+              addDeciduousTree(cx - 0.85, gY+0.16, 1.35, 0.72);
             } else if (idx === 2) {
-              [[-0.7,-1.2],[-0.3,-1.0],[0.6,0.1],[0.9,0.3],[-0.5,1.3],[-0.1,1.4]].forEach(([dx,dz])=>addHouse(cx+dx, gY+0.14, dz, 0.54, 0xfef3c7, 0x9333ea));
+              // Hamleted (Panna / Para / Palli)
+              [[-0.78,-1.45],[-0.28,-1.25],[0.55,0.05],[0.98,0.28],[-0.62,1.42],[-0.12,1.62]].forEach(([dx,dz]) =>
+                addCottage(cx+dx, gY+0.16, dz, { s: 0.46, roofCol: 0x9333ea, porch: false })
+              );
+              addCropField(cx - 0.6, gY+0.16, 0.1, 1.1, 1.3, 0x84cc16, 0x65a30d);
             } else {
-              [[-0.9,-1.4],[0.8,-1.1],[-0.8,1.4],[0.9,1.2]].forEach(([dx,dz])=>addHouse(cx+dx, gY+0.14, dz, 0.62, 0xfef3c7, 0x16a34a));
+              // Dispersed (Himalayas / Meghalaya)
+              addRockCliff(cx - 0.6, gY+0.16, -1.1, 0.72, 1.05);
+              addRockCliff(cx + 0.6, gY+0.16,  1.1, 0.68, 0.95);
+              addCottage(cx - 0.6, gY+1.22, -1.1, { s: 0.50, roofCol: 0x16a34a, porch: false });
+              addCottage(cx + 0.6, gY+1.12,  1.1, { s: 0.50, roofCol: 0xd94e2a, porch: false });
+              addPineTree(cx + 0.75, gY+0.16, -1.3, 0.82); addPineTree(cx - 0.75, gY+0.16, 1.35, 0.82);
             }
           });
         }
@@ -1506,17 +2358,32 @@
         const u = obj.userData || {};
         if (u.flowCurve) {
           const frac = (u.offset + t * u.speed) % 1;
-          obj.position.copy(u.flowCurve.getPointAt(frac));
+          const pt = u.flowCurve.getPointAt(frac);
+          obj.position.copy(pt);
+          if (u.yLift) obj.position.y += u.yLift;
+          if (u.orient) {
+            const nxt = u.flowCurve.getPointAt((frac + 0.015) % 1);
+            obj.lookAt(nxt.x, nxt.y + (u.yLift || 0), nxt.z);
+          }
+        }
+        if (u.smokeOrigin) {
+          const cyc = (t * 0.42 + u.phase) % 1;
+          const sc = u.scale * (0.45 + cyc * 1.15);
+          obj.position.set(
+            u.smokeOrigin.x + Math.sin(cyc * 5.0) * 0.08,
+            u.smokeOrigin.y + cyc * 0.85 * u.scale,
+            u.smokeOrigin.z
+          );
+          obj.scale.set(sc, sc, sc);
         }
         if (u.pulse) {
-          const sc = 1 + Math.sin(t * 3.0) * 0.1;
+          const sc = 1 + Math.sin(t * 3.0) * 0.12;
           obj.scale.set(sc, sc, sc);
         }
         if (u.spinY) obj.rotation.y = t * u.spinY;
         if (u.spinZ) obj.rotation.z = t * u.spinZ;
       });
     }
-    
 
     // Orbit + Pan + Pinch Camera State
     let camTheta = 0.52, camPhi = 1.06, camDist = 17.5;
@@ -1590,15 +2457,22 @@
     let pinElements = [];
     let worldAtlasTopo = null;
 
+    function disposeIfUnshared(obj) {
+      if (obj.geometry && !SHARED_GEO_SET.has(obj.geometry)) {
+        let isCached = false;
+        SETTLE_GEO_CACHE.forEach(v => { if (v === obj.geometry) isCached = true; });
+        if (!isCached) obj.geometry.dispose();
+      }
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach(m => { if (m && !(m.userData && m.userData.shared)) m.dispose(); });
+      }
+    }
     function clearGroup(g) {
       while (g.children.length) {
         const c = g.children[0];
         g.remove(c);
-        if (c.geometry) c.geometry.dispose();
-        if (c.material) {
-          if (Array.isArray(c.material)) c.material.forEach(m => m.dispose());
-          else c.material.dispose();
-        }
+        c.traverse(disposeIfUnshared);
       }
     }
 
@@ -1925,6 +2799,22 @@
     // =========================================================================
     // UNIFIED CUET PG & UPSC MCQ MODAL (Identical to Unit 1 & Unit 2)
     // =========================================================================
+    // Quiz fix: one answer field for every question, and shuffled options so the
+    // correct answer is not nearly always the same letter. Options whose order
+    // carries meaning (statement combinations, "all of the above") stay as written.
+    MCQ_BANK.forEach(q => {
+      const right = q.options[q.ans ?? q.answer];
+      const fixedOrder = q.options.some(o =>
+        /\b(only|both|neither|statements?|all|none)\b|^\s*[\d, and]+\s*$/i.test(o));
+      if (!fixedOrder) {
+        for (let i = q.options.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [q.options[i], q.options[j]] = [q.options[j], q.options[i]];
+        }
+      }
+      q.ans = q.answer = q.options.indexOf(right);
+    });
+
     let mcqScope = 'all';
     let mcqExam = 'ALL';
     let mcqIdx = 0;
@@ -1991,6 +2881,7 @@
         btn.className = cls;
         btn.innerHTML = `<span class="w-5 h-5 rounded-full bg-[#F5E6D3] text-[#7c4d2b] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${String.fromCharCode(65 + i)}</span><span>${opt}</span>`;
         btn.addEventListener('click', () => {
+          if (answered) return; // first answer counts
           mcqAnswers[item.id] = i;
           renderMcq();
         });
@@ -2087,6 +2978,7 @@
     selectTopic(0);
     animate();
   </script>
+<script src="atlas-extras.js" defer></script>
 <script src="annotate.js" defer></script>
 </body>
 </html>

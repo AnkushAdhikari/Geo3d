@@ -2095,6 +2095,22 @@
     // =========================================================================
     // UNIFIED CUET PG & UPSC MCQ MODAL (Identical to Unit 1 & Unit 2)
     // =========================================================================
+    // Quiz fix: one answer field for every question, and shuffled options so the
+    // correct answer is not nearly always the same letter. Options whose order
+    // carries meaning (statement combinations, "all of the above") stay as written.
+    MCQ_BANK.forEach(q => {
+      const right = q.options[q.ans ?? q.answer];
+      const fixedOrder = q.options.some(o =>
+        /\b(only|both|neither|statements?|all|none)\b|^\s*[\d, and]+\s*$/i.test(o));
+      if (!fixedOrder) {
+        for (let i = q.options.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [q.options[i], q.options[j]] = [q.options[j], q.options[i]];
+        }
+      }
+      q.ans = q.answer = q.options.indexOf(right);
+    });
+
     let mcqScope = 'all';
     let mcqExam = 'ALL';
     let mcqIdx = 0;
@@ -2161,6 +2177,7 @@
         btn.className = cls;
         btn.innerHTML = `<span class="w-5 h-5 rounded-full bg-[#F5E6D3] text-[#7c4d2b] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${String.fromCharCode(65 + i)}</span><span>${opt}</span>`;
         btn.addEventListener('click', () => {
+          if (answered) return; // first answer counts
           mcqAnswers[item.id] = i;
           renderMcq();
         });
@@ -2257,6 +2274,7 @@
     selectTopic(0);
     animate();
   </script>
+<script src="atlas-extras.js" defer></script>
 <script src="annotate.js" defer></script>
 </body>
 </html>

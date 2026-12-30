@@ -1745,6 +1745,22 @@
   /* =========================================================
      2. APP STATE
      ========================================================= */
+  // Quiz fix: shuffled options so the
+  // correct answer is not nearly always the same letter. Options whose order
+  // carries meaning (statement combinations, "all of the above") stay as written.
+  MODELS.flatMap(m => m.mcqs).forEach(q => {
+    const right = q.opts[q.ans];
+    const fixedOrder = q.opts.some(o =>
+      /\b(only|both|neither|statements?|all|none)\b|^\s*[\d, and]+\s*$/i.test(o));
+    if (!fixedOrder) {
+      for (let i = q.opts.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [q.opts[i], q.opts[j]] = [q.opts[j], q.opts[i]];
+      }
+    }
+    q.ans = q.opts.indexOf(right);
+  });
+
   const state = {
     modelIdx: 0,
     modeIdx: 0,
@@ -1759,9 +1775,7 @@
     notesTab: 'model',
     mcqScope: 'current', // 'current' | 'all'
     mcqIndex: 0,
-    mcqScore: 0,
-    mcqAnsweredCount: 0,
-    mcqAnsweredThis: false
+    mcqAnswers: {} // question text -> option picked
   };
 
   /* =========================================================
@@ -3319,6 +3333,7 @@
     if (document.getElementById('notes-drawer').classList.contains('open')) {
       renderNotesContent();
     }
+    if (window.disasterAtlas && window.disasterAtlas.onOpen) window.disasterAtlas.onOpen();
   }
 
   function updateStageText() {
@@ -3492,17 +3507,21 @@
     return all;
   }
 
+  function mcqScoreText() {
+    const all = MODELS.flatMap((m) => m.mcqs).filter((q) => state.mcqAnswers[q.q] !== undefined);
+    return `Score: ${all.filter((q) => state.mcqAnswers[q.q] === q.ans).length} / ${all.length}`;
+  }
+
   function renderMcq() {
     const pool = getActiveMcqPool();
     if (state.mcqIndex >= pool.length) state.mcqIndex = 0;
     const qObj = pool[state.mcqIndex];
-    state.mcqAnsweredThis = false;
 
     document.getElementById('mcq-modal-title').textContent = state.mcqScope === 'current'
       ? `MCQs · #${MODELS[state.modelIdx].num} ${MODELS[state.modelIdx].title}`
       : 'MCQs · All 15 Disaster Management Models';
     document.getElementById('mcq-counter').textContent = `Question ${state.mcqIndex + 1} of ${pool.length} (${qObj.tag})`;
-    document.getElementById('mcq-score').textContent = `Score: ${state.mcqScore} / ${state.mcqAnsweredCount}`;
+    document.getElementById('mcq-score').textContent = mcqScoreText();
     document.getElementById('mcq-question').textContent = qObj.q;
     document.getElementById('btn-mcq-scope').textContent = state.mcqScope === 'current'
       ? 'Switch to All 15 Models Quiz'
@@ -3519,22 +3538,25 @@
       btn.className = 'mcq-opt';
       btn.textContent = `${String.fromCharCode(65 + idx)}. ${optText}`;
       btn.addEventListener('click', () => {
-        if (state.mcqAnsweredThis) return;
-        state.mcqAnsweredThis = true;
-        state.mcqAnsweredCount++;
-        const allBtns = Array.from(optWrap.children);
-        allBtns.forEach((b, k) => {
-          b.disabled = true;
-          if (k === qObj.ans) b.classList.add('correct');
-          else if (k === idx) b.classList.add('wrong');
-        });
-        if (idx === qObj.ans) state.mcqScore++;
-        document.getElementById('mcq-score').textContent = `Score: ${state.mcqScore} / ${state.mcqAnsweredCount}`;
-        expBox.textContent = qObj.exp;
-        expBox.classList.add('show');
+        if (state.mcqAnswers[qObj.q] !== undefined) return; // first answer counts
+        state.mcqAnswers[qObj.q] = idx;
+        showAnswer();
       });
       optWrap.appendChild(btn);
     });
+
+    function showAnswer() {
+      const picked = state.mcqAnswers[qObj.q];
+      Array.from(optWrap.children).forEach((b, k) => {
+        b.disabled = true;
+        if (k === qObj.ans) b.classList.add('correct');
+        else if (k === picked) b.classList.add('wrong');
+      });
+      document.getElementById('mcq-score').textContent = mcqScoreText();
+      expBox.textContent = qObj.exp;
+      expBox.classList.add('show');
+    }
+    if (state.mcqAnswers[qObj.q] !== undefined) showAnswer();
   }
 
   /* =========================================================
@@ -3639,12 +3661,16 @@
     else if (e.key === 'Escape') closeAllOverlays();
   });
 
+  // Used by atlas-extras.js
+  window.disasterAtlas = { state, MODELS, camera, loadModel };
+
   // Boot
   renderCategoryChips();
   loadModel(0);
   requestAnimationFrame(animate);
 })();
 </script>
+<script src="atlas-extras.js" defer></script>
 <script src="annotate.js" defer></script>
 </body>
 </html>
