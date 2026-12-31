@@ -6712,22 +6712,6 @@
     const mcqResultHeading = document.getElementById('mcq-result-heading');
     const mcqExpText = document.getElementById('mcq-explanation-text');
 
-    // Quiz fix: one answer field for every question, and shuffled options so the
-    // correct answer is not nearly always the same letter. Options whose order
-    // carries meaning (statement combinations, "all of the above") stay as written.
-    MCQ_BANK.forEach(q => {
-      const right = q.options[q.ans ?? q.answer];
-      const fixedOrder = q.options.some(o =>
-        /\b(only|both|neither|statements?|all|none)\b|^\s*[\d, and]+\s*$/i.test(o));
-      if (!fixedOrder) {
-        for (let i = q.options.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [q.options[i], q.options[j]] = [q.options[j], q.options[i]];
-        }
-      }
-      q.ans = q.answer = q.options.indexOf(right);
-    });
-
     let mcqScope = 'topic', mcqExam = 'ALL', mcqIndex = 0, mcqAnswers = {};
 
     function getFilteredMcqs() {
@@ -6790,7 +6774,7 @@
           }">${letters[idx]}</span>
           <span class="pt-0.5 leading-snug">${optText}</span>
         `;
-        btn.addEventListener('click', () => { if (isAnswered) return; mcqAnswers[item.id] = idx; renderMcq(); });
+        btn.addEventListener('click', () => { mcqAnswers[item.id] = idx; renderMcq(); });
         mcqOptionsEl.appendChild(btn);
       });
 
@@ -6884,7 +6868,6 @@
       requestAnimationFrame(animate);
     });
   </script>
-<script src="atlas-extras.js" defer></script>
 <script src="annotate.js" defer></script>
 </body>
 </html>
